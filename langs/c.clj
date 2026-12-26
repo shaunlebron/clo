@@ -104,7 +104,7 @@
 ;;——————————————————————————————————————————————————————————————————————————————
 
 (defn variable [x]
-  (let [[root & path] (str/split (str x) #"(?=->|\.)")
+  (let [[root & path] (common/member-steps x)
         id (symbol root)
         scoped (types/scoped-name id)]
     (when-not (or scoped (*env* id)) (check-fresh *env* id))

@@ -55,8 +55,25 @@ declaration for each initializer, argument label or per-name attribute.
 
 ## Names and calls
 
-A dot selects a member. [Native C-family languages](c.md#variables-literals-and-calls)
-also accept an arrow for pointer members. Other selectors index the previous value.
+Wherever `get` or `get-in` accepts a member selector, it also accepts a
+dotted member path. `x.link.open`, `(get x .link.open)` and
+`(get-in x [.link .open])` select the same field. A computed receiver
+appears once in the output. The same rule applies to member selectors
+in `set!` and `set-in!` where the language supports those forms.
+
+```clojure input expression
+;; input expression
+(get (lookup k) .link.open)
+```
+
+```c output
+// output
+lookup(k).link.open
+```
+
+[Native C-family languages](c.md#variables-literals-and-calls) also accept
+an arrow for pointer members, as in `(get p ->link.open)`. Swift and C#
+keep their optional access syntax. Other selectors index the previous value.
 
 ```clojure input expression
 ;; input expression

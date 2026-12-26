@@ -161,7 +161,7 @@
 
 (defn member [field]
   (check (and (symbol? field) (str/starts-with? (name field) ".")) "Expected .member" field)
-  (str "." (value-path (symbol (subs (name field) 1)))))
+  (str "." (value-path (with-meta (symbol (subs (name field) 1)) (meta field)))))
 
 (defn access [x steps]
   (common/access-path x steps member #{'?} false))

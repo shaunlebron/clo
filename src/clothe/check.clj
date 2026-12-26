@@ -2080,10 +2080,31 @@ int main(void) {
                    (catch clojure.lang.ExceptionInfo _ true))))))
 
 (defn member-access-tests []
+  (doseq [[kind dialect] compiler/dialects :when (get-in dialect [:expressions 'get])]
+    (let [read-expr #(example-output dialect {:context "expression" :text %})
+          write-stmt #(example-output dialect {:context "statement" :text %})]
+      (assert (= "x.link.open" (read-expr "x.link.open") (read-expr "(get x .link.open)")
+                 (read-expr "(get-in x [.link .open])")) kind)
+      (assert (= "lookup(k).link.open" (read-expr "(get (lookup k) .link.open)")
+                 (read-expr "(get-in (lookup k) [.link.open])")) kind)
+      (assert (= (read-expr "(get-in rows [i .link .open])")
+                 (read-expr "(get-in rows [i .link.open])")) kind)
+      (when (get-in dialect [:statements 'set-in!])
+        (assert (= (write-stmt "(set! (lookup k) .link.open v)")
+                   (write-stmt "(set-in! (lookup k) [.link.open] v)")
+                   (write-stmt "(set-in! (lookup k) [.link .open] v)")) kind))
+      (when (= kind :cs)
+        (assert (= "lookup(k).link.open = v;" (write-stmt "(set! (get (lookup k) .link.open) v)"))))
+      (doseq [step [".link..open" ".link." ".link->open"]
+              :when (or (not (:pointer-members? dialect)) (not (str/includes? step "->")))]
+        (let [error (try (read-expr (str "(get x\n  " step ")")) nil
+                         (catch clojure.lang.ExceptionInfo e e))]
+          (assert (= [2 3] ((juxt :row :col) (meta (:form (ex-data error))))) [kind step])))))
   (let [emit (fn [d body] (compiler/compile-source d (str "(defn f: int [] " body ")")))
         swift (compiler/load-language "swift")]
     (doseq [kind [:c :cpp :m :mm :h]]
-      (assert (str/includes? (emit (compiler/dialect kind) "(get p ->width)") "p->width")))
+      (assert (str/includes? (emit (compiler/dialect kind) "(get p ->width)") "p->width"))
+      (assert (str/includes? (emit (compiler/dialect kind) "(get p ->link.open)") "p->link.open")))
     (doseq [d [swift (compiler/dialect :glsl) (compiler/dialect :metal)]]
       (assert (str/includes? (emit d "(-> (get-in p [.values 0]) scale)") "scale(p.values[0])"))
       (doseq [body ["p->width" "(get p ->width)" "(get-in p [.view ->width])"
@@ -2680,6 +2701,7 @@ int main(void) {
       (assert (= "obj?.foo(x)" (emit dialect "(obj?.foo x)") (emit dialect "(call obj ?.foo x)")
                  (emit dialect "(call-in obj [?.foo] x)")))
       (assert (= "fetch()?.foo" (emit dialect "(get (fetch) ?.foo)")))
+      (assert (= "fetch()?.link.open" (emit dialect "(get (fetch) ?.link.open)")))
       (assert (= "fetch()?.foo(x)" (emit dialect "(call (fetch) ?.foo x)")))
       (assert (= "(obj?.foo ?? fallback)" (emit dialect "(?? obj?.foo fallback)")))
       (assert (= "rows?[i]" (emit dialect "(get-in rows [? i])")))

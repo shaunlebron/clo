@@ -78,18 +78,21 @@
     (when (= access "->")
       (require-form (:pointer-members? *dialect*)
                     (str "Pointer member access is unavailable in " (:id *dialect*)) source))
-    (str owner access (identifier (symbol field)))))
+    (str owner access (identifier (with-meta (symbol field) (meta source))))))
+
+(defn member-steps [x]
+  (str/split (str x) #"(?=->|\.)"))
 
 (defn member-path [root steps source]
   (reduce #(member %1 %2 source) root steps))
 
 (defn variable [x]
-  (let [[root & steps] (str/split (str x) #"(?=->|\.)")]
-    (member-path (identifier (symbol root)) steps x)))
+  (let [[root & steps] (member-steps x)]
+    (member-path (identifier (with-meta (symbol root) (meta x))) steps x)))
 
 (defn selector [owner step]
   (if (and (symbol? step) (re-find #"^(\.|->)" (str step)))
-    (member owner step step)
+    (member-path owner (member-steps step) step)
     (str owner "[" (expr step) "]")))
 
 (defn access-path [root steps member markers trailing?]
@@ -102,7 +105,7 @@
           (recur (str s x) more true))
       (and (symbol? x) (str/starts-with? (str x) "?."))
       (do (require-form (not marker?) "Repeated optional marker" steps)
-          (recur (str s "?" (member (symbol (subs (str x) 1)))) more false))
+          (recur (str s "?" (member (with-meta (symbol (subs (str x) 1)) (meta x)))) more false))
       (and (symbol? x) (str/starts-with? (str x) "."))
       (recur (str s (member x)) more false)
       :else (recur (selector s x) more false))))

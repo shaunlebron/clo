@@ -38,6 +38,18 @@ that expression. Use `do` for a statement body or omit the body for a no-op.
 new Thread(() -> drain(queue), "worker").start()
 ```
 
+A leading dot in `get` selects one or more fields of the receiver.
+
+```clojure input expression
+;; input expression
+(get (udp.get "wifi") .link.open)
+```
+
+```java output
+// output
+udp.get("wifi").link.open
+```
+
 Write `nil` for Java’s `null`, `(char "/")` for a character and
 `(cast value : long)` for a cast. Numeric tokens retain underscores,
 radix and suffixes such as `10_000`, `0x80L` and `0.35f`.
