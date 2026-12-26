@@ -48,12 +48,13 @@ maintain, so we favor readability over saving a few keystrokes.
 {:langs [                :swift      :java]
  :subs  {sj/bool        [Bool        boolean]
          sj/defprotocol [defprotocol definterface]
-         :sj/const      [nil         :final]
-         :sj/var        [:var        nil]}
+         :sj/const      [,           :final]
+         :sj/var        [:var,          ]}
  :opts  {:swift {:auto-arg-labels? false}}}
 ```
 
-Use the same alignment for call patterns.
+Use a comma to leave a column empty. Keep the remaining replacements
+under their language headings. Use the same alignment for call patterns.
 
 ```clojure
 #clothe

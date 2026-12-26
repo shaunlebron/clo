@@ -56,7 +56,7 @@ settings in `:opts`. See [header formatting](FORMATTING.md#clothe-file-headers).
 #clothe
 {:langs [              :swift :java]
  :subs  {sj/bool      [Bool   boolean]
-         :sj/mutable  [:var   nil]}
+         :sj/mutable  [:var,     ]}
  :opts  {:swift {:auto-arg-labels? false}}}
 
 (defclass Flag
@@ -64,9 +64,18 @@ settings in `:opts`. See [header formatting](FORMATTING.md#clothe-file-headers).
   (setActive: void [value: sj/bool] (set! active value)))
 ```
 
-A symbol maps to another symbol. A keyword maps to a keyword or to `nil`
-to omit it. A call pattern binds distinct names and uses each argument
-once in order. For example, `(sj/eq a b)` can map to
+A comma marks a column boundary in a replacement vector. An empty column
+omits the matched form. For example, `[, :final]` leaves out the Swift
+modifier and `[:var, ]` leaves out the Java modifier. In `[a,,b]` the middle
+language gets no form. Commas inside a replacement keep their EDN meaning.
+
+Symbols map to symbols and keywords to keywords. A symbol or zero-argument
+call can also map to literal `nil`, which emits `nil` in Swift and `null` in Java.
+Keyword rows accept only keywords and empty columns. Use an empty
+column to omit a modifier. A literal `nil` is a value and cannot be a modifier.
+
+A call pattern binds distinct names and uses each argument once in order.
+Calls with arguments cannot be omitted. For example, `(sj/eq a b)` can map to
 `[(= a b) (call a .equals b)]`. Keyword keys and call heads must be qualified.
 Symbol keys may be bare or qualified. A bare symbol matches throughout
 the module, including local declarations, regardless of lexical scope.

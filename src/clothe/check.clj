@@ -2126,7 +2126,7 @@ int main(void) {
   (let [header "#clothe
                 {:langs [                    :swift   :java]
                  :subs  {sj/bool            [Bool     boolean]
-                         :sj/mutable        [:var     nil]
+                         :sj/mutable        [:var,       ]
                          (sj/eq a b)        [(= a b)  (call a .equals b)]}
                  :opts  {:swift {:auto-arg-labels? false}}}"
         body "(defclass Sample [:sj/mutable active: sj/bool = false]
@@ -2151,13 +2151,41 @@ int main(void) {
     (assert (str/includes? (:code metal) "float2 unit("))
     (assert (str/includes? (:code glsl) "return vec2(1.0)"))
     (assert (str/includes? (:code metal) "return float2(1.0)")))
+  (let [source "#clothe
+                {:langs [             :swift, :java]
+                 :subs  {:m/public   [,       :public]
+                         :m/mutable  [:var,         ]
+                         (m/trace)   [,       (trace)]
+                         nothing     [nil,    nil]
+                         (m/absent)  [nil,    nil]}}
+                (defclass Sample [:m/public :m/mutable n: int = 0]
+                  (run: void [] (m/trace) (use nothing (m/absent))))"
+        [swift java] (map :code (compiler/compile-module (compiler/read-module source) "Sample.clo" {}))]
+    (assert (str/includes? swift "var n: Int = 0"))
+    (assert (not (str/includes? swift "trace")))
+    (assert (str/includes? swift "use(nil, nil)"))
+    (assert (str/includes? java "public int n = 0;"))
+    (assert (str/includes? java "trace();"))
+    (assert (str/includes? java "use(null, null);")))
+  (let [module (compiler/read-module
+                 "#clothe {:langs [:java :swift :js]
+                           :subs {m/x [a,,b] m/y [a, ; skip the middle
+                                                  ,b] (m/g x y) [(f x, y) (f x y) (f x y)]}}
+                  (use m/x m/y (m/g a b))")]
+    (assert (= '((use a a (f a b))) (get-in module [:forms :java])))
+    (assert (= '((use (f a b))) (get-in module [:forms :swift])))
+    (assert (= '((use b b (f a b))) (get-in module [:forms :js]))))
   (doseq [bad ["{:langs [:java :java]}" "{:langs [:swift] :opts {:java {}}}"
                "{:langs [:swift] :subs [[m/t Bool]]}"
                "{:langs [:swift] :subs {m/t Bool}}"
                "{:langs [:swift :java] :subs {m/t [Bool]}}"
                "{:langs [:swift] :subs {m/t [Bool boolean]}}"
-               "{:langs [:swift] :subs {m/t [nil]}}"
+               "{:langs [:swift] :subs {m/t [Bool,]}}"
+               "{:langs [:swift :java] :subs {(m/f x) [, (f x)]}}"
+               "{:langs [:swift] :subs {(m/f x) [nil]}}"
                "{:langs [:swift] :subs {:m/k [word]}}"
+               "{:langs [:swift :java] :subs {:m/const [nil :final]}}"
+               "{:langs [:swift :java] :subs {:m/var [:var, nil]}}"
                "{:langs [:swift] :subs {:bare [:var]}}"
                "{:langs [:swift] :subs {(bare x) [(f x)]}}"
                "{:langs [:swift] :subs {(m/f x) [(+ x x)]}}"
