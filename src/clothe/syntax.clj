@@ -143,7 +143,7 @@
       [{:langs (:outputs opts) :opts (dissoc opts :outputs)} source decl])))
 
 (defn read-module [languages read-forms source]
-  (let [[{:keys [langs subs opts] :or {subs {} opts {}} :as config} source decl]
+  (let [[{:keys [langs subs opts] :or {opts {}} :as config} source decl]
         (module-header read-forms source)]
     (check (and (vector? langs) (seq langs) (every? languages langs)
                 (= (count langs) (count (set langs))))
@@ -154,10 +154,10 @@
       (let [validate (get-in languages [kind :check-options])]
         (check (and (some #{kind} langs) validate (map? settings)) "Unsupported output options" config)
         (validate settings)))
-    (let [tables (substitutions/tables langs subs)
+    (let [tables (substitutions/tables languages langs subs)
           body-for (fn [kind]
                      (let [language (languages kind)
-                           rules (tables kind)
+                           rules (get tables kind)
                            body (cond
                                   decl (rest (read-forms source kind))
                                   (empty? rules) (read-forms source kind)

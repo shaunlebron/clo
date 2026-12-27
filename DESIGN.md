@@ -47,7 +47,7 @@ An output can accept its own options under its output key. For example,
 implicit Swift argument labels. Only the Swift emitter sees this setting.
 See [Swift signatures](langs/swift.md#function-signatures).
 
-A `#clothe` header uses an EDN map. List the output IDs in `:langs`.
+A `#clothe` header uses EDN for its settings. List the output IDs in `:langs`.
 Each optional `:subs` entry maps a symbol, keyword or call pattern to a
 vector with one replacement per language, in the same order. Put per-language
 settings in `:opts`. See [header formatting](FORMATTING.md#clothe-file-headers).
@@ -67,10 +67,28 @@ settings in `:opts`. See [header formatting](FORMATTING.md#clothe-file-headers).
 A comma marks a column boundary in a replacement vector. An empty column
 omits the matched form. For example, `[, final]` leaves out the Swift
 modifier and `[var, ]` leaves out the Java modifier. In `[a,,b]` the middle
-language gets no form. Commas inside a replacement keep their EDN meaning.
+language gets no form. Each target reads its own column as one Clothe
+form. Commas inside that form follow the target's rules. For example,
+`<List String>` occupies one Java column and `[]` is a Swift value.
 
-Symbols map to symbols and keywords to keywords. A symbol or zero-argument
-call can also map to literal `nil`, which emits `nil` in Swift and `null` in Java.
+```clojure
+#clothe
+{:langs [              :swift    :java]
+ :subs  {strings      [[String]  <List String>]
+         (list/empty) [[]        (new <ArrayList>)]}}
+
+#?(:java (import java.util.List))
+#?(:java (import java.util.ArrayList))
+
+(defclass Names [items: strings = (list/empty)])
+```
+
+The field becomes `let items: [String] = []` in Swift and
+`List<String> items = new ArrayList<>();` in Java.
+
+Symbols can stand for names, compound types or values. A zero-argument
+call can expand to a literal or a constructor. Literal `nil` emits `nil`
+in Swift and `null` in Java.
 Keyword rows accept only keywords and empty columns. Use an empty
 column to omit a modifier. Write `| var` with a symbol row.
 If the row omits the only modifier, the pipe contributes nothing.

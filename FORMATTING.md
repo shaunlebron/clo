@@ -31,7 +31,10 @@ unused keys. Without substitutions, use ordinary map formatting.
 With substitutions, put `#clothe` on its own line. Use `:langs` as the
 table header. Align each language keyword with the first character of its
 replacements. Start each replacement vector on the same line as its key
-and align the opening brackets.
+and align the opening brackets. Write each replacement as one form in
+the language above its column. Keep the delimiters of a compound type
+or literal inside the row vector, as in `strings [[String] <List String>]`.
+See [the module examples](DESIGN.md#compile-a-module-or-project).
 
 Choose substitution names by what they tell the reader. The `:langs`
 header already identifies the targets.

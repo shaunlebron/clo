@@ -192,7 +192,7 @@
 (defn inherit-spacing [target prefix]
   (vary-meta target merge (select-keys (meta prefix) [::blank-lines])))
 
-(defn read-forms [languages source output & [aliases]]
+(defn with-reader [languages source aliases read-source]
   (let [scan (scanner source)
         pending (volatile! nil)
         ;; Internal symbols can only be introduced by their reader forms.
@@ -297,7 +297,12 @@
                       :else
                       (let [target (or (when child-language (child-language open items text)) child)]
                         (recur (append-form target items token (when (= kind target) read-atom)))))))))]
+      (read-source next-token form append-form))))
+
+(defn read-forms [languages source output & [aliases]]
+  (with-reader languages source aliases
+    (fn [next-token form append-form]
       (loop [forms []]
         (if-let [token (next-token output)]
           (if (= output ::header) [(form output token)] (recur (append-form output forms token nil)))
-          (read-items (language output) forms))))))
+          (read-items (languages output) forms))))))

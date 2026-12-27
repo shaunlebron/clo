@@ -2328,6 +2328,46 @@ int main(void) {
     (assert (= '((use a a (f a b))) (get-in module [:forms :java])))
     (assert (= '((use (f a b))) (get-in module [:forms :swift])))
     (assert (= '((use b b (f a b))) (get-in module [:forms :js]))))
+  (let [source "#clothe
+                {:langs [:swift :java]
+                 :subs {strings [[String] <List String>]
+                        groups [[[String]] <List <List String>>]
+                        (list/empty) [[] (new <ArrayList>)]
+                        (list/new) [(<Array String>) (new <ArrayList>)]
+                        (time/start) [1700000000000 1700000000000L]}}
+                (defclass Sample [xs: strings = (list/empty),
+                                  ys: strings = (list/new),
+                                  zs: groups = (list/empty),
+                                  t: #?(:swift Int :java long) = (time/start)])"
+        [swift java] (map :code (compiler/compile-module (compiler/read-module source) "Sample.clo" {}))]
+    (doseq [fragment ["let xs: [String] = []" "let ys: [String] = Array<String>()"
+                      "let zs: [[String]] = []" "let t: Int = 1700000000000"]]
+      (assert (str/includes? swift fragment) swift))
+    (doseq [fragment ["List<String> xs = new ArrayList<>();" "List<String> ys = new ArrayList<>();"
+                      "List<List<String>> zs = new ArrayList<>();" "long t = 1700000000000L;"]]
+      (assert (str/includes? java fragment) java)))
+  (let [module (compiler/read-module
+                 "#clothe {:subs {; } ignored
+                                  (data/items) [[a, b], (items a b)]
+                                  (data/text) [\"{a,b}\" \"}\"]}
+                           :langs [:swift :java]}
+                  (use (data/items) (data/text))")]
+    (assert (= '((use [a b] "{a,b}")) (get-in module [:forms :swift])))
+    (assert (= '((use (items a b) "}")) (get-in module [:forms :java]))))
+  (doseq [[row key token reason] [["names [[String]]" "names" "]" "Missing substitution for :java"]
+                                  ["names [A B C]" "names" "C" "Too many"]
+                                  ["(m/f x) [(f x) (g x x)]" "(m/f x)" "(g" ":java"]
+                                  ["(m/n) [1L 1L]" "(m/n)" "1L" ":swift"]
+                                  ["a [b c] a [x y]" "a" "a [x" "Duplicate"]]]
+    (let [line (str "   " row "}}")
+          source (str "#clothe\n{:langs [:swift :java]\n :subs {\n" line "\n(defclass X [])")
+          error (try (compiler/read-module source) nil (catch clojure.lang.ExceptionInfo e e))
+          col (inc (if (= token "]") (str/last-index-of line token) (str/index-of line token)))]
+      (assert error row)
+      (let [message (output/diagnostic "Sample.clo" source error)]
+        (assert (and (str/starts-with? message (str "Sample.clo:4:" col ": Substitution " key))
+                     (str/includes? message reason)
+                     (str/includes? message line)) message))))
   (doseq [bad ["{:langs [:java :java]}" "{:langs [:swift] :opts {:java {}}}"
                "{:langs [:swift] :subs [[m/t Bool]]}"
                "{:langs [:swift] :subs {m/t Bool}}"

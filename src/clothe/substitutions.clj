@@ -3,91 +3,129 @@
   (:require [clothe.reader :as reader]
             [clojure.edn :as edn]
             [clojure.string :as str]
-            [clojure.walk :as walk]
-            [rewrite-clj.node :as node]
-            [rewrite-clj.parser :as parser]))
+            [clojure.walk :as walk]))
 
 (defn check [ok message form]
   (when-not ok (throw (ex-info message {:form form}))))
 
 (def omitted (Object.))
 
-;; EDN drops commas. Recover empty columns only in direct :subs values,
-;; keeping the EDN reader's values for every occupied column.
-(defn columns [row values]
-  (loop [[item & more] (node/children row), values values, vacant? true, out []]
-    (cond
-      (nil? item) (cond-> out (and vacant? (seq out)) (conj omitted))
-      (= :comma (node/tag item))
-      (let [holes (- (count (node/string item)) (if vacant? 0 1))]
-        (recur more values true (into out (repeat holes omitted))))
-      (node/printable-only? item) (recur more values vacant? out)
-      :else (recur more (next values) false (conj out (first values))))))
+(defn blank [s]
+  (str/replace s #"[^\r\n]" " "))
 
-(defn map-entries [form]
-  (let [m (if (= :namespaced-map (node/tag form)) (last (node/children form)) form)]
-    (partition 2 (remove node/printable-only? (node/children m)))))
-
-(defn read-columns [config text]
-  (if (and (map? (:subs config)) (str/includes? text ","))
-    (let [header (first (remove node/printable-only? (node/children (parser/parse-string-all text))))
-          rules (some (fn [[k v]] (when (= ":subs" (node/string k)) v)) (map-entries header))]
-      (reduce (fn [config [key row]]
-                (if (= :vector (node/tag row))
-                  (update-in config [:subs (node/sexpr key)] #(columns row %))
-                  config))
-              config (map-entries rules)))
-    config))
+;; Keep the settings in EDN, including when :langs follows :subs. Skip
+;; the contents of the substitution map until we know the column dialects.
+(defn substitution-span [text]
+  (let [tokens (re-matcher #";[^\r\n]*|\"(?:\\.|[^\"\\])*\"|[{}]|[^\s,;\"{}\[\]()]+|[\[\]()]" text)]
+    (loop [depth 0, subs? false, start nil]
+      (when (.find tokens)
+        (let [token (.group tokens)]
+          (cond
+            (str/starts-with? token ";") (recur depth subs? start)
+            (= token "{") (recur (inc depth) false (if subs? (.start tokens) start))
+            (= token "}") (cond
+                            (and start (= depth 2)) [start (.end tokens)]
+                            (> depth 1) (recur (dec depth) false start))
+            :else (recur depth (and (= depth 1) (= token ":subs")) start)))))))
 
 (defn header [source]
   (when-let [prefix (re-find #"\A(?:[\s,]++|;[^\r\n]*+)*+#clothe(?=[\s{]|$)" source)]
-    (let [input (java.io.PushbackReader. (java.io.StringReader. (subs source (count prefix))))
+    (let [text (subs source (count prefix))
+          [start end] (substitution-span text)
+          settings (if start (str (subs text 0 start) "{}" (subs text end)) text)
+          input (java.io.PushbackReader. (java.io.StringReader. settings))
           config (try (edn/read input)
                       (catch Exception e
                         (throw (ex-info (str "Invalid #clothe header: " (ex-message e)) {} e))))
           body (slurp input)]
       (check (and (map? config) (every? #{:langs :subs :globals :opts} (keys config)))
              "Expected #clothe with :langs and optional :subs, :globals and :opts" config)
-      ;; Keep source locations in the body relative to the original file.
-      (let [end (- (count source) (count body))]
-        [(read-columns config (subs source (count prefix) end))
-         (str (str/replace (subs source 0 end) #"[^\r\n]" " ") body)]))))
+      (check (map? (:subs config {})) "Expected a :subs map" config)
+      [(cond-> (dissoc config :subs)
+         start (assoc :subs (str (blank prefix) (blank (subs text 0 start)) (subs text start end))))
+       (str (blank (subs source 0 (- (count source) (count body)))) body)])))
 
 (defn rule-name [pattern]
   (if (list? pattern) (first pattern) pattern))
 
-(defn check-rule [pattern replacements langs]
-  (check (and (vector? replacements) (= (count langs) (count replacements)))
-         (str "Expected one substitution per language for " pattern) replacements)
+(defn check-pattern [pattern]
   (cond
-    (qualified-keyword? pattern)
-    (check (every? #(or (= omitted %) (simple-keyword? %)) replacements)
-           "Expected a keyword or an empty column. Use a comma to omit a modifier." pattern)
-
-    (symbol? pattern)
-    (check (every? #(or (= omitted %) (nil? %) (symbol? %)) replacements)
-           "Expected a symbol, nil or an empty column" pattern)
-
+    (or (symbol? pattern) (qualified-keyword? pattern)) nil
     (and (list? pattern) (qualified-symbol? (first pattern)))
     (let [args (rest pattern)]
       (check (and (every? simple-symbol? args) (= (count args) (count (set args))))
-             "Expected distinct parameter names" pattern)
-      (doseq [template replacements]
-        (check (or (and (empty? args) (or (nil? template) (= omitted template)))
-                   (and (list? template) (symbol? (first template))
-                        (= args (filter (set args) (tree-seq coll? seq template)))))
-               "Expected a call using each parameter once in order" template)))
-
+             "Expected distinct parameter names" pattern))
     :else (check false "Expected a symbol, a qualified keyword or a call with a qualified head" pattern)))
 
-(defn tables [langs rules]
-  (check (map? rules) "Expected :subs to map names or calls to vectors" rules)
-  (doseq [[pattern values] rules] (check-rule pattern values langs))
-  (check (= (count rules) (count (set (map rule-name (keys rules)))))
-         "Duplicate substitution name" rules)
-  (into {} (for [[i lang] (map-indexed vector langs)]
-             [lang (into {} (for [[pattern values] rules]
-                              [(rule-name pattern) [pattern (nth values i)]]))])))
+(defn check-replacement [pattern value]
+  (cond
+    (keyword? pattern)
+    (check (or (= omitted value) (simple-keyword? value))
+           "Expected a keyword or an empty column. Use a comma to omit a modifier." pattern)
+
+    (symbol? pattern)
+    (check (not (keyword? value)) "Expected a symbol, type or value" pattern)
+
+    (next pattern)
+    (let [args (rest pattern)]
+      (check (and (seq? value) (symbol? (first value))
+                  (= args (filter (set args) (tree-seq coll? seq value))))
+             "Expected a call using each parameter once in order" value))))
+
+(defn replacement [form kind pattern [text loc :as token]]
+  (when-not kind (reader/fail loc "Too many substitution columns"))
+  (try
+    (let [value (if (#{"," "]"} text) omitted (form kind token))]
+      (check-replacement pattern value)
+      value)
+    (catch Exception e
+      (throw (ex-info (str kind " — " (ex-message e)) (merge loc (ex-data e)) e)))))
+
+;; Only commas between complete forms can leave a column empty.
+(defn read-row [next-token form langs pattern]
+  (let [[open loc] (next-token ::key)]
+    (when-not (= "[" open) (reader/fail loc "Expected a substitution vector"))
+    (loop [values [], vacant? true]
+      (let [kind (get langs (count values))
+            [text pos :as token] (next-token kind :commas)
+            boundary? (#{"," "]"} text)]
+        (when-not token (reader/fail loc "Unclosed substitution vector"))
+        (let [row (if (or (not boundary?) (and vacant? (or (seq values) (= text ","))))
+                    (conj values (replacement form kind pattern token))
+                    values)]
+          (if (= text "]")
+            (do (when-let [missing (get langs (count row))]
+                  (reader/fail pos (str "Missing substitution for " missing)))
+                row)
+            (recur row (= text ","))))))))
+
+(defn read-rules [next-token form langs]
+  (loop [rules {}, start (second (next-token ::key))]
+    (let [[token loc :as key-token] (next-token ::key)]
+      (when-not token (reader/fail start "Unclosed substitution map"))
+      (if (= "}" token)
+        rules
+        (let [pattern (try (form ::key key-token)
+                           (catch Exception e
+                             (throw (ex-info (str "Invalid substitution key " token " — " (ex-message e)) loc e))))
+              id (rule-name pattern)
+              row (try
+                    (check-pattern pattern)
+                    (check (not (contains? rules id)) "Duplicate substitution name" pattern)
+                    (read-row next-token form langs pattern)
+                    (catch Exception e
+                      (throw (ex-info (str "Substitution " (pr-str pattern) " — " (ex-message e))
+                                      (merge loc (ex-data e)) e))))]
+          (recur (assoc rules id [pattern row]) start))))))
+
+(defn tables [languages langs text]
+  (when text
+    (let [key-reader {:readers {:token (fn [s _] (edn/read-string s))}}
+          rules (reader/with-reader (assoc languages ::key key-reader) text nil
+                  (fn [next-token form _] (read-rules next-token form langs)))]
+      (into {} (for [[i lang] (map-indexed vector langs)]
+                 [lang (into {} (for [[id [pattern row]] rules]
+                                  [id [pattern (nth row i)]]))])))))
 
 (defn aliases [rules]
   (into {} (for [[id [pattern value]] rules]
