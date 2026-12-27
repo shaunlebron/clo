@@ -36,6 +36,11 @@ the language above its column. Keep the delimiters of a compound type
 or literal inside the row vector, as in `strings [[String] <List String>]`.
 See [the module examples](DESIGN.md#compile-a-module-or-project).
 
+Prefer putting the widest substitution column last so a long replacement
+doesn't add padding to every row. When widths are similar, keep the same
+language order across related files. If you reorder `:langs`, move the
+corresponding columns in every row, including empty ones.
+
 Choose substitution names by what they tell the reader. The `:langs`
 header already identifies the targets.
 
