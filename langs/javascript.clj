@@ -4,7 +4,7 @@
             [clothe.compile :refer [*form* expr statement]]
             [clothe.reader :as reader]
             [clothe.scripts :as s]
-            [clothe.syntax :refer [check]]))
+            [clothe.syntax :as syntax :refer [check]]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Modules and callbacks
@@ -16,7 +16,7 @@
        " from " (expr source) ";"))
 
 (defn flags [allowed xs]
-  (let [[mods tail] (split-with keyword? xs)]
+  (let [[mods tail] (syntax/split-modifiers xs)]
     (check (and (every? allowed mods) (= (count mods) (count (set mods))))
            "Invalid declaration modifiers" *form*)
     [(set mods) tail]))
@@ -91,11 +91,16 @@
 (defn parameters [params]
   (check (vector? params) "Expected function parameters" *form*)
   (check (not-any? #{::hole} params) "Only array patterns can skip parameters" *form*)
-  (check-pattern params)
-  (s/comma (map element params)))
+  (if (syntax/decl-vec? params)
+    (s/comma
+      (for [{:keys [mods target init? value]} (syntax/bindings params)]
+        (do (check (empty? mods) "Unexpected parameter qualifier" *form*)
+            (str (binding-name target) (when init? (str " = " (expr value)))))))
+    (do (check-pattern params)
+        (s/comma (map element (syntax/untyped-parameters params))))))
 
-(defn function-text [& items]
-  (let [[mods [n params & forms]] (flags #{:export :async :generator} items)]
+(defn function-text [n & items]
+  (let [[mods [params & forms]] (flags #{:export :async :generator} items)]
     (str (when (:export mods) "export ") (when (:async mods) "async ")
          "function" (when (:generator mods) "*") " " (s/id n) "(" (parameters params) ") " (common/braces (s/function-body forms)))))
 
@@ -103,12 +108,6 @@
   (let [[mods [params & forms]] (flags #{:async} items)]
     (str (when (:async mods) "async ") "(" (parameters params) ") => "
          (common/braces (s/function-body forms)))))
-
-(defn global [& items]
-  (let [[mods args] (flags #{:export :const} items)]
-    (check (= 2 (count args)) "Expected a name and value" *form*)
-    (str (when (:export mods) "export ")
-         (apply s/local (if (:const mods) "const " "let ") args))))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Browser interop
@@ -156,20 +155,27 @@
   {:id :js
    :end ";"
    :binding binding-name
+   :declaration
+   (fn [scope {:keys [mods target type init? value]}]
+     (check (nil? type) "Unexpected type in declaration" *form*)
+     (let [export? (= :export (first mods))
+           [kind & more] (if export? (rest mods) mods)]
+       (check (and (or (not export?) (= :module scope)) (empty? more)
+                   (#{:const :let :var} kind) (or init? (and (not= kind :const) (simple-symbol? target))))
+              "Expected a JavaScript declaration with a valid scope and initializer" *form*)
+       (str (when export? "export ") (name kind) " " (binding-name target)
+            (when init? (str " = " (expr value))) ";")))
    :readers {"(" common/read-do "{" read-object
              "[" read-vector :group-commas {"[" ::reader/comma}}
    :literal literal
    :expressions expressions
-   :module {'import import-module 'defn function-text 'def global}
+   :module {'import import-module 'defn function-text}
    :statements
    (merge s/statements
      {'set! (fn [target & args]
               (let [code (apply assignment target args)]
                 (str (if (::fields target) (str "(" code ")") code) ";")))
       'defn function-text
-      'var (partial s/local "var ")
-      'const (partial s/local "const ")
-      'let (partial s/local "let ")
       'if conditional
       'when (fn [test & xs] (str "if (" (expr test) ") " (common/block xs)))
       'clothe/do-while (common/do-while common/block)

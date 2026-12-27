@@ -31,7 +31,7 @@
   (when (empty? items) (reader/fail loc "Expected a Metal attribute"))
   {::group items})
 
-(defn attach-bindings [_ items _]
+(defn attach-bindings [items]
   (reduce
     (fn [out item]
       (if-let [group (::group item)]
@@ -76,7 +76,7 @@
     cpp/with-generics
     (assoc-in [:readers :number] c/read-number)
     (assoc-in [:readers "#["] read-attributes)
-    (assoc-in [:readers "["] attach-bindings)
+    (assoc-in [:readers :vector-items] attach-bindings)
     (assoc :overloads? true
            :type-handlers types/value-types
            :array-initializers? true

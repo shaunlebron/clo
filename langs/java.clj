@@ -79,17 +79,18 @@
 
 (defn bindings-text [items fields?]
   (check (vector? items) "Expected a Java binding vector" items)
-  (loop [xs (seq items), lines []]
-    (if-not (seq xs)
+  (loop [[xs & groups] (syntax/declaration-groups items), lines []]
+    (if-not xs
       (str/join (if fields? "\n" ", ") lines)
-      (let [[mods more] (split-with keyword? xs)
-            [names t tail] (common/typed-group more)
+      (let [[names t more] (common/typed-group xs)
+            [mods tail] (syntax/split-modifiers more)
             init? (and fields? (= '= (first tail)))
             prefix (modifiers (if fields? (into access [:static :final :transient :volatile]) #{:final}) mods)
             head (str prefix (type-name t) " ")]
         (when init?
           (check (and (not (next names)) (next tail)) "Expected one initialized field" xs))
-        (recur (if init? (nnext tail) tail)
+        (syntax/end-declaration items (if init? (nnext tail) tail))
+        (recur groups
                (conj lines
                  (if fields?
                    (str (syntax/field-spacing items xs (first names))
@@ -120,10 +121,10 @@
 
 (defn lambda [params & forms]
   (check (vector? params) "Expected lambda parameters" params)
-  (str "(" (if (some #{:clothe/type} params) (bindings-text params false) (comma (map identifier params))) ") -> "
+  (str "(" (if (some #{:clothe/type} params) (bindings-text params false) (comma (map identifier (syntax/untyped-parameters params)))) ") -> "
        (let [x (first forms)]
          (cond
-           (not= 1 (count forms)) (body forms)
+           (or (not= 1 (count forms)) (syntax/decl-form? x)) (body forms)
            (and (seq? x) (= 'do (first x))) (body (rest x))
            (and (seq? x) (assignments (first x))) (body forms)
            (and (seq? x) (get-in compiler/*dialect* [:statements (first x)])
@@ -223,16 +224,18 @@
     (str "switch (" (expr x) ") " (block (syntax/spaced cases (map emit cases))))))
 
 (defn try-body [& forms]
-  (let [resource (when (vector? (first forms)) (first forms))
+  ;; Only the resource signature uses a bare initializer. An ordinary
+  ;; declaration can also be the first statement of a try block.
+  (let [head (first forms)
+        resource (when (and (vector? head) (= 4 (count head))
+                            (= :clothe/type (second head)) (not= '= (peek head))) head)
         [main clauses] (split-with #(not (and (seq? %) (#{'catch 'finally} (first %))))
                                    (if resource (rest forms) forms))
         [catches tail] (split-with #(and (seq? %) (= 'catch (first %))) clauses)]
     (check (or resource (seq clauses)) "Expected resources, catch or finally" *form*)
     (check (or (empty? tail) (and (= 1 (count tail)) (seq? (first tail)) (= 'finally (ffirst tail))))
            "Expected finally after catches" *form*)
-    (str "try " (when resource
-                  (do (check (= 4 (count resource)) "Expected [name: Type initializer]" resource)
-                      (str "(" (local resource " = ") ") ")))
+    (str "try " (when resource (str "(" (local resource " = ") ") "))
          (body main)
          (apply str (for [[_ t n & xs] catches]
                       (str " catch (" (type-name t) " " (identifier n) ") " (body xs))))
@@ -242,8 +245,7 @@
   (merge common/statements
     (into {} (for [[op emit] (dissoc assignments 'set!)]
                [op (fn [target value] (str (emit target value) ";"))]))
-    {'var (fn [& items] (str (local items " = ") ";"))
-     'throw #(str "throw " (expr %) ";")
+    {'throw #(str "throw " (expr %) ";")
      'do (fn [& forms] (body forms))
      'when (fn [test & forms] (str "if (" (expr test) ") " (body forms)))
      'if #(str "if (" (expr %1) ") " (branch %2) " else " (branch %3))
@@ -266,7 +268,7 @@
   (comma (map type-name types)))
 
 (defn method-text [owner form]
-  (let [[mods [n & tail]] (split-with keyword? form)
+  (let [[n mods tail] (syntax/typed-name form)
         decl? (or (some #{:abstract :native} mods)
                   (and (= owner :interface) (not-any? #{:default :static :private} mods)))
         constructor? (vector? (first tail))
@@ -296,7 +298,7 @@
           :else (method-text owner form))))))
 
 (defn aggregate [kind & items]
-  (let [[mods [n & tail]] (split-with keyword? items)
+  (let [[n mods tail] (syntax/named items)
         interface? (= kind "interface")
         extends? (= :extends (first tail))
         more (if extends? (drop 2 tail) tail)
@@ -325,6 +327,8 @@
 
 {:id :java
  :typed? true
+ :declaration (fn [_ {:keys [mods] :as b}]
+             (str (local (concat mods (syntax/binding-items b)) " = ") ";"))
  :reader-head-errors {'java/do-while "Use (do ... :while test)"}
  :readers {"(" common/read-case :group-commas {"(" ::reader/comma}
            :token read-token :number read-number :items attach :generic read-generic}

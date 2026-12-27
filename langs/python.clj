@@ -3,7 +3,7 @@
             [clothe.compile :refer [*form* expr statement]]
             [clothe.reader :as reader]
             [clothe.scripts :as s]
-            [clothe.syntax :refer [check]]
+            [clothe.syntax :as syntax :refer [check]]
             [clojure.string :as str]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
@@ -47,23 +47,48 @@
           (recur more (conj parts (str (s/id (symbol (name x))) "=" (expr value)))))
       :else (recur (next args) (conj parts (argument x))))))
 
-(defn parameters [params]
-  (check (vector? params) "Expected parameters" *form*)
-  (s/comma (for [x params]
+(declare binding-target)
+
+(defn annotation [t]
+  (cond
+    (common/generic? t) (str (s/path (:base t)) "[" (s/comma (map annotation (:args t))) "]")
+    (string? t) (expr t)
+    :else (s/path t)))
+
+(defn declaration [scope {:keys [mods target type init? value]}]
+  (let [param? (= scope :parameter)
+        rest? (or (spread? target) (mapping? target))]
+    (check (and (empty? mods) (or param? type init?) (or (not rest?) (and param? (not init?)))
+                (or (not (vector? target)) (and (not param?) (not type))))
+           "Expected a Python binding" *form*)
+    (str (cond rest? (unpack s/id target) param? (s/id target) :else (binding-target target))
+         (when type (str ": " (annotation type)))
+         (when init? (str (if (and param? (not type)) "=" " = ") (expr value))))))
+
+(defn legacy-parameters [params]
+  (s/comma (for [x (syntax/untyped-parameters params)]
              (cond
                (or (spread? x) (mapping? x)) (unpack s/id x)
                (vector? x) (do (check (= 2 (count x)) "Expected [name default]" x)
                                (str (s/id (first x)) "=" (expr (second x))))
                :else (s/id x)))))
 
+(defn parameters [params]
+  (if (syntax/decl-vec? params)
+    (s/comma (map #(declaration :parameter %) (syntax/bindings params)))
+    (legacy-parameters params)))
+
 (defn suite [head text] (str head ":\n" (s/indent text)))
 
 (defn function-text [& items]
-  (let [[mods [n params & forms]] (split-with keyword? items)]
+  (let [[n mods tail] (syntax/typed-name items)
+        typed? (= :clothe/type (first tail))
+        [params & forms] (if typed? (drop 2 tail) tail)]
     (check (and (every? #{:async :classmethod} mods) (= (count mods) (count (set mods))))
            "Invalid function modifiers" *form*)
     (str (when (some #{:classmethod} mods) "@classmethod\n")
-         (suite (str (when (some #{:async} mods) "async ") "def " (s/id n) "(" (parameters params) ")")
+         (suite (str (when (some #{:async} mods) "async ") "def " (s/id n) "(" (parameters params) ")"
+                     (when typed? (str " -> " (annotation (second tail)))))
                 (s/function-body forms)))))
 
 ;;——————————————————————————————————————————————————————————————————————————————
@@ -206,7 +231,9 @@
               (str "(" (str/join " + " (map #(str "str(" (expr %) ")") xs)) ")")
               "\"\""))
      'tuple (fn [& xs] (str "(" (s/comma (map expr xs)) (when (= 1 (count xs)) ",") ")"))
-     'fn (fn [params x] (str "(lambda " (parameters params) ": " (expr x) ")"))
+     'fn (fn [params x]
+           (check (not-any? #{:clothe/type} params) "Python lambdas cannot have annotations" *form*)
+           (str "(lambda " (parameters params) ": " (expr x) ")"))
      'await #(str "(await " (expr %) ")")
      'py/slice slice-text
      'for for-expression
@@ -268,13 +295,15 @@
    :prefixes {"#*" 'py/spread "#**" 'py/kwargs}
    :reader-errors {'py/spread "Use *items or #*(expression) to unpack an iterable"
                    'py/kwargs "Use **opts or #**(expression) to unpack a mapping"}
-   :readers {:symbol read-symbol "{" read-dict
+   :typed? true
+   :declaration declaration
+   :readers {:generic common/read-generic :symbol read-symbol "{" read-dict
              "#[" read-subscript :group-atoms {"#[" read-index}
              "(" read-parens
              :group-commas {"#[" ::comma "(" ::reader/comma}}
    :literal literal
    :expressions expressions
-   :module {'defclass class-text 'import import-module 'defn function-text 'def (partial s/local "")}
+   :module {'defclass class-text 'import import-module 'defn function-text}
    :statements
    (merge s/statements
      {'set! assign

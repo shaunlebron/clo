@@ -2,7 +2,7 @@
   (:require [clothe.compile :refer [*dialect* expr]]
             [clothe.common :as common]
             [clothe.reader :as reader]
-            [clothe.syntax :refer [check check-fresh identifier]]
+            [clothe.syntax :as syntax :refer [check check-fresh identifier]]
             [clojure.string :as str]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
@@ -184,7 +184,7 @@
     [x t]))
 
 (defn- split-specifiers [items]
-  (split-with #(or (keyword? %) (string? %)) items))
+  (syntax/split-modifiers items string?))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Bindings and literal types
@@ -227,7 +227,7 @@
 (defn single-binding [items form]
   (let [[x spec value more] (take-binding items form)
         [x t] (storage-type x (expand-type spec))
-        storage? (#{'def 'var 'const} (first form))
+        storage? (#{::global ::local} (first form))
         type (or (when storage? (callback-type t))
                  (binding-type t) (when storage? (binding-op t)))]
     (check (empty? more) "Expected one binding" form)
@@ -237,20 +237,19 @@
 (defn value-name? [t]
   (and (simple-symbol? t) (not= 'void t)))
 
-;; Keep declaration positions stable for signature and binding analysis.
+;; Only a parameter vector after the result type and modifiers marks a
+;; prototype. Array types and vector initializers stay in storage declarations.
 (defn declaration-form [form]
-  (if (and (seq? form) (#{'defn 'def 'var 'const 'declare} (first form)))
-    (let [[specs args] (split-specifiers (rest form))]
-      (check (simple-symbol? (first args)) "Expected a declaration name" form)
-      (with-meta (cons (first form) args) (assoc (meta form) :specifiers (vec specs))))
+  (if (and (seq? form) (#{'defn 'decl} (first form))
+           (simple-symbol? (second form))
+           (= :clothe/type (nth form 2 nil)))
+    (let [[op id marker t & more] form
+          [specs args] (split-specifiers more)
+          head (if (= op 'defn) op ::prototype)]
+      (if (or (= op 'defn) (vector? (first args)))
+        (with-meta (list* head id marker t args) (assoc (meta form) :specifiers specs))
+        form))
     form))
-
-(defn declaration-forms [raw]
-  (let [form (declaration-form raw)]
-    (if-let [[names t] (when (and (seq? form) (#{'def 'var 'declare} (first form)))
-                         (common/storage-group (rest form)))]
-      (for [x names] (with-meta (list (first form) x :clothe/type t) (meta form)))
-      [form])))
 
 (defn attribute-item [x]
   (if (seq? x)

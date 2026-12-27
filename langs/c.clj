@@ -36,7 +36,7 @@
           (recur (next xs) (conj attrs (reader/inherit-spacing attr x)) out))
         (empty? attrs) (recur (next xs) attrs (conj out x))
         :else
-        (do (check (and (seq? x) (#{'defn 'declare 'def 'var 'const 'typedef} (first x)))
+        (do (check (and (seq? x) (#{'defn 'decl 'typedef} (first x)))
                    "Expected a native declaration after attribute" x)
             (let [target (reader/inherit-spacing x (first attrs))]
               (recur (next xs) [] (conj out (vary-meta target update :native-attributes #(into attrs %))))))))))
@@ -228,10 +228,7 @@
 
 (defn local [source x value table]
   (check-fresh *env* x)
-  (let [mutable? (= 'var (first source))
-        source (if mutable? source (vary-meta source update :specifiers #(remove #{:const} %)))
-        x (if mutable? x (vary-meta x update :tag types/immutable))]
-    (str (specifiers source) (declaration x) " = " (initializer table value source) ";")))
+  (str (specifiers source) (declaration x) " = " (initializer table value source) ";"))
 
 (defn storage [form]
   (let [[_ x sep raw values] form
@@ -243,8 +240,7 @@
         [x (local form (vary-meta x assoc :tag t) values t)])
 
       (and (= 4 (count form)) (= :clothe/type sep))
-      (let [_ (check (not= 'const (first form)) "Expected a constant initializer" form)
-            [x spec] (types/storage-type x spec)
+      (let [[x spec] (types/storage-type x spec)
             t (if (vector? spec) (types/array-type spec true)
                 (or (types/callback-type spec) (types/binding-type spec)))]
         (check (and (simple-symbol? x) t (not= 'void t) (not (tag x))) "Expected a storage declaration" form)
@@ -400,8 +396,19 @@
 (defn line [source code]
   (str (line-directive *file-path* source) *pad* code "\n"))
 
+(defn storage-form [op form {:keys [mods type init?] :as b}]
+  (check (or type init?) "Expected a type or literal initializer" form)
+  (with-meta (apply list op (s/binding-items b)) (assoc (meta form) :specifiers (vec mods))))
+
+;; Expand before tracking names so each declarator enters the environment in order.
+(defn storage-forms [op form]
+  (let [normalized (types/declaration-form form)]
+    (if (s/decl-form? normalized)
+      (map #(storage-form op form %) (s/storage-bindings form *dialect*))
+      [normalized])))
+
 (defn body [forms result-name]
-  (loop [env *env*, [form & more :as remaining] (mapcat types/declaration-forms forms), lines [], previous nil]
+  (loop [env *env*, [form & more :as remaining] (mapcat #(storage-forms ::types/local %) forms), lines [], previous nil]
     (if-not (seq remaining)
       (apply str lines)
       (let [op (when (seq? form) (first form))
@@ -411,9 +418,6 @@
             [x code]
             (binding [*env* env]
               (cond
-                (= 'def op)
-                (check false "Use var or const for local storage and def at module scope" form)
-
                 (= 'do op)
                 (do (check (next form) "Expected a do body" form)
                     [nil (if more (line form (block (rest form))) (body (rest form) returning))])
@@ -421,7 +425,7 @@
                 returning
                 [nil (line form (str (return-keyword) " " (expr form) ";"))]
 
-                (#{'var 'const} op)
+                (= ::types/local op)
                 (let [[x code] (storage form)] [x (line form code)])
 
                 :else [nil (line form (statement form))]))]
@@ -516,15 +520,12 @@
   (check (and (simple-symbol? id) (= :clothe/type sep)) "Expected (typedef Name: type)" *form*)
   (str (specifiers *form*) "typedef " (declaration (first (types/typed-names *form* [id sep raw]))) ";\n"))
 
-(defn forward [arg sep type & args]
-  (check (and (= :clothe/type sep) (or (empty? args) (and (= 1 (count args)) (vector? (first args)))))
-         "Expected (declare name: type) with an optional parameter vector" *form*)
-  (let [decl (if-let [params (first args)]
-               (let [[f params] (types/callable-signature arg type params)]
-                 (check (= (count params) (count (set (map identifier params)))) "Duplicate parameter" *form*)
-                 (types/prototype f params))
-               (declaration (first (types/typed-names *form* (rest *form*) true))))]
-    (str (specifiers *form*) (when (:dllimport (meta arg)) "__declspec(dllimport) ") decl ";\n")))
+(defn forward [arg sep type params]
+  (check (and (= :clothe/type sep) (vector? params)) "Expected (decl name: type [parameters])" *form*)
+  (let [[f params] (types/callable-signature arg type params)]
+    (check (= (count params) (count (set (map identifier params)))) "Duplicate parameter" *form*)
+    (str (specifiers *form*) (when (:dllimport (meta arg)) "__declspec(dllimport) ")
+         (types/prototype f params) ";\n")))
 
 (defn assertion [test & args]
   (let [op (first *form*)]
@@ -550,7 +551,7 @@
     (when-let [validate (:check-global *dialect*)] (validate x))
     (when (some #{:constexpr} (:specifiers (meta *form*)))
       (check initialized? "Expected a constexpr initializer" *form*))
-    {:globals [arg]
+    {:globals (when (or initialized? (not (some #{:extern} (:specifiers (meta *form*))))) [arg])
      :code (str (specifiers *form*) (declaration x)
                 (when initialized? (str " = " (initializer (when table? t) value *form*)))
                 ";\n")}))
@@ -594,7 +595,7 @@
           x (tree-seq coll? seq form)
           :when (or (:dllimport (meta x)) (:constructor (meta x)))]
     (if (:dllimport (meta x))
-      (check (and native? (seq? form) (= 'declare (first form)) (identical? x (second form))
+      (check (and native? (seq? form) (= ::types/prototype (first form)) (identical? x (second form))
                   (vector? (nth form 4 nil)))
              "Use ^:dllimport on an external native function" x)
       (check (and constructors? (seq? form) (= 'defn (first form)) (identical? x (second form))
@@ -612,9 +613,7 @@
 
 (defn prepare [forms options]
   (check (not (contains? options :native-types)) "Use Name* for a native pointer or (> Name struct *) for a struct tag" :native-types)
-  (doseq [form forms :when (and (seq? form) (= 'var (first form)))]
-    (check false "Use def for module storage and var for locals" form))
-  (mapcat types/declaration-forms forms))
+  (mapcat #(storage-forms ::types/global %) forms))
 
 (defn native-module? [forms]
   (or (and (= 1 (count forms)) (seq? (first forms)) (= 'pp/if (ffirst forms)))
@@ -638,6 +637,8 @@
 
 (def module-base
   {:typed? true
+   :specifier-strings? true
+   :declaration (fn [_ b] (second (storage (storage-form ::types/local *form* b))))
    :members vector
    :declared-name #(when (and (seq? %) (= 'defn (first %))) (identifier (second %)))
    :prepare prepare
@@ -678,7 +679,7 @@
        :literal literal
        :call call
        :check-call check-call
-       :module {'defn function 'declare forward 'typedef type-alias 'def global-variable
+       :module {'defn function ::types/prototype forward 'typedef type-alias ::types/global global-variable
                 'static_assert assertion '_Static_assert assertion 'enum enumeration 'defstruct structure
                 'pp/include include-file 'pp/import include-file 'pp/define define 'pp/undef undefine
                 'pp/when header-condition 'pp/if module-if}

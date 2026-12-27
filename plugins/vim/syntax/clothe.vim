@@ -25,7 +25,8 @@ syntax match clotheMember /\w\@<=::\?\h[[:alnum:]_?!-]*/
 syntax match clotheMarker /:<>/
 syntax match clotheMarker /:\ze(/
 syntax match clotheMarker /[[:alnum:]_?!]\@<=:\ze\%([[:space:]]\|$\)/
-syntax match clotheMarker /\%([[:space:],[]\)\@<=\%(:\|=\|->\)\ze[[:space:],\]]/
+syntax match clotheMarker /\%([[:space:],[]\)\@<=\%(:\|=\||\|->\)\ze[[:space:],\]]/
+syntax match clotheModifier /\%(|\s\+\%(\h[[:alnum:]_\/-]*\s\+\)*\)\@<=\h[[:alnum:]_\/-]*/
 syntax match clotheAnnotation /@\h[[:alnum:]_.]*/
 syntax match clotheAnnotation /@(\h[[:alnum:]_.]*/
 syntax match clotheReader /#\%([#?]\|?@\)\?(\|#\[\|#\*\*\?\|#&\|\^/

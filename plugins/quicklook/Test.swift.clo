@@ -1,19 +1,19 @@
 (import AppKit)
 
 (set! _ NSApplication.shared)
-(let preview (PreviewViewController))
-(let url (URL :fileURLWithPath "test/Meter.java.clo"))
-(let source (try! (String :contentsOf url :encoding .utf8)))
+(decl [preview | let = (PreviewViewController),
+       url | let = (URL :fileURLWithPath "test/Meter.java.clo"),
+       source | let = (try! (String :contentsOf url :encoding .utf8))])
 (preview.preparePreviewOfFile :at url :completionHandler (fn [error] (precondition (= error nil))))
 (precondition (= preview.editor.string source))
 (precondition (preview.titleLabel.stringValue.contains "Java"))
 (precondition (and preview.editor.isSelectable (not preview.editor.isEditable)))
 
-(let words (vocabulary (try! (String :contentsOfFile "plugins/words.txt" :encoding .utf8))))
+(decl [words | let = (vocabulary (try! (String :contentsOfFile "plugins/words.txt" :encoding .utf8)))])
 (defn check [_ sample: String, _ token: String, _ color: NSColor]
-  (let result (highlight sample words))
-  (let range (call (NSString :string sample) .range :of token))
-  (let actual (result.attribute .foregroundColor :at range.location :effectiveRange nil))
+  (decl [result | let = (highlight sample words),
+         range | let = (call (NSString :string sample) .range :of token),
+         actual | let = (result.attribute .foregroundColor :at range.location :effectiveRange nil)])
   (precondition (= (as? actual NSColor) (?? (get palette color) color)) sample))
 
 (check ";; 🐦\n(defclass A)" "defclass" .systemPurple)
@@ -22,12 +22,13 @@
 (check "<Map String <List Foo>>" "Foo" .systemTeal)
 (check "##(when DEBUG" "when" .systemPink)
 (check "@Override" "Override" .systemPink)
-(check "[x: Int = -42]" "42" .systemIndigo)
+(check "(decl [x: Int = -42])" "decl" .systemPurple)
+(check "(decl [x: Int = -42])" "42" .systemIndigo)
 (check "(defn square: Int [x: Int = 2] (* x x))" ":" .systemPurple)
 (check "[a b c: Int]" "c" .labelColor)
 (check "[x : Int]" ":" .systemPurple)
 (check "(defn square: Int [x: Int = 2] (* x x))" "=" .systemPurple)
-(check "[:(private set) :var count: Int]" ":" .systemPurple)
+(check "[count: Int | (private set) var]" "|" .systemPurple)
 (check "(swift/prop x: Int (get 1))" "swift/prop" .systemPurple)
 (check "(fn: Int [Int])" ":" .systemPurple)
 (check "(= x 2)" "=" .systemBlue)

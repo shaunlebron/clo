@@ -89,7 +89,7 @@ work just as they do in separate files.
  [.count {:color "navy"}
   [&:hover {:color "blue"}]]]
 [script {:type "module"}
- (def button (document.getElementById "counter"))
+ (decl [button | let = (document.getElementById "counter")])
  (button.addEventListener "click" (fn [] (console.log "clicked")))]
 ```
 

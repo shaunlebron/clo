@@ -24,7 +24,7 @@ A pointer to an array needs parentheses around the name. See [Declarations](#dec
 
 ## Bindings and literal types
 
-An explicit type follows `:`. A literal can supply its own type, as in `(var width 16)`.
+An explicit type follows `:`. A literal can supply its own type, as in `(decl [width = 16])`.
 
 ## Function signatures
 
@@ -37,8 +37,8 @@ Place the name inside a function pointer and before any array dimensions.
 ```clojure input
 ;; input
 (typedef Row: [float 4])
-(declare row: (* [float 4]))
-(declare visit: void [f: (* (fn: int [float]))])
+(decl [row: (* [float 4])])
+(decl visit: void [f: (* (fn: int [float]))])
 ```
 
 ```c output

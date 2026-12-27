@@ -10,20 +10,20 @@
 (definterface Reading
   (value: double []))
 
-(defclass :public :final Meter :implements [Reading]
-  [:private :final weight: double
-   :private average: double
-   :private initialized: boolean
-   :private :final listeners: <List IntConsumer> = (new <ArrayList>)]
+(defclass Meter | public final :implements [Reading]
+  [weight: double | private final,
+   average: double | private,
+   initialized: boolean | private,
+   listeners: <List IntConsumer> | private final = (new <ArrayList>)]
 
-  (:public Meter [weight: double]
+  (Meter | public [weight: double]
     (set! this.weight weight))
 
   @Override
-  (:public value: double []
+  (value: double | public []
     (return average))
 
-  (:private accept: void [sample: int]
+  (accept: void | private [sample: int]
     (set! average (if initialized
                     (+ average (* weight (- sample average)))
                     sample))
@@ -31,20 +31,20 @@
     (doseq [listener: IntConsumer, listeners]
       (listener.accept sample)))
 
-  (:public read: void [data: [byte]] :throws [IOException]
+  (read: void | public [data: [byte]] :throws [IOException]
     (try [in: ByteArrayInputStream (new ByteArrayInputStream data)]
-      (java/for [(var n: int (in.read)) (not= n -1) (set! n (in.read))]
+      (java/for [(decl [n: int = (in.read)]) (not= n -1) (set! n (in.read))]
         (accept n))))
 
-  (defclass :private :static :final Total :implements [IntConsumer]
-    [:private sum: int]
+  (defclass Total | private static final :implements [IntConsumer]
+    [sum: int | private]
     @Override
-    (:public :synchronized accept: void [n: int]
+    (accept: void | public synchronized [n: int]
       (+= sum n)))
 
-  (:public :static main: void [args: [String]] :throws [IOException]
-    (var meter: Meter (new Meter 0.5))
-    (var total: Total (new Total))
+  (main: void | public static [args: [String]] :throws [IOException]
+    (decl [meter: Meter = (new Meter 0.5),
+           total: Total = (new Total)])
     (meter.listeners.add total::accept)
     (meter.listeners.add (fn [n] (System.out.println n)))
     (meter.read (java/array-of byte [4 8 10]))

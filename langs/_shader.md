@@ -16,7 +16,7 @@ from the same output language. This example uses GLSL.
 ```clojure input
 ;; input
 ##(_include "light.glsl")
-(def uv: "in vec2")
+(decl [uv: "in vec2"])
 ```
 
 ```glsl output

@@ -16,12 +16,10 @@ helps and where it can obscure a simple formula.
 
 1. **Choose the form by what it does.** A loop that fills four output
    slots is `dotimes`. Calling it `for` would suggest a sequence of results.
-   Use local declarations from the target language. In C, use `var`
-   where the type itself would introduce a variable.
-2. **Make departures from Clojure easy to see.** `(var size 64)` introduces
-   mutable storage in Clothe. In Clojure, `var` refers to a Var. We accept
-   that difference because the declaration and every subsequent `set!`
-   are easy to spot in a loop.
+   `decl` introduces a binding or a forward declaration.
+2. **Make departures from Clojure easy to see.** In a statement position,
+   `(decl [size: int = 64])` declares a name. Subsequent writes use `set!`.
+   The surrounding scope determines whether the name is local.
 3. **Extend a pattern before inventing another one.** Keywords are grammar.
    `x: float` reads the same in a parameter list and a binding.
    Write the result beside the function name, as in `(defn size: int [] ...)`.
@@ -43,6 +41,20 @@ helps and where it can obscure a simple formula.
 The first three principles come from the questions in
 [Sqwift's philosophy](https://github.com/shaunlebron/sqwift/blob/19f7c9bbcc0023d54703c00da056f7e17e336e1b/README.md#philosophy).
 
+**Proposed amendment for review — Share grammar where the roles match.**
+A reader moving between dialects should know where to find a name, its
+type and its initial value. A dialect can put those parts in familiar
+Clothe positions even when the target writes them in a different order.
+Keep the target's choices visible whenever they affect what the program
+can do. For example, Swift and JavaScript can both read
+`(decl [x | let = 1])`. Only JavaScript allows a later reassignment to `x`.
+
+Try the convention on a file written for just one target. Would it still
+help someone read the file and predict the generated code? If the only
+benefit is making two files identical, keep the native forms. Use
+`:subs` for a correspondence specific to a file, or keep the two
+implementations separate. See the [declaration trial](MUTABILITY.md#declaration-trial).
+
 ## Where the syntax comes from
 
 Record the source of a new convention and the choice Clothe makes.
@@ -55,7 +67,7 @@ These names describe operations the target already supports. Clothe ships
 no runtime library. A call to `sqrt` still needs a definition or import
 in the target environment.
 
-- Fennel influenced `var` and the goal of readable generated source.
+- Fennel influenced the goal of readable generated source.
   Hy informed native loop control and evaluation order. Jank inspired
   source diagnostics. Jolt influenced how we thought about compiler passes.
 - Clojure’s `cond` pairs tests with results. In a value position every
@@ -80,9 +92,10 @@ the change. For now, keep the comma.
 ### Types and access
 
 [Sqwift’s syntax vectors][sq-types] build on Schema’s `:-`. Shaun proposed
-attaching `:` to the declared name and writing a function’s result beside
+attaching `:` to the declared name and writing a function’s result after
 its name. This puts the return type in the same place as the type of a
-variable. Swift uses `=` for a parameter default or field initializer.
+variable. A pipe introduces modifiers after that type. Clothe uses `=` for a parameter
+default or field initializer.
 
 The [Sqwift selectors][sq-paths] credit js-interop. Clothe extends this
 pattern to paths like `(get-in camera [->faces i .width])`. Read the path
@@ -157,6 +170,10 @@ implementation. For example, `(* (fn: int [float]))` emits `int (*)(float)`.
 Track exceptions here and revisit them when the corresponding grammar
 changes or a new use makes the boundary hard to see.
 
+- In `(decl [p: int* | static const = src])` the colon
+  introduces `int*`. The words after `|` modify the declaration. In
+  `(decl [x | let = 1])` there is no explicit type. See the
+  [declaration trial](MUTABILITY.md#declaration-trial).
 - `(defstruct (typedef Request) ...)` names an anonymous struct and
   declares its alias. It shares the spelling of a type constructor.
   Revisit when extending struct declarations.
@@ -210,9 +227,9 @@ Keep details that affect behavior visible in the source.
 | Choice | Why it matters |
 | --- | --- |
 | `0.5f` or `0.5` | Changing precision can change an overload or a rounded result. |
-| `(var distance: float (sqrtf squared))` | The native compiler knows the return type of a library call. Clothe can infer a C declaration from a direct literal. |
+| `(decl [distance: float = (sqrtf squared)])` | The native compiler knows the return type of a library call. Clothe can infer a C declaration from a direct literal. |
 | `(1-t)*a + t*b` or `a + t*(b-a)` | Algebraically equivalent expressions can round differently. Keep the original operation order. |
-| `:static`, `:inline`, `:extern` | A header may appear in several translation units. The author controls storage and linkage. |
+| `static`, `inline`, `extern` | A header may appear in several translation units. The author controls storage and linkage. |
 | `:outputs` and `:globals` | One selects generated files. The other records which host files own external state. |
 
 Use reader conditionals where the operations genuinely differ. A module

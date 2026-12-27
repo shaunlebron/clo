@@ -2,23 +2,23 @@
 (import AppKit)
 
 (defstruct Cross
-  [:var titleHalf titleY beamHalf beamY
-        footHalf footLeftY footRightY footThick: CGFloat,
-   :static height: CGFloat = 10,
-   :static large: Cross =
+  [titleHalf titleY beamHalf beamY
+   footHalf footLeftY footRightY footThick: CGFloat | var,
+   height: CGFloat | static = 10,
+   large: Cross | static =
      (Cross :titleHalf 1.5 :titleY 8 :beamHalf 2.5 :beamY 6
             :footHalf 1.5 :footLeftY 3 :footRightY 1.5 :footThick 1),
-   :static small: Cross =
+   small: Cross | static =
      (Cross :titleHalf 1.875 :titleY 7.9375 :beamHalf 3.75 :beamY 5.75
             :footHalf 1.875 :footLeftY 3.53125 :footRightY 2.21875 :footThick 1.06)]
 
-  (:static at: Cross [height: CGFloat]
-    (let x (min (max (/ (log (/ height 16)) (log (/ 96 16))) 0) 1))
-    (let t (* x x (- 3 (* 2 x))))
-    (let mix (fn: CGFloat [a: CGFloat, b: CGFloat]
-               (+ a (* (- b a) t))))
-    (let s small)
-    (let l large)
+  (at: Cross | static [height: CGFloat]
+    (decl [x | let = (min (max (/ (log (/ height 16)) (log (/ 96 16))) 0) 1),
+           t | let = (* x x (- 3 (* 2 x))),
+           mix | let = (fn: CGFloat [a: CGFloat, b: CGFloat]
+                         (+ a (* (- b a) t))),
+           s | let = small,
+           l | let = large])
     (Cross :titleHalf (mix s.titleHalf l.titleHalf) :titleY (mix s.titleY l.titleY)
            :beamHalf (mix s.beamHalf l.beamHalf) :beamY (mix s.beamY l.beamY)
            :footHalf (mix s.footHalf l.footHalf) :footLeftY (mix s.footLeftY l.footLeftY)
@@ -27,9 +27,9 @@
   (swift/prop width: CGFloat (* 2 beamHalf))
 
   (path: NSBezierPath []
-    (let mid beamHalf)
-    (let h (/ footThick 2))
-    (let path (NSBezierPath))
+    (decl [mid | let = beamHalf,
+           h | let = (/ footThick 2),
+           path | let = (NSBezierPath)])
     (path.appendRect (NSRect :x (- mid 0.5) :y 0 :width 1 :height Cross.height))
     (path.appendRect (NSRect :x (- mid titleHalf) :y titleY :width (* 2 titleHalf) :height 1))
     (path.appendRect (NSRect :x 0 :y beamY :width width :height 1))
@@ -41,9 +41,9 @@
     path))
 
 (defclass Backdrop: NSView
-  [:var drawContent: (fn: Void [CGContext]) = (fn [_] (return))]
+  [drawContent: (fn: Void [CGContext]) | var = (fn [_] (return))]
 
-  @objc (:override draw [_ dirtyRect: NSRect]
+  @objc (draw | override [_ dirtyRect: NSRect]
     (guard :let [ctx NSGraphicsContext.current?.cgContext] :else (return))
     (drawContent ctx)))
 
@@ -51,11 +51,11 @@
 (defclass StatusTarget: NSObject []
   @objc (choosePrayer [_ sender: NSMenuItem] (print sender.title)))
 
-(def action (selector StatusTarget/choosePrayer [_]))
+(decl [action = (selector StatusTarget/choosePrayer [_])])
 (precondition (= (NSStringFromSelector action) "choosePrayer:"))
 (precondition (= (get (Cross.at :height 16) .width) 7.5))
 (precondition (= (get (Cross.at :height 96) .width) 5))
-(def middle (Cross.at :height (sqrt (* 16 96))))
+(decl [middle = (Cross.at :height (sqrt (* 16 96)))])
 (precondition (< (abs (- middle.width 6.25)) 1e-10))
-(def bounds (get (middle.path) .bounds))
+(decl [bounds = (get (middle.path) .bounds)])
 (precondition (and (= bounds.width middle.width) (= bounds.height Cross.height)))

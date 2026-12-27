@@ -1,7 +1,7 @@
 (ns clothe.swift
   (:require [clojure.string :as str]
             [clothe.common :as common :refer [block braces identifier type-name]]
-            [clothe.compile :refer [expr require-form statement definition *form* *dialect*]]
+            [clothe.compile :as compiler :refer [expr require-form statement definition *form* *dialect*]]
             [clothe.reader :as reader]
             [clothe.syntax :as syntax]))
 
@@ -199,12 +199,6 @@
     (require-form (= 1 (count lines)) "Expected one binding" items)
     (first lines)))
 
-(defn var-statement [& items]
-  (cond
-    (common/storage-group items) (apply common/var-statement items)
-    (and (= :clothe/type (second items)) (= 3 (count items))) (apply single-binding :var (concat items ['_]))
-    :else (apply single-binding :var items)))
-
 (defn build-test [x]
   (cond
     (simple-symbol? x) (identifier x)
@@ -308,7 +302,7 @@
 (defn parameters [params context]
   (require-form (vector? params) "Expected a Swift signature vector" params)
   (require-form (not-any? #{'->} params) "Unexpected -> in Swift parameters" params)
-  (loop [[x & more :as xs] (seq params), args []]
+  (loop [[[x & more :as xs] & groups] (syntax/declaration-groups params), args []]
     (if (empty? xs)
       args
       (let [prefix (cond (= x '_) "_ " (keyword? x) (str (label x) " "))
@@ -320,7 +314,8 @@
         (when default?
           (require-form (and (= context :function) (not (next names)) (next tail))
                         "Expected a default value on one function parameter" params))
-        (recur (if default? (nnext tail) tail)
+        (syntax/end-declaration params (if default? (nnext tail) tail))
+        (recur groups
                (into args (for [local names
                                :let [id (identifier local)
                                      external (cond
@@ -372,7 +367,7 @@
 
 (defn emit-closure [result captures params forms]
   (let [typed? (or result (some keyword? params) (some #{'->} params))
-        args (if typed? (parameters params :closure) (map identifier params))
+        args (if typed? (parameters params :closure) (map identifier (syntax/untyped-parameters params)))
         names (str/join ", " args)
         header (str (when (seq captures) (str "[" (str/join ", " (map capture captures)) "] "))
                     (if typed? (str "(" names ")") names)
@@ -381,6 +376,7 @@
         lines (cond
                 result (body forms (not (#{"Void" "()"} result)))
                 (next forms) (body forms false)
+                (syntax/decl-form? item) (statement item)
                 (and (seq? item) (get-in *dialect* [:statements (first item)])) (statement item)
                 :else (expr item))]
     (let [prefix (when (seq header) (str " " (str/trim header) " in"))]
@@ -420,7 +416,7 @@
    :required :convenience :static :mutating ::isolation :weak ::ownership])
 
 (defn modifier-argument [form]
-  (require-form (and (seq? form) (= 2 (count form))) "Expected :(modifier argument)" form)
+  (require-form (and (seq? form) (= 2 (count form))) "Expected (modifier argument)" form)
   (let [[id arg] form]
     (cond
       (and (#{'private 'fileprivate 'internal 'package 'public} id) (= 'set arg)) ::setter
@@ -429,27 +425,27 @@
       :else (require-form false "Unknown Swift modifier or argument" form))))
 
 (defn split-modifiers [items]
-  (loop [[x & more :as xs] (seq items), flags {}]
-    (cond
-      (= x :clothe/type)
-      (let [form (first more)
-            k (modifier-argument form)]
-        (require-form (not (contains? flags k)) "Duplicate Swift modifier" form)
-        (recur (next more) (cond-> (assoc flags k form)
-                             (::attributes (meta form))
-                             (update ::attributes concat (::attributes (meta form))))))
+  (let [[mods tail] (syntax/split-modifiers items
+                      #(and (seq? %) (#{'private 'fileprivate 'internal 'package 'public 'unowned 'nonisolated}
+                                        (first %))))
+        flags (reduce (fn [flags x]
+                        (let [k (if (seq? x) (modifier-argument x) x)]
+                          (require-form (or (#{:let :var} k) (some #{k} modifier-order)) "Unknown Swift modifier" x)
+                          (require-form (not (contains? flags k)) "Duplicate Swift modifier" x)
+                          (cond-> (assoc flags k (if (seq? x) x true))
+                            (::attributes (meta x))
+                            (update ::attributes concat (::attributes (meta x))))))
+                      {} mods)]
+    [flags tail]))
 
-      (keyword? x)
-      (do (require-form (or (= :var x) (some #{x} modifier-order)) "Unknown Swift modifier" x)
-          (recur more (assoc flags x true)))
-
-      :else [flags xs])))
-
-(defn declaration-items [items]
-  (let [[flags [id & tail]] (split-modifiers items)]
+(defn declaration-items [items typed?]
+  (let [[id & more] items
+        [annotation more] (split-at (if (and typed? (= :clothe/type (first more))) 2 0) more)
+        [flags tail] (split-modifiers more)]
+    (require-form (not (and typed? (= :clothe/type (first tail)))) "Place modifiers after the type" items)
     (require-form (simple-symbol? id) "Expected a Swift declaration name" items)
-    (require-form (not (or (:weak flags) (::ownership flags))) "Expected a stored field" items)
-    (cons (vary-meta id merge flags) tail)))
+    (require-form (not (or (:let flags) (:weak flags) (::ownership flags))) "Expected a stored field" items)
+    (cons (vary-meta id merge flags) (concat annotation tail))))
 
 (defn modifiers [form id]
   (let [attrs (merge (meta form) (meta id))]
@@ -464,21 +460,23 @@
                         (str (name k) " ")))))))
 
 (defn stored-fields [fields]
-  (loop [xs (seq fields), lines []]
+  (loop [[xs & groups] (syntax/declaration-groups fields), lines []]
     (if xs
-      (let [[flags rest-fields] (split-modifiers xs)
-            [names t tail] (common/typed-group rest-fields)
+      (let [[names t more] (common/typed-group xs)
+            [flags tail] (split-modifiers more)
+            _ (require-form (not (and (:let flags) (:var flags))) "Conflicting field qualifiers" xs)
             init? (= '= (first tail))]
         (when (or (:weak flags) (::setter flags))
-          (require-form (:var flags) "Weak references and setter modifiers require :var" xs))
+          (require-form (:var flags) "Weak references and setter modifiers require var" xs))
         (require-form (not (and (:weak flags) (::ownership flags))) "Conflicting ownership modifiers" xs)
         (when init?
           (require-form (and (not (next names)) (next tail)) "Expected one initialized field" xs))
-        (recur (if init? (nnext tail) tail)
+        (syntax/end-declaration fields (if init? (nnext tail) tail))
+        (recur groups
                (into lines
                  (for [x names]
                    (let [id (vary-meta x merge flags)]
-                     (require-form (not (:static (meta x))) "Use :static before the field name" x)
+                     (require-form (not (:static (meta x))) "Use | static after the field type" x)
                      (str (when (= x (first names)) (syntax/field-spacing fields xs x))
                           (modifiers nil id)
                           (if (:var (meta id)) "var " "let ")
@@ -490,16 +488,17 @@
   (and (seq? form) (symbol? (first form)) (str/ends-with? (str (first form)) ".")))
 
 (defn enum-cases [items]
-  (loop [[directive id & more :as xs] (seq items), lines []]
+  (loop [[[directive id & more :as xs] & groups] (syntax/declaration-groups items), lines []]
     (if (empty? xs)
       lines
       (let [value? (= '= (first more))
             payload? (constructor? id)]
         (require-form (and (= directive :case) (not (and value? payload?))) "Expected :case and a case declaration" xs)
         (when value? (require-form (next more) "Expected an enum raw value after =" xs))
-        (recur (if value? (nnext more) more)
+        (syntax/end-declaration items (if value? (nnext more) more))
+        (recur groups
                (conj lines
-                     (str (syntax/gap-at items (- (count items) (count xs))) "case "
+                     (str (syntax/gap-at items (::syntax/start (meta xs))) "case "
                           (if payload?
                             (str (identifier (symbol (str/replace (str (first id)) #"\.$" "")))
                                  (tuple swift-type (rest id)))
@@ -541,10 +540,10 @@
 (defn member-code [protocol? form]
   (require-form (seq? form) "Expected a Swift member" form)
   (let [property? (= 'swift/prop (first form))
-        [head x sep :as items] (declaration-items (if property? (rest form) form))
+        [head x sep :as items] (declaration-items (if property? (rest form) form) true)
         form (with-meta items (meta form))]
     (require-form (or property? (not (::setter (meta head)))) "Expected a property for setter visibility" form)
-    (require-form (not (:var (meta head))) "Use :var on stored fields" form)
+    (require-form (not (:var (meta head))) "Use var on stored fields" form)
     (str (modifiers form head)
          (cond
            property?
@@ -587,11 +586,9 @@
 
 (defn declaration [emit]
   (fn [& items]
-    (let [[id & tail] (declaration-items items)]
-      (when (::setter (meta id))
-        (require-form (and (= 'def (first *form*)) (:var (meta id))) "Expected a mutable binding" id))
-      (require-form (or (= 'def (first *form*)) (not (:var (meta id))))
-                    "Use :var on a binding" id)
+    (let [[id & tail] (declaration-items items (= 'defn (first *form*)))]
+      (require-form (not (or (::setter (meta id)) (:var (meta id))))
+                    "Use binding modifiers on decl or stored fields" id)
       (str (modifiers *form* id) (apply emit id tail)))))
 
 ;;——————————————————————————————————————————————————————————————————————————————
@@ -711,6 +708,7 @@
 
 (defn top [form]
   (cond
+    (syntax/decl-form? form) (compiler/emit-bindings :module form)
     (not (seq? form)) (expr form)
     (get-in *dialect* [:module (first form)]) (definition form)
     (and (#{'if 'cond} (first form))
@@ -726,6 +724,16 @@
 
 {:id :swift
  :typed? true
+ :declaration
+ (fn [scope {:keys [mods target type init?] :as b}]
+   (let [access (when (= scope :module) (#{:private :fileprivate :internal :package :public} (first mods)))
+         [mode & more] (if access (next mods) mods)]
+     (require-form (and (or type init?) (empty? more) (or (nil? mode) (#{:let :var} mode)))
+                   "Expected a let or var binding" *form*)
+     (str (modifiers *form* target)
+          (when access (str (name access) " "))
+          (apply single-binding (or mode :let)
+                 (cond-> (syntax/binding-items b) (not init?) (conj '_))))))
  :identifier variable
  :literal literal
  :generic-type swift-type
@@ -754,7 +762,6 @@
                  (str (top form) "\n")))
  :module {'pp/if module-directive 'pp/when module-directive
           'import (fn [id] (str "import " (variable id)))
-          'def (declaration (partial single-binding :def))
           'swift* raw
           'deftypealias (declaration alias-decl)
           'defn (declaration (partial function false))
@@ -764,7 +771,6 @@
           'defprotocol (declaration (partial container 'protocol))
           'defactor (declaration (partial container 'actor))
           'extension (declaration (partial container 'extension))}
- :local (fn [kind x t value] (str (name kind) " " x ": " t (when value (str " = " value))))
 
  :expressions (merge common/expressions access
                 {'fn closure 'swift/short short-closure 'if if-value
@@ -774,8 +780,6 @@
  :statements
  (merge common/statements
         {'pp/if statement-directive 'pp/when statement-directive
-         'let (partial single-binding :let)
-         'var var-statement
          'if conditional
          'when (fn [test & forms] (str "if " (conditions test) " " (block forms)))
          'repeat (common/post-test :while

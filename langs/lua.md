@@ -1,9 +1,9 @@
 # Lua
 
 Use `:lua` for Lua scripts. Like Fennel, a function can close over locals
-and return several values. Prefer Clothe's `defn`, `local`, `set!`, `get`
-and `doseq`. A file-level `def` or `defn` is local to the chunk by
-default. Use `:global` for callbacks the host looks up by name.
+and return several values. Prefer Clothe's `defn`, `set!`, `get`
+and `doseq`. A file-level binding or `defn` is local to the chunk by
+default. Use `| global` for callbacks the host looks up by name.
 
 ## Table of Contents
 
@@ -22,8 +22,8 @@ string key `"Apply"`.
 
 ```clojure input
 ;; input
-(def angles [0 90 180])
-(def camera {:pitch 0})
+(decl [angles = [0 90 180],
+       camera = {:pitch 0}])
 (set! camera.pitch (get angles 2))
 (camera:Apply camera.pitch)
 ```
@@ -37,7 +37,7 @@ camera:Apply(camera.pitch)
 
 ## Functions and callbacks
 
-Use `local` for a mutable binding and `(local :const x value)` for
+Use `(decl [x | local = value])` for a mutable binding and `(decl [x | local const = value])` for
 an immutable binding on Lua 5.4 or later.
 
 Write `(x, y)` as a function result or the value of a multiple assignment.
@@ -47,9 +47,9 @@ Use `(return (pair))` to forward all results of a call.
 ```clojure input
 ;; input
 (defn pair []
-  (local [x y] (1, 2))
+  (decl [[x y] | local = (1, 2)])
   (y, x))
-(def [a b] (pair))
+(decl [[a b] = (pair)])
 ```
 ```lua output
 -- output
@@ -64,8 +64,8 @@ local a, b = pair()
 
 ```clojure input
 ;; input
-(defn :global check-swim []
-  (local start (os.clock))
+(defn check-swim | global []
+  (decl [start | local = (os.clock)])
   (fn []
     (if (< (- (os.clock) start) 2) 1 6)))
 ```
@@ -81,6 +81,23 @@ function check_swim()
     end
   end
 end
+```
+
+Bindings default to local. Use
+`| const` for a constant local in Lua 5.4 or later.
+
+```clojure input
+;; input
+(decl [x | const = 1,
+       y = 2])
+(print x y)
+```
+
+```lua output
+-- output
+local x <const> = 1
+local y = 2
+print(x, y)
 ```
 
 ## Iteration

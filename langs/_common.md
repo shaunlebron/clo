@@ -18,19 +18,32 @@ These unqualified names belong to Clothe in every language. Each language
 chooses its own syntax and implementation. If a form is unavailable, report
 an error instead of calling a host function with the same name.
 
-Use the target language's local declarations. For languages where a
-type introduces a variable without a keyword, use `var`. A declaration
-uses the target's ordinary scope rules.
+Wrap a single binding vector in `decl` for module storage and locals.
+Fields and parameters keep their vectors. In Python, `(decl [[x y] = pair])` unpacks a value and
+`[[x y]]` is data.
+Use `=` before an initializer. A comma starts a new group with its
+own qualifiers. The target determines which qualifiers are available
+and what they mean.
 
-| Target | Individual bindings |
-| --- | --- |
-| C family and shaders | `const`, `var` |
-| C# | `const` for typed constants, `var` for other locals |
-| Java | `var` with an optional type and `:final` modifier |
-| Swift | `let`, `var` |
-| JavaScript | `const`, `let`, `var` |
-| Lua | `local`, `local :const` |
-| Python | `set!` |
+Introduce modifiers with `|` after the optional type and before `=`. The colon
+introduces one type expression. Java infers the type in `(decl [x | final = value])` and
+uses the explicit type in `(decl [x: int | final = value])`. A compound type
+such as `(> int * const)` occupies one position. Use the same symbol
+key in `:subs` for modifiers on fields and locals.
+
+| Target | Example | Output |
+| --- | --- | --- |
+| C | `(decl [x: int \| const = 1])` | `const int x = 1;` |
+| C# | `(decl [x = 1])` | `var x = 1;` |
+| Java | `(decl [x: int \| final = 1])` | `final int x = 1;` |
+| Swift | `(decl [x \| let = 1])` | `let x = 1` |
+| JavaScript | `(decl [x \| let = 1])` | `let x = 1;` |
+| Lua | `(decl [x \| local const = 1])` | `local x <const> = 1` |
+| Python | `(decl [x = 1])` | `x = 1` |
+
+Separate fields and parameters with commas. A shared type makes
+`[x y: int]` one group. A default requires its own declaration, as in
+`[x: int, y: int = 0]`. For untyped parameters write `[x, y]`.
 
 The set reserves names only. A language can implement either, both or
 neither of `yield` and `await`. Check support when the form is used.
@@ -145,5 +158,8 @@ Both `doseq` and `dotimes` process bindings from left to right. Each
 binding starts a nested loop. Directives apply to everything that follows
 them in the vector and to the body.
 
+- `:decl [name = value]` inserts a local `decl` at this point in the
+  current iteration. Use the target's ordinary declaration syntax.
+  Later groups, filters, nested loops and the body can use the names.
 - `:when test` runs the remaining forms only if the test succeeds.
 - `:while test` stops the innermost loop so far when the test fails.

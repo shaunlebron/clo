@@ -12,7 +12,7 @@ function! Check(source, pattern, group)
   call assert_equal('clothe' . a:group, synIDattr(synID(s:lnum, col, 1), 'name'), a:source . ' at ' . a:pattern)
 endfunction
 call Check('(swift/prop x: Int (get 1))', 'swift/prop', 'Declaration')
-call Check('(defclass :private Meter', 'defclass', 'Declaration')
+call Check('(defclass Meter | private', 'defclass', 'Declaration')
 call Check('  (definterface Reporter', 'definterface', 'Declaration')
 call Check('(new-proxy Runnable []', 'new-proxy', 'Declaration')
 let mode = has('gui_running') || (exists('+termguicolors') && &termguicolors) ? 'gui' : 'cterm'
@@ -22,12 +22,14 @@ for group in ['Declaration', 'Modifier', 'Control', 'Annotation', 'Type', 'Const
   call assert_notequal('', fg, group)
   call assert_notequal(normal, fg, group)
 endfor
-call Check('(:public onBackPressed: void [])', 'void', 'Type')
+call Check('(onBackPressed: void | public [])', 'void', 'Type')
 call Check('(set! loaded true)', 'true', 'Constant')
 call Check('@(SuppressWarnings "deprecation")', 'SuppressWarnings', 'Annotation')
-call Check('[:(private set) :var count: Int]', ':(', 'Marker')
-call Check('(defclass :private Meter', ':private', 'Modifier')
+call Check('[count: Int | (private set) var]', '|', 'Marker')
+call Check('(defclass Meter | private', 'private', 'Modifier')
+call Check('[count: Int | private var = 0]', 'var', 'Modifier')
 call Check('[x: Int] -> Void', '>', 'Marker')
+call Check('(decl [x: Int = 42])', 'decl', 'Declaration')
 call Check('[x: Int = 42]', ':', 'Marker')
 call Check('[a b c: Type]', ':', 'Marker')
 call Check('[x : Int]', ':', 'Marker')
@@ -65,9 +67,9 @@ setlocal filetype=clothe
 call setline(1, ['  (-> (source)', '(call .first "(") ;; )', ' (call .second))', '  (foo->bar', '    x)'])
 normal! gg=G
 call assert_equal([2, 6, 6, 2, 4], map(range(1, 5), 'indent(v:val)'))
-call setline(1, '(var x (-> value')
+call setline(1, '(decl [x = (-> value')
 execute "normal! ggo(call .trim)\<Esc>"
-call assert_equal(11, indent(2))
+call assert_equal(15, indent(2))
 enew!
 file sample.clo
 call setline(1, '\ProvidesFile{sample.clo}')

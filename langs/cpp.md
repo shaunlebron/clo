@@ -51,7 +51,7 @@ A reference can bind a parameter or a local variable. The suffix `View&` expands
 
 ```clojure input
 ;; input
-(declare draw: void [v: View&])
+(decl draw: void [v: View&])
 ```
 
 ```cpp output

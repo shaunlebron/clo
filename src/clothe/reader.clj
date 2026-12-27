@@ -82,6 +82,7 @@
     "false" false
     "nil" nil
     ":" (if (:typed? language) :clothe/type (fail loc "Unexpected standalone colon"))
+    "|" (with-meta '| loc)
     ":-" (fail loc "Use : before a type")
     ":=" (fail loc "Use = before an initializer or default")
     ":->" (fail loc "Use -> before a result type")
@@ -139,9 +140,20 @@
           (if (get-in language [:readers open])
             (read-extension language open items loc)
             (with-meta (apply list items) loc)))
-    "[" (if-let [read-vector (get-in language [:readers open])]
-          (vary-meta (read-vector language items loc) merge loc)
-          (with-meta items loc))
+    "[" (let [read-vector (get-in language [:readers open])
+              ;; Postfix attributes belong to their target before counting groups.
+              items (if-let [attach (get-in language [:readers :vector-items])] (attach items) items)
+              ;; Keep boundaries for declaration contexts without changing
+              ;; the contents of literal vectors, patterns or array types.
+              commas (when (:declaration language)
+                       (keep-indexed #(when (= ::comma %2) %1) items))
+              loc (if (seq commas)
+                    (assoc loc ::commas (mapv - commas (range))) loc)
+              items (if (and (seq commas) (not (get-in language [:readers :group-commas open])))
+                      (vec (remove #{::comma} items)) items)]
+          (if read-vector
+            (vary-meta (read-vector language items loc) merge loc)
+            (with-meta items loc)))
     "{" (if (get-in language [:readers open])
           (read-extension language open items loc)
           (do
@@ -188,12 +200,13 @@
     (letfn [(language [kind] (or (languages kind) {:id kind}))
             ;; Split name: where type markers are legal, even on a metadata target.
             ;; Keep the name and the colon's source spans disjoint.
-            (next-token [kind & [mode]]
+            (next-token [kind & [mode read-atom]]
               (if-let [token @pending]
                 (do (vreset! pending nil) token)
                 (when-let [[text loc blanks :as token] (scan mode (get-in (language kind) [:readers :tokens]))]
                   (if (and (string? text) (str/ends-with? text ":")
-                           (:typed? (language kind)) (re-matches #"[A-Za-z_][\w.?!-]*:" text))
+                           (not read-atom) (:typed? (language kind))
+                           (re-matches #"[A-Za-z_][\w.?!-]*:" text))
                     (let [col (dec (:end-col loc))]
                       (vreset! pending [":" (assoc loc :col col) 0])
                       [(subs text 0 (dec (count text))) (assoc loc :end-col col) blanks])
@@ -265,14 +278,15 @@
             (group [kind open start]
               (let [close (closing open)
                     read-atom (get-in (language kind) [:readers :group-atoms open])
-                    comma (get-in (language kind) [:readers :group-commas open])
+                    comma (or (get-in (language kind) [:readers :group-commas open])
+                              (when (and (= open "[") (:declaration (language kind))) ::comma))
                     child-language (get-in (language kind) [:readers :child-language])
                     mode (if comma :commas (= open :generic))]
                 (loop [items []]
                   ;; A branch value uses the dialect of its preceding output key.
                   (let [branch? (and (#{"#?(" "#?@("} open) (odd? (count items)))
                         child (if branch? (peek items) kind)
-                        [text loc :as token] (next-token child mode)]
+                        [text loc :as token] (next-token child mode read-atom)]
                     (cond
                       (nil? token) (fail start (str "Unclosed " (if (= open :generic) "<" open) ", expected " close))
                       (= text ",") (recur (conj items comma))

@@ -24,7 +24,7 @@ Use `===` and `!==` for object identity and `is` for a type test.
 
 ```clojure input
 ;; input
-(def message "Open \(host)? Total: \(+ subtotal tax)")
+(decl [message = "Open \(host)? Total: \(+ subtotal tax)"])
 (when (and (=== current conn) (!== current old) (is value [String]))
   (show message))
 ```
@@ -37,7 +37,7 @@ if ((current === conn) && (current !== old) && (value is [String])) {
 }
 ```
 
-Use `(let x value)` for a constant and `(var x value)` for a variable.
+Use `(decl [x | let = value])` for a constant and `(decl [x | var = value])` for a variable.
 
 A vector holds array elements and a map holds dictionary entries. Write
 `(x, y)` for a tuple and `(:x x, :y y)` for a labeled tuple. The first
@@ -49,10 +49,10 @@ literal tuples also work. A string in type position passes through as Swift type
 ;; input
 (import Foundation)
 (deftypealias Words (:breathIn String, :breathOut String))
-(def words: {String Words} {})
-(def points: [(Int, Int)] [(1, 2) (3, 4)])
-(def :var language: String? nil)
-(def ids: <Set Int> (<Set Int>))
+(decl [words: {String Words} = {},
+       points: [(Int, Int)] = [(1, 2) (3, 4)],
+       language: String? | var = nil,
+       ids: <Set Int> = (<Set Int>)])
 ```
 
 ```swift output
@@ -63,6 +63,28 @@ let words: [String: Words] = [:]
 let points: [(Int, Int)] = [(1, 2), (3, 4)]
 var language: String? = nil
 let ids: Set<Int> = Set<Int>()
+```
+
+`decl` defaults to `let` after each comma. Use `| let` and `| var` to
+choose the native declaration for each binding.
+
+```clojure input
+;; input
+(defn next: int [n: int]
+  (decl [step | let = 1,
+         value | var = n])
+  (set! value (+ value step))
+  value)
+```
+
+```swift output
+// output
+func next(n: Int) -> Int {
+  let step = 1
+  var value = n
+  value = (value + step)
+  return value
+}
 ```
 
 ## Argument labels and access paths
@@ -178,8 +200,8 @@ with several statements.
 ;; input
 (defn answer: Int [] 42)
 (defn answer: String [_ text: String] text)
-(def doubled (numbers.map #(* % 2)))
-(def addOne (fn: Int [x: Int] (+ x 1)))
+(decl [doubled = (numbers.map #(* % 2)),
+       addOne = (fn: Int [x: Int] (+ x 1))])
 ```
 
 ```swift output
@@ -212,13 +234,13 @@ non-owning capture. Keep `[]` for a closure with no parameters.
 ## Structs, classes and enums
 
 Place Swift attributes before the declaration. The reader stores them in
-order on the form. Modifiers like `:override` stay inside the declaration.
+order on the form. Modifiers like `| override` stay inside the declaration.
 
 ```clojure input
 ;; input
 @MainActor
 (defclass Canvas: NSView []
-  @objc (:override draw [_ dirtyRect: NSRect]
+  @objc (draw | override [_ dirtyRect: NSRect]
     (super.draw dirtyRect)))
 ```
 
@@ -239,7 +261,7 @@ and [TouchesView](../test/touches.swift.clo) show native integration.
 
 ```clojure input
 ;; input
-(defenum Reply [:case empty :case (message. :code Int :text String)])
+(defenum Reply [:case empty, :case (message. :code Int :text String)])
 ```
 
 ```swift output
@@ -250,15 +272,15 @@ enum Reply {
 }
 ```
 
-The field vector declares stored properties. Use `:var` before a mutable field group, as in `[:var x y: Int]`, and
-`:static` on method or computed property names. Swift supplies the memberwise
+The field vector declares stored properties. Use `| var` after the type of a mutable field, as in `[x y: Int | var]`, and
+`| static` on methods and computed properties. Swift supplies the memberwise
 initializer. The optional `:` header lists conformances. Put `=` before a
 stored property's initializer or an enum case's raw value. A name after
 `=` is a value, so it cannot be mistaken for the next field.
 
 ```clojure input
 ;; input
-(defstruct Sizes [:static height: Int = 10, :var width: Int = 5])
+(defstruct Sizes [height: Int | static = 10, width: Int | var = 5])
 (defenum Mode: String [:case auto = "Auto", :case manual = "Manual"])
 ```
 
@@ -281,7 +303,7 @@ enum Mode: String {
 (defstruct Cross: Equatable [beamHalf beamY: CGFloat]
   (swift/prop width: CGFloat (* 2 beamHalf))
   (scaledWidth: CGFloat [:by factor: CGFloat] (* width factor))
-  (:static at: Cross [height: CGFloat]
+  (at: Cross | static [height: CGFloat]
     (Cross :beamHalf (/ height 4) :beamY (/ height 2))))
 ```
 
@@ -309,18 +331,18 @@ To index a collection in a getter, write `(get (get items 0))`. The outer
 
 Put `=` before an observed property's initial value. Use `willSet` and
 `didSet` to observe writes. Setters and observers may name their argument
-in a one-element vector. Stored fields can use `:weak :var` for a weak
-reference and `:(private set) :var` for a private setter.
+in a one-element vector. Stored fields can use `| weak var` for a weak
+reference and `| (private set) var` for a private setter.
 
-Write a modifier with an argument as `:(name argument)`. Setter visibility
+Write a modifier with an argument as `| (name argument)`. Setter visibility
 accepts `private`, `fileprivate`, `internal`, `package` and `public`.
-Use `:(unowned unsafe)` or `:(nonisolated unsafe)` for the corresponding
-Swift modifiers. A space after the colon is optional. Only declaration
-modifiers interpret the following list this way.
+Use `| (unowned unsafe)` or `| (nonisolated unsafe)` for the corresponding
+Swift modifiers. When a getter returns a single name after modifiers,
+use an explicit getter, as in `(swift/prop size: Int | public (get n))`.
 
 ```clojure input
 ;; input
-(defclass Meter [:(private set) :var count: Int = 0]
+(defclass Meter [count: Int | (private set) var = 0]
   (swift/prop value: Int = 0
     (didSet (set! count (+ count 1))))
   (swift/prop doubled: Int
@@ -454,7 +476,7 @@ func verbose() -> Bool {
 
 Top-level Swift code may mix declarations and statements. Compile a file with
 `bb compile langs/swift.clj file.swift.clo` from the Clothe directory.
-Write `@objc (:override draw [_ rect: NSRect] ...)` for an attributed method. Use `@(name args...)`
+Write `@objc (draw | override [_ rect: NSRect] ...)` for an attributed method. Use `@(name args...)`
 for attributes with arguments. The reader attaches consecutive attributes
 to the next form in source order.
 For example, `@(available iOS 17.0 *) @discardableResult (defn start: Bool [] true)`

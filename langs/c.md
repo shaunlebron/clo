@@ -39,7 +39,7 @@ the meaning of each attribute to the native compiler.
 ```clojure input
 ;; input
 @(__attribute__ used noinline)
-(defn :static marker: void []
+(defn marker: void | static []
   (__asm__ :volatile ""))
 ```
 
@@ -79,6 +79,50 @@ The arrow in `->faces` selects a field. The separate `->` form threads an expres
 ```c output
 // output
 camera.update(dt)
+```
+
+C emits declaration qualifiers before the type. Use the
+type DSL to qualify a pointer itself. A comma starts a fresh declaration.
+
+```clojure input
+;; input
+(decl [attempts: int | static = 0])
+(defn advance: int [step: int]
+  (decl [previous: int | const = attempts,
+         delta: int = step])
+  (set! attempts (+ previous delta))
+  attempts)
+```
+
+```c output
+// output
+static int attempts = 0;
+int advance(int step) {
+  const int previous = attempts;
+  int delta = step;
+  attempts = (previous + delta);
+  return attempts;
+}
+```
+
+The first declaration qualifies the integer. The second fixes the pointer.
+The third qualifies both layers.
+
+```clojure input
+;; input
+(defn f: void [src: int*]
+  (decl [p: int* | const = src,
+         q: (> int * const) = src,
+         r: (> int * const) | const = src]))
+```
+
+```c output
+// output
+void f(int *src) {
+  const int *p = src;
+  int *const q = src;
+  const int *const r = src;
+}
 ```
 
 ## Casts and aggregates
@@ -147,14 +191,13 @@ handlers[i].update(dt)
 
 ## Local storage
 
-Use `var` for mutable storage and `const` for a single initialized constant.
-The outermost type of a constant receives
-`const`, so a pointer stays fixed while its pointee keeps its declared type.
+Put specifiers such as `| static` and `| const` after the optional type. A direct
+literal can supply the type, as in `(decl [count = 0])`.
 
 ```clojure input
 ;; input
 (defn square: int [x: int]
-  (const y: int (* x x))
+  (decl [y: int | const = (* x x)])
   y)
 ```
 
@@ -188,13 +231,16 @@ Each counter belongs to the loop body. C++ also accepts a range binding.
 
 ```clojure input statement
 ;; input statement
-(dotimes [i: int, 3] (draw i))
+(dotimes [i: int, 3
+          :decl [offset: int = (* i stride)]]
+  (draw offset))
 ```
 
 ```c output
 // output
 for (int i = 0; i < 3; ++i) {
-  draw(i);
+  int offset = (i * stride);
+  draw(offset);
 }
 ```
 
@@ -329,8 +375,8 @@ A single `##(if ...)` can wrap a whole module. Compile its branches with separat
 ```clojure input
 ;; input
 ##(if FAST
-    (declare draw-fast: void [])
-    (declare draw: void []))
+    (decl draw-fast: void [])
+    (decl draw: void []))
 ```
 
 ```c output
@@ -344,13 +390,34 @@ void draw(void);
 
 ## Type aliases and prototypes
 
-A forward declaration can name a variable or a function. The parameter vector distinguishes them.
+Use `decl` for storage and prototypes. An initializer follows `=`. If
+there is no initializer, look for a parameter vector after the type and
+modifiers. Even an empty vector marks a function. An array type occupies
+the type position, so it cannot be mistaken for parameters.
+
+```clojure input
+;; input
+(decl [count: int,
+       shared: int | extern,
+       samples: [int 2] = [1 2]])
+(decl read-count: int [])
+```
+
+```c output
+// output
+int count;
+extern int shared;
+int samples[2] = {1, 2};
+int read_count(void);
+```
+
+Use `defn` for a function with a body.
 
 ```clojure input
 ;; input
 (typedef Count: unsigned)
 @(__declspec dllimport)
-(declare size: Count [])
+(decl size: Count [])
 ```
 
 ```c output
@@ -365,9 +432,9 @@ Global declarations return the names they introduce along with the generated tex
 
 ```clojure input
 ;; input
-(def :static count: int 0)
-(def mask 0xFFu)
-(def scale 2f)
+(decl [count: int | static = 0,
+       mask = 0xFFu,
+       scale = 2f])
 ```
 
 ```c output

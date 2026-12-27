@@ -65,7 +65,7 @@
 
 (-> (shader/base :glsl identifier)
     (assoc-in [:readers :number] read-number)
-    (assoc :valid-module? (fn [forms] (some #(and (seq? %) (#{'defn 'def} (first %))) forms))
+    (assoc :valid-module? (fn [forms] (some #(and (seq? %) (#{'defn ::types/global} (first %))) forms))
            :standalone standalone :previous-output? previous-output?
            :unsigned-type 'uint
            :type-handlers (assoc types/value-types :spelling type-spelling)

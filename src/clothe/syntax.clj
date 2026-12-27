@@ -32,6 +32,85 @@
 
 (defn suffix [kind] (str "." (name kind)))
 
+(defn decl-form? [form]
+  (and (seq? form) (= 'decl (first form))))
+
+(defn decl-vec? [x]
+  (and (vector? x) (some #{:clothe/type '| '=} x)))
+
+;; Keep the start index for field spacing and diagnostics.
+(defn declaration-groups [items]
+  (let [commas (::reader/commas (meta items))
+        bounds (concat [0] commas [(count items)])]
+    (when (or (seq items) (seq commas))
+      (for [[start end] (partition 2 1 bounds)]
+        (do (check (< start end) "Expected a declaration between commas" items)
+            (with-meta (subvec items start end) {::start start}))))))
+
+(defn end-declaration [items tail]
+  (check (empty? tail) "Separate declarations with a comma" items))
+
+(defn untyped-parameters [items]
+  (check (vector? items) "Expected a parameter vector" items)
+  (check (= (seq (::reader/commas (meta items))) (seq (range 1 (count items))))
+         "Use one comma between parameters" items)
+  items)
+
+;; A substitution or reader conditional can leave an empty modifier list.
+(defn split-modifiers [items & [extra?]]
+  (if (= '| (first items))
+    (let [[mods tail] (split-with #(or (and (simple-symbol? %) (re-matches #"[A-Za-z_][\w-]*" (name %)))
+                                       (and extra? (extra? %))) (rest items))]
+      (check (not= '| (first tail)) "Repeated modifier separator" items)
+      [(mapv #(if (symbol? %) (keyword %) %) mods) tail])
+    [[] items]))
+
+(defn named [[id & more]]
+  (check (simple-symbol? id) "Expected a declaration name before modifiers" id)
+  (let [[mods tail] (split-modifiers more)]
+    [id mods tail]))
+
+(defn typed-name [[id & more]]
+  (check (simple-symbol? id) "Expected a declaration name before modifiers" id)
+  (let [typed? (= :clothe/type (first more))
+        [annotation more] (split-at (if typed? 2 0) more)
+        [mods tail] (split-modifiers more)]
+    (check (or (not typed?) (and (second annotation) (not (keyword? (second annotation)))
+                                 (not= '| (second annotation))))
+           "Expected a type after :" annotation)
+    (check (not= :clothe/type (first tail)) "Place modifiers after the type" tail)
+    [id mods (concat annotation tail)]))
+
+(defn bindings [items & [dialect]]
+  (for [group (declaration-groups items)
+        :let [_ (check (seq group) "Expected a declaration between commas" items)
+              [names tail] (split-with #(not (or (keyword? %) (#{'= '|} %))) group)
+              typed? (= :clothe/type (first tail))
+              t (when typed? (second tail))
+              [mods init] (split-modifiers (if typed? (drop 2 tail) tail)
+                                           (when (:specifier-strings? dialect) string?))
+              initialized? (boolean (seq init))
+              _ (check (and (seq names) (or dialect (empty? mods))
+                            (or (not typed?) (and t (not (#{'= '|} t)) (not (keyword? t)))))
+                       "Expected names, an optional type and then modifiers" items)
+              _ (check (or (not initialized?) (and (= '= (first init)) (= 2 (count init))))
+                       "Use = before an initializer and commas between declarations" items)
+              _ (check (or (not (next names))
+                           (and t (not initialized?) (every? simple-symbol? names)
+                                (apply distinct? names)))
+                       "Only uninitialized names can share a type. Separate declarations with commas" items)
+              _ (check (= (count mods) (count (set mods))) "Repeated qualifier" items)]
+        n names]
+    {:mods mods :target n :type t :init? initialized? :value (second init)}))
+
+(defn storage-bindings [[_ items & more :as form] dialect]
+  (check (and (vector? items) (seq items) (empty? more))
+         "Expected one nonempty declaration vector in (decl [...])" form)
+  (bindings items dialect))
+
+(defn binding-items [{:keys [target type init? value]}]
+  (cond-> [target] type (conj :clothe/type type) init? (conj value)))
+
 (defn name-vector? [names]
   (and (vector? names) (every? simple-symbol? names)))
 
@@ -122,11 +201,11 @@
 (defn gap-at [items i]
   (blank-lines (get-in (meta items) [::reader/gaps i])))
 
-;; A modifier keyword can precede the field name.
-(defn field-spacing [items remaining field]
-  (when (< (count remaining) (count items))
-    (or (gap-at items (- (count items) (count remaining)))
-        (blank-lines (::reader/blank-lines (meta field))))))
+(defn field-spacing [items group field]
+  (let [start (::start (meta group))]
+    (when (pos? start)
+      (or (gap-at items start)
+          (blank-lines (::reader/blank-lines (meta field)))))))
 
 (defn spaced [forms codes]
   (map (fn [i previous form code]

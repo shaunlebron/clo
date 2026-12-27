@@ -3,7 +3,7 @@
             [clothe.compile :refer [*form* expr statement]]
             [clothe.reader :as reader]
             [clothe.scripts :as s]
-            [clothe.syntax :refer [check]]
+            [clothe.syntax :as syntax :refer [check]]
             [clojure.string :as str]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
@@ -69,24 +69,16 @@
     (str prefix (s/comma (map #(str (s/id %) (when constant? " <const>")) names))
          " = " (s/result-text value))))
 
-(defn local [& items]
-  (if (= :const (first items))
-    (apply bind "local " true (rest items))
-    (apply bind "local " false items)))
-
 (defn assign [target & args]
   (if (vector? target)
     (apply bind "" false target args)
     (apply s/assignment target args)))
 
-(defn declaration [function? & xs]
-  (let [global? (= :global (first xs))
-        [x value & forms] (if global? (rest xs) xs)
-        prefix (if global? "" "local ")]
-    (if function?
-      (function-text (str prefix "function " (s/id x)) value forms)
-      (do (check (= (count xs) (if global? 3 2)) "Expected a name and value" *form*)
-          (bind prefix false x value)))))
+(defn declaration [x & xs]
+  (let [[mods [params & forms]] (syntax/split-modifiers xs)
+        global? (= [:global] mods)]
+    (check (or global? (empty? mods)) "Expected global or no modifier" xs)
+    (function-text (str (when-not global? "local ") "function " (s/id x)) params forms)))
 
 (defn conditional [test yes no]
   (scope (str "if " (expr test) " then\n" (s/indent (s/branch yes)) "\nelse")
@@ -103,6 +95,14 @@
 
 (merge s/script
   {:id :lua
+   :declaration
+   (fn [scope {:keys [mods target type init? value]}]
+     (check (nil? type) "Unexpected type in declaration" *form*)
+     (let [global? (= [:global] mods)]
+       (check (and init? (or (empty? mods) (#{[:local] [:const] [:local :const]} (vec mods))
+                             (and global? (= scope :module))))
+              "Expected an initialized Lua binding" *form*)
+       (bind (if global? "" "local ") (some #{:const} mods) target value)))
    :readers {"(" read-parens :group-commas {"(" ::reader/comma}}
    :reader-errors {'lua/values "Use (x, y) for multiple Lua values"
                    'clothe/values "Use commas between values"}
@@ -111,13 +111,12 @@
    :binding s/names
    :literal (partial s/literal "nil" "{" "}" #(str "[" %1 "] = " %2))
    :expressions expressions
-   :module {'def (partial declaration false) 'defn (partial declaration true)}
+   :module {'defn declaration}
    :statements
    (merge s/statements
-     {'local local
-      'return s/return-results
+     {'return s/return-results
       'set! assign
-      'defn (partial declaration true)
+      'defn declaration
       'if conditional
       'when (fn [test & xs] (scope (str "if " (expr test) " then") (s/body xs)))
       'repeat (common/post-test :until

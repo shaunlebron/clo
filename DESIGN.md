@@ -54,28 +54,30 @@ settings in `:opts`. See [header formatting](FORMATTING.md#clothe-file-headers).
 
 ```clojure
 #clothe
-{:langs [              :swift :java]
- :subs  {sj/bool      [Bool   boolean]
-         :sj/mutable  [:var,     ]}
+{:langs [      :swift :java]
+ :subs  {bool [Bool   boolean]
+         var  [var,   ]}
  :opts  {:swift {:auto-arg-labels? false}}}
 
 (defclass Flag
-  [:sj/mutable active: sj/bool = false]
-  (setActive: void [value: sj/bool] (set! active value)))
+  [active: bool | var = false]
+  (setActive: void [value: bool] (set! active value)))
 ```
 
 A comma marks a column boundary in a replacement vector. An empty column
-omits the matched form. For example, `[, :final]` leaves out the Swift
-modifier and `[:var, ]` leaves out the Java modifier. In `[a,,b]` the middle
+omits the matched form. For example, `[, final]` leaves out the Swift
+modifier and `[var, ]` leaves out the Java modifier. In `[a,,b]` the middle
 language gets no form. Commas inside a replacement keep their EDN meaning.
 
 Symbols map to symbols and keywords to keywords. A symbol or zero-argument
 call can also map to literal `nil`, which emits `nil` in Swift and `null` in Java.
 Keyword rows accept only keywords and empty columns. Use an empty
-column to omit a modifier. A literal `nil` is a value and cannot be a modifier.
+column to omit a modifier. Write `| var` with a symbol row.
+If the row omits the only modifier, the pipe contributes nothing.
+A literal `nil` is a value and cannot be a modifier.
 
 A call pattern binds distinct names and uses each argument once in order.
-Calls with arguments cannot be omitted. For example, `(sj/eq a b)` can map to
+Calls with arguments cannot be omitted. For example, `(str/= a b)` can map to
 `[(= a b) (call a .equals b)]`. Keyword keys and call heads must be qualified.
 Symbol keys may be bare or qualified. A bare symbol matches throughout
 the module, including local declarations, regardless of lexical scope.
@@ -85,7 +87,7 @@ Save this as `scale.clo`. Only the header gets the two modifiers.
 
 ```clojure
 (ns scale {:outputs [:h :glsl]})
-(defn #?@(:h [:static :inline]) twice: float [x: float]
+(defn twice: float | #?@(:h [static inline]) [x: float]
   (+ x x))
 ```
 
@@ -116,7 +118,7 @@ Save this as `src/count.h.clo`.
 
 ```clojure
 (ns count.h {:outputs [:h]})
-(defn :static :inline count-items: int [] 3)
+(defn count-items: int | static inline [] 3)
 ```
 
 From the project directory, run the following commands with the path to
@@ -150,7 +152,7 @@ Document external storage by defining file in the optional `:globals` clause.
  :globals [["clock.c" :reads [elapsed]]
            ["meter.c" :reads [total] :writes [total]]]}
 
-(defn :static :inline tick: void []
+(defn tick: void | static inline []
   (set! total (+ total elapsed)))
 ```
 
@@ -243,7 +245,7 @@ The last one supplies the result of the function.
 ```clojure input
 ;; input
 (defn choose: int [x: int]
-  (var y: int)
+  (decl [y: int])
   (if (> x 0)
     (set! y (* x x))
     (set! y x))
@@ -284,6 +286,17 @@ doesn't make it common. Each language opts in to helpers and handler
 maps. Check inherited behavior before changing one. See the
 [language rationale](LANGUAGE.md#philosophy).
 
+Module storage and locals use `(decl [...])`. Fields and parameters use the
+same vector grammar. Qualifiers retain their native spelling
+and meaning. Clothe places them according to the target grammar. For
+example, Swift `let` prevents reassignment and JavaScript `let` allows
+it. Authors can pair Swift `let` with Java `final` through `:subs` when
+that equivalence fits a particular file.
+
+The surrounding code determines scope. In C, `(decl [p: int* | const = src])`
+emits `const int *p = src;`. To qualify the pointer itself, write
+`(decl [p: (> int * const) = src])`. See [C declarations](langs/c.md#variables-literals-and-calls).
+
 When a target uses the same spelling to take a value apart and put it
 back together, use one emitter for both. For example, [JavaScript
 patterns](langs/javascript.md#objects-and-destructuring) and literals
@@ -314,7 +327,7 @@ the annotation and its target. Proximity or indentation alone is ambiguous.
 Attach a declaration attribute to the whole declaration and a field or
 parameter attribute to that individual binding. Stack annotations in source
 order and reject dangling prefixes. In [Swift](langs/swift.md#fragment-emission),
-`@objc (:override draw [_ rect: NSRect] ...)` keeps the attribute on the
+`@objc (draw | override [_ rect: NSRect] ...)` keeps the attribute on the
 method and the modifier inside it. A type attribute such as `@escaping`
 belongs to the following function type.
 
@@ -327,7 +340,7 @@ names](LANGUAGE.md#reserved-forms-and-native-names).
 for GLSL and Metal. Each language builds its own `:type-handlers` map from
 [C-family type handlers](langs/_c_types.md#type-handlers). C combines
 `value-types` and `pointer-types`. Both shaders select `value-types`.
-The same parser checks the type in `(var p: int*)` and `(var p: int* q)`.
+The same parser checks the type in `(decl [p: int*])` and `(decl [p: int* = q])`.
 Only languages that include the pointer handler can compile either form.
 
 Pair examples only for code emitted by the matching implementation.

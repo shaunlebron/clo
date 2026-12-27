@@ -91,11 +91,11 @@
     (type-name t)))
 
 (defn bindings-text [items field?]
-  (loop [xs (seq items), result []]
+  (loop [[xs & groups] (syntax/declaration-groups items), result []]
     (if-not xs
       (str/join (if field? "\n" ", ") result)
-      (let [[mods tail] (split-with keyword? xs)
-            [names [marker t & more]] (split-with symbol? tail)
+      (let [[names [marker t & tail]] (split-with symbol? xs)
+            [mods more] (syntax/split-modifiers tail)
             init? (= '= (first more))
             prefix (modifiers mods)]
         (check (and (seq names) (= marker :clothe/type) t) "Expected name: Type" xs)
@@ -113,7 +113,8 @@
                      (comma (for [n names]
                               (str (attributes n " ") prefix (parameter-type t) " "
                                    (identifier n) suffix))))]
-          (recur (seq (if init? (drop 2 more) more)) (conj result text)))))))
+          (syntax/end-declaration items (if init? (drop 2 more) more))
+          (recur groups (conj result text)))))))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; LINQ queries
@@ -125,8 +126,15 @@
            "Expected name, optional type and value" *form*)
     (split-at size items)))
 
+(defn query-declarations [items]
+  (check (and (vector? items) (seq items)) "Expected a nonempty vector after :decl" *form*)
+  (for [{:keys [target type init? value]} (syntax/bindings items)]
+    (do (check (and (simple-symbol? target) (not (::attrs (meta target))) (nil? type) init?)
+               "Expected an untyped name and initializer for a LINQ let clause" items)
+        (str "let " (identifier target) " = " (expr value)))))
+
 (defn query [bindings result]
-  (check (and (vector? bindings) (seq bindings) (not= :when (first bindings)))
+  (check (and (vector? bindings) (simple-symbol? (first bindings)))
          "Expected a query binding vector" *form*)
   (loop [items bindings, clauses []]
     (cond
@@ -136,6 +144,9 @@
       (= :when (first items))
       (do (check (next items) "Expected a condition after :when" *form*)
           (recur (nnext items) (conj clauses (str "where " (expr (second items))))))
+
+      (= :decl (first items))
+      (recur (nnext items) (into clauses (query-declarations (second items))))
 
       :else
       (let [[binding more] (take-binding items)
@@ -210,7 +221,7 @@
      'as #(str "(" (expr %1) " as " (type-name %2) ")")
      'is (fn [x t & names]
            (str "(" (expr x) " is " (type-name t) (when (seq names) (str " " (identifier (first names)))) ")"))
-     'fn (fn [params x] (str "(" (comma (map identifier params)) ") => " (expr x)))
+     'fn (fn [params x] (str "(" (comma (map identifier (syntax/untyped-parameters params))) ") => " (expr x)))
      'await #(str "await " (expr %))
      'out #(str "out " (expr %))
      'in #(str "in " (expr %))
@@ -256,11 +267,7 @@
                         finally (str " finally " (body args))))))))
 
 (def statements
-  {'const (fn [x sep t value]
-            (check (= :clothe/type sep) "Expected name: type value" *form*)
-            (str "const " (local [x sep t value] " = ") ";"))
-   'var (fn [& xs] (str (local xs " = ") ";"))
-   'return (fn ([] "return;") ([x] (str "return " (expr x) ";")))
+  {'return (fn ([] "return;") ([x] (str "return " (expr x) ";")))
    'throw #(str "throw " (expr %) ";")
    'yield (fn [mode & xs]
             (cond
@@ -289,7 +296,7 @@
 ;;——————————————————————————————————————————————————————————————————————————————
 
 (defn signature [xs]
-  (let [[mods [n marker t & more]] (split-with #(and (keyword? %) (not= :clothe/type %)) xs)]
+  (let [[n mods [marker t & more]] (syntax/typed-name xs)]
     (check (= marker :clothe/type) "Expected name: Type" xs)
     [(str (modifiers mods) (type-name t) " " (identifier n)) more mods]))
 
@@ -305,10 +312,10 @@
          "}")))
 
 (defn method-text [form]
-  (let [explicit? (= 'declare (first form))
+  (let [explicit? (= 'decl (first form))
         [head [params & stmts] mods] (signature (if explicit? (rest form) form))
         decl? (or explicit? (some #{:abstract :extern} mods))]
-    (check (or (not explicit?) (some #{:partial} mods)) "Use declare only for partial methods" form)
+    (check (or (not explicit?) (some #{:partial} mods)) "Use decl only for partial methods" form)
     (check (vector? params) "Expected parameter vector" form)
     (check (or (not decl?) (empty? stmts)) "Unexpected declaration body" form)
     (str head "(" (bindings-text params false) ")" (if decl? ";" (str " " (body stmts))))))
@@ -327,7 +334,7 @@
 ;;——————————————————————————————————————————————————————————————————————————————
 
 (defn aggregate [kind & xs]
-  (let [[mods [n & tail]] (split-with keyword? xs)
+  (let [[n mods tail] (syntax/named xs)
         base? (= :clothe/type (first tail))]
     (str (attributes *form* "\n") (modifiers mods) kind " " (identifier n)
          (when base? (str " : " (type-name (second tail)))) " "
@@ -335,6 +342,10 @@
 
 {:id :cs
  :typed? true
+ :declaration (fn [_ {:keys [mods] :as b}]
+             (check (or (empty? mods) (and (= [:const] mods) (:type b) (:init? b)))
+                    "Expected a typed initialized const or an ordinary local" *form*)
+             (str (local (concat mods (syntax/binding-items b)) " = ") ";"))
  :readers (assoc readers "(" common/read-do)
  :reader-errors {'cs/directive "Write a C# conditional directive as ##(...)"}
  :reader-head-errors {'cs/maybe-get "Use (get receiver ?.field)"

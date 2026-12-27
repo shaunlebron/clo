@@ -9,27 +9,27 @@
 (def examples
   {:lua
    "(defn counter [n]
-      (local :const increment 1)
+      (decl [increment | const = 1])
       (fn [step] (set! n (+ n (* increment step))) n))
     (assert (= (get [7] 1) 7))
-    (def n 0)
+    (decl [n = 0])
     (repeat (set! n (+ n 1)) :until (>= n 2))
     (assert (= n 2))
-    (def advance (counter 0))
-    (def obj {:value 5 :read (fn [self] self.value)})
+    (decl [advance = (counter 0)])
+    (decl [obj = {:value 5 :read (fn [self] self.value)}])
     (assert (= (obj:read) 5))
     (assert (= (call obj :read) 5))
     (assert (= (call obj .read obj) 5))
     (assert (= (get obj :read) obj.read))
     (defn source [] obj)
     (assert (= (-> (source) (call :read)) 5))
-    (def pair (fn [] (10, 20)))
-    (def [a b] (pair))
+    (decl [pair = (fn [] (10, 20))])
+    (decl [[a b] = (pair)])
     (assert (= (+ a b) 30))
     (defn forward [] (return (pair)))
     (defn swap [flip]
-      (local [x y] (1, 2))
-      (local :const [i j] (x, y))
+      (decl [[x y] | local = (1, 2)])
+      (decl [[i j] | const = (x, y)])
       (set! [x y] (j, i))
       (if flip (x, y) (return i, j)))
     (set! [a b] (forward))
@@ -38,7 +38,7 @@
     (assert (and (= a 2) (= b 1)))
     (set! [a b] (swap false))
     (assert (and (= a 1) (= b 2)))
-    (def chosen (if true false (error \"eager\")))
+    (decl [chosen = (if true false (error \"eager\"))])
     (assert (= chosen false))
     (doseq [[i value] (ipairs [1 2 3])]
       (assert (= i value))
@@ -47,53 +47,53 @@
 
    :py
    "(import math :as m)
-    (defn pair [x y] (return x, y))
+    (defn pair [x, y] (return x, y))
     (assert (= (pair 1 2) (1, 2)))
-    (defn scale [x [by 2]]
+    (defn scale [x, [by 2]]
       (set! [value factor] [x by])
       (set! value (* value factor))
       value)
     (defn positive [items]
       (doseq [x items :when (> x 0)] (yield x)))
     (defclass Scale []
-      (defn :classmethod twice [cls x] (* 2 x)))
-    (def [single] [1])
-    (def [[first *tail] last] [[1 2 3] 4])
+      (defn twice | classmethod [cls, x] (* 2 x)))
+    (decl [[single] = [1]])
+    (decl [[[first *tail] last] = [[1 2 3] 4]])
     (import asyncio)
-    (defn :async pages []
+    (defn pages | async []
       (yield [1 2])
       (yield [3]))
-    (defn :async items [row]
+    (defn items | async [row]
       (doseq [n row] (yield n)))
-    (defn :async collect []
+    (defn collect | async []
       (assert (= (for :list [row [[1] [2]] :async n (items row)] n) [1 2]))
       (assert (= (for :dict [:async row (pages) :when row :async n (items row)]
                    {n (* n n)}) {1 1 2 4 3 9}))
-      (defn :async flatten [rows]
+      (defn flatten | async [rows]
         (for :list [:async row rows n row :when (> n 1)] n))
       (await (flatten (for [:async page (pages)] page))))
     (assert (= (asyncio.run (collect)) [2 3]))
-    (defn forward [f *args **opts] (f *args **opts))
-    (def opts {:by 3})
-    (def args [2])
+    (defn forward [f, *args, **opts] (f *args **opts))
+    (decl [opts = {:by 3}])
+    (decl [args = [2]])
     (assert (= (forward scale *args **opts) 6))
     (assert (= (forward scale #*[2] #**{:by 3}) 6))
     (assert (= (max #*(for [x tail] (* x 2))) 6))
     (assert (= {#**(dict :x 1) :y 2} {:x 1 :y 2}))
     (assert (= {**opts :by 4} {:by 4}))
-    (def [head *rest] [first *tail])
+    (decl [[head *rest] = [first *tail]])
     (assert (= rest tail))
     (assert (= (list (for [x rest] (* x x))) [4 9]))
     (assert (= (for :list [x rest :when (> x 1) y rest :when (< x y)] (+ x y)) [5]))
     (assert (= (for :set [x rest] x) (set tail)))
     (assert (= (for :dict [[x *ys] [[1 2 3]]] {x ys}) {1 [2 3]}))
-    (def xs [0 1 2 3 4])
-    (def stop 4)
+    (decl [xs = [0 1 2 3 4]])
+    (decl [stop = 4])
     (assert (= (get xs #[1:stop:2]) [1 3]))
     (assert (= (get-in xs [#[1:] #[::-1]]) [4 3 2 1]))
     (assert (= (get xs #[(inc 0) : (- stop 1)]) [1 2]))
     (assert (= (get xs #[:]) xs))
-    (def lookup {(tuple 1) 42})
+    (decl [lookup = {(tuple 1) 42}])
     (assert (= (get lookup #[1,]) 42))
     (assert (= (get lookup (1,)) 42))
     (assert (= () (tuple)))
@@ -101,8 +101,8 @@
     (assert (= xs [0 7 4]))
     (assert (= (for :list [(get xs #[:]) [[1 2] [3 4]]] (sum xs)) [3 7]))
     (assert (= xs [3 4]))
-    (def obj (Scale))
-    (def cells [[0]])
+    (decl [obj = (Scale)])
+    (decl [cells = [[0]]])
     (assert (= (for :list [obj.x tail] obj.x) [2 3]))
     (assert (= obj.x 3))
     (assert (= (for :list [(get-in cells [0 0]) tail] (get-in cells [0 0])) [2 3]))
@@ -114,33 +114,33 @@
     (assert (= (py/list [x tail y tail :when (< x y)] (+ x y)) [5]))
     (assert (py/is-not (py/bind n (bit-xor 4 2)) nil))
     (assert (= (bit-shift-right (bit-or n 1) 1) 3))
-    (def nums (py/list [x (positive [-1 single 3])] (scale x :by 2)))
-    (def [a b] ((get nums 0), (get nums 1)))
+    (decl [nums = (py/list [x (positive [-1 single 3])] (scale x :by 2))])
+    (decl [[a b] = ((get nums 0), (get nums 1))])
     (try
       (raise (ValueError \"expected\"))
       (catch ValueError err (print (+ a b))))"
 
    :js
-   "(defn :export :generator positive [items]
+   "(defn positive | export generator [items]
       (doseq [x items :when (> x 0)] (yield x)))
-    (defn :export :async run []
-      (defn pick [{v} ...rest] (+ v (get rest 0)))
-      (let n 0)
+    (defn run | export async []
+      (defn pick [{v}, ...rest] (+ v (get rest 0)))
+      (decl [n | let = 0])
       (defn once [ok]
         (if ok (do (set! n (+ n 1)) :while false) (do (set! n 0) 3)))
       (when (or (not= (once false) 3) (some? (once true)) (not= n 1))
         (throw (new Error \"post-test loop\")))
-      (const pair [2 6])
-      (const sparse [2, , 6, ,])
-      (let [lo, , hi] sparse)
+      (decl [pair | const = [2 6]])
+      (decl [sparse | const = [2, , 6, ,]])
+      (decl [[lo, , hi] | let = sparse])
       (when (or (not= sparse.length 4) (not= (+ lo hi) 8) (sparse.hasOwnProperty 1))
         (throw (new Error \"array holes\")))
-      (let [a b] pair)
-      (const key \"x\")
-      (const data {:x a :y b :keys [a b] :items [a b]})
-      (const {[key] left :items [head ...tail] ...others} data)
-      (const {:keys [first second]} data)
-      (const copy {left head ...others [key] first :items [head ...tail]})
+      (decl [[a b] | let = pair])
+      (decl [key | const = \"x\"])
+      (decl [data | const = {:x a :y b :keys [a b] :items [a b]}])
+      (decl [{[key] left :items [head ...tail] ...others} | const = data])
+      (decl [{:keys [first second]} | const = data])
+      (decl [copy | const = {left head ...others [key] first :items [head ...tail]}])
       (when (or (not= copy.left 2) (not= copy.x 2) (not= copy.y 6)
                 (not= second 6) (not= (get copy.items 1) 6))
         (throw (new Error \"object fields\")))
@@ -149,12 +149,12 @@
       (set! [a b] pair)
       (doseq [{:items [x y]} [data]]
         (when (not= (+ x y) 8) (throw (new Error \"loop pattern\"))))
-      (var obj {})
+      (decl [obj | var = {}])
       (when (nil? obj.v) (set! obj.v a))
       (when (not= (pick obj b) 8) (throw (new Error \"binding\")))
       (when (not (some? (set! obj.v 0))) (throw (new Error \"assignment\")))
-      (var pixels (new Uint8Array [2 6]))
-      (let total 0)
+      (decl [pixels | var = (new Uint8Array [2 6])])
+      (decl [total | let = 0])
       (dotimes [i (count pixels)] (set! total (+ total (get pixels i))))
       (try
         (throw (new Error \"expected\"))
@@ -171,19 +171,19 @@
       (println "Skipping native execution, missing" runtime))))
 
 (defn object-tests []
-  (let [source "(def item #?(:js {x y z} :py {x y} :lua {x y}))"
+  (let [source "#?(:js (decl [item | let = {x y z}]) :py (decl [item = {x y}]) :lua (decl [item = {x y}]))"
         emit #(compiler/compile-source (compiler/dialect %1) %2)]
     (assert (= "let item = { x, y, z };\n" (emit :js source)))
     (assert (= "let item = { a: 1, b: 2, \"c\": 3, [key]: 4, value };\n"
-               (emit :js "(def item {:a 1 :b 2 \"c\" 3 [key] 4 value})")))
+               (emit :js "(decl [item | let = {:a 1 :b 2 \"c\" 3 [key] 4 value}])")))
     (assert (= "let a = [1, , 3];\n"
-               (emit :js "#?(:js (def a [1, , 3]) :cs (defclass X [xs: [int,,]]))")
-               (emit :js "(def a [1,,3,])")))
-    (assert (= "let a = [, ,];\n" (emit :js "(def a [,,])")))
+               (emit :js "#?(:js (decl [a | let = [1, , 3]]) :cs (defclass X [xs: [int,,]]))")
+               (emit :js "(decl [a | let = [1,,3,]])")))
+    (assert (= "let a = [, ,];\n" (emit :js "(decl [a | let = [,,]])")))
     (assert (= "item = {x: y}\n" (emit :py source)))
     (assert (= "local item = {[x] = y}\n" (emit :lua source)))
     (doseq [kind [:py :lua]]
-      (assert (try (emit kind "(def item {x y z})") false
+      (assert (try (emit kind "(decl [item = {x y z}])") false
                    (catch clojure.lang.ExceptionInfo _ true))))
     (doseq [[form js] [["{x y}" "{ x, y }"]
                        ["{:x left}" "{ x: left }"]
@@ -196,10 +196,10 @@
                        ["{[key] value}" "{ [key]: value }"]
                        ["{:pos [x {y}]}" "{ pos: [x, { y }] }"]]]
       (assert (= (str "let " js " = data;\nlet copy = " js ";\n")
-                 (emit :js (str "(def " form " data) (def copy " form ")")))
+                 (emit :js (str "(decl [" form " | let = data]) (decl [copy | let = " form "])")))
               form))
-    (doseq [code ["(def {x = 0} data)"
-                  "(defn f [] (const [x = 0] data))"
+    (doseq [code ["(decl [{x = 0} | let = data])"
+                  "(defn f [] (decl [[x = 0] | const = data]))"
                   "(defn f [{:pos [(set! x 0)]}] x)"
                   "(defn f [] (set! {:x (= left 0)} data))"
                   "(doseq [{x = 0} rows] (visit x))"
@@ -209,9 +209,9 @@
                      (.startsWith (ex-message e) "Destructuring defaults are unsupported")))
               code))
     (assert (= "let { [(a === b)]: x } = data;\nlet copy = { ok: (a === b), xs: [(x = 0)] };\n"
-               (emit :js "(def {[(= a b)] x} data) (def copy {:ok (= a b) :xs [(set! x 0)]})")))
+               (emit :js "(decl [{[(= a b)] x} | let = data]) (decl [copy | let = {:ok (= a b) :xs [(set! x 0)]}])")))
     (doseq [pattern ["{:x}" "{[] x}" "{[a b] x}" "[...]" "{...}"]]
-      (assert (try (emit :js (str "(defn f [] (const " pattern " data))")) false
+      (assert (try (emit :js (str "(defn f [] (decl [" pattern " | const = data]))")) false
                    (catch clojure.lang.ExceptionInfo _ true))
               pattern))))
 
@@ -240,7 +240,7 @@
     (assert (= "{*row for row in rows}\n" (emit "(for :set [row rows] *row)")))
     (assert (= "(f() * x)\n" (emit "(*(f) x)")))
     (doseq [code ["(f #&(x))" "(f (py/spread xs))" "(f (py/kwargs opts))" "#*"
-                  "(get x #[])" "(get x #[1:2:3:4])" "(get x #[:::])" "(def x #[1:2])"
+                  "(get x #[])" "(get x #[1:2:3:4])" "(get x #[:::])" "(decl [x = #[1:2]])"
                   "(get x #[,])" "(get x #[,i])" "(get x #[i,,j])"
                   "(,)" "(,x)" "(x,, y)"
                   "(for :dict [x xs] x x)" "(for :dict [x xs] {})"
@@ -250,7 +250,7 @@
                   "(for [x xs :async] x)" "(for [:async :when x] x)"
                   "(for [:async :async x xs] x)" "(for :other [x xs] x)" "(for [:when x] x)"
                   "(for [(+ x 1) xs] x)" "(for [[x (f)] xs] x)" "(doseq [42 xs] (f))"
-                  "(def [*a *b] xs)" "(def [**opts] xs)" "(def x {**opts :key})"]]
+                  "(decl [[*a *b] = xs])" "(decl [[**opts] = xs])" "(decl [x = {**opts :key}])"]]
       (assert (try (emit code) false (catch clojure.lang.ExceptionInfo _ true)) code))))
 
 (defn result-tests []
@@ -259,7 +259,7 @@
         source "#?(:lua (defn pair [] (x, y)) :py (defn pair [] (x, y)))"]
     (assert (= "local function pair()\n  return x, y\nend\n" (lua source)))
     (assert (= "def pair():\n  return (x, y)\n" (py source)))
-    (assert (= "local a, b = nil, nil\n" (lua "(def [a b] (nil, nil))")))
+    (assert (= "local a, b = nil, nil\n" (lua "(decl [[a b] = (nil, nil)])")))
     (assert (= "return f(x, y), g(), z\n" (lua "(return (f x, y), (g), z)")))
     (assert (= "return x, y\n" (py "(return x, y)")))
     (assert (= "return (x, y)\n" (py "(return (x, y))")))
@@ -267,7 +267,7 @@
     (doseq [emit [lua py]
             code ["(return x y)" "(return x,, y)" "(return x, y z)"]]
       (assert (try (emit code) false (catch clojure.lang.ExceptionInfo _ true)) code))
-    (doseq [code ["(lua/values a b)" "(f (x, y))" "(def a (x, y))" "(return x,)"
+    (doseq [code ["(lua/values a b)" "(f (x, y))" "(decl [a = (x, y)])" "(return x,)"
                   "(defn bad [] (x,))" "(defn bad [] (a, b) 1)"]]
       (assert (try (lua code) false (catch clojure.lang.ExceptionInfo _ true)) code))))
 

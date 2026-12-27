@@ -10,7 +10,7 @@
 ;;——————————————————————————————————————————————————————————————————————————————
 
 (def core-forms
-  '#{ns def defn let var const local do
+  '#{ns decl def defn let var const local do
      if when cond
      while dotimes break continue return
      yield await
@@ -41,27 +41,22 @@
 ;; Grouped names
 ;;——————————————————————————————————————————————————————————————————————————————
 
-(defn typed-group [items]
-  (let [[names [marker t & tail]] (split-with simple-symbol? items)]
-    (require-form (and (seq names) (= marker :clothe/type) t) "Expected name: type" items)
-    (when (next names)
-      (doseq [x names]
-        (require-form (empty? (dissoc (meta x) :row :col :end-row :end-col ::reader/blank-lines ::reader/after))
-                      "Annotate attributed names separately" x)))
-    [names t tail]))
-
-(defn storage-group [items]
-  (when (and (simple-symbol? (second items)) (some #{:clothe/type} items))
-    (let [[names t tail] (typed-group items)]
-      (require-form (empty? tail) "Declare initialized variables separately" items)
-      [names t])))
+(defn typed-group
+  ([items] (apply typed-group (split-with simple-symbol? items)))
+  ([names [marker t & tail :as items]]
+   (require-form (and (seq names) (= marker :clothe/type) t) "Expected name: type" items)
+   (when (next names)
+     (doseq [x names]
+       (require-form (empty? (dissoc (meta x) :row :col :end-row :end-col ::reader/blank-lines ::reader/after))
+                     "Annotate attributed names separately" x)))
+   [names t tail]))
 
 (defn typed-pairs [items]
-  (loop [xs (seq items), pairs []]
-    (if xs
-      (let [[names t tail] (typed-group xs)]
-        (recur tail (into pairs (map #(vector % t) names))))
-      pairs)))
+  (for [group (if (vector? items) (syntax/declaration-groups items) [items])
+        :let [[names t tail] (typed-group group)
+              _ (syntax/end-declaration items tail)]
+        id names]
+    [id t]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Names and calls
@@ -190,30 +185,6 @@
     (generic? t) ((:generic-type *dialect*) t)
     :else (or (get (:types *dialect*) t) (identifier t))))
 
-(defn literal-type [x]
-  (cond
-    (boolean? x) 'bool
-    (reader/integer-literal? x) 'int
-    (reader/numeric-literal? x) 'double))
-
-(defn local [kind x t value]
-  ((:local *dialect*) kind (identifier x) (type-name t) (when (some? value) (expr value))))
-
-(defn single-var
-  ([x value]
-   (let [t (literal-type value)]
-     (require-form t "Expected a type or a literal" x)
-     (local :var x t value)))
-  ([x sep t] (single-var x sep t nil))
-  ([x sep t value]
-   (require-form (= sep :clothe/type) "Expected name: type" x)
-   (local :var x t value)))
-
-(defn var-statement [& items]
-  (if-let [[names t] (storage-group items)]
-    (str/join "\n" (map #(local :var % t nil) names))
-    (apply single-var items)))
-
 (defn body [forms result?]
   (require-form (seq forms) "Expected a function body" forms)
   (let [tail (last forms)]
@@ -282,8 +253,7 @@
   (str (expr target) " = " (expr value) (:end *dialect*)))
 
 (def statements
-  {'var var-statement
-   'cond (fn [& clauses] (statement (branches clauses)))
+  {'cond (fn [& clauses] (statement (branches clauses)))
    'do (fn [& forms] (str (:scope *dialect*) (block forms)))
    'set! (fn
            ([x value] (assign x value))
@@ -302,10 +272,11 @@
         nested (fn [x] (with-meta x (meta *form*)))]
     (cond
       (empty? tail) forms
-      (#{:when :while} op)
+      (#{:when :while :decl} op)
       (do (require-form (next tail) (str "Expected a value after " op) *form*)
           (let [body (iteration-body more forms)]
             (case op
+              :decl (cons (nested (list 'decl value)) body)
               :when [(nested (list* 'when value body))]
               :while (cons (nested (list 'when (list 'not value) '(break))) body))))
       :else [(nested (list* (first *form*) (vec tail) forms))])))

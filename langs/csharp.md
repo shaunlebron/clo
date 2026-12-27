@@ -1,8 +1,8 @@
 # C#
 
 C# modules use `:cs`. Fields live in vectors, methods and nested types stay
-in source order, and locals use `var`. Use `(const n: int 3)` for a typed
-compile-time constant.
+in source order, and locals use `decl`. Use
+`(decl [n: int | const = 3])` for a typed compile-time constant.
 The return type follows the method name.
 
 ## Table of Contents
@@ -25,18 +25,18 @@ the call site.
 
 ## Fields and parameters
 
-Declaration modifiers precede the name. A parameter takes at most one
+Declaration modifiers follow the type. A parameter takes at most one
 passing mode after `:`, one of `ref`, `ref-readonly`, `in` and `out`.
-Keep `:this`, `:scoped` and `:params` before the name. Adjacent names
+Keep `| this`, `| scoped` and `| params` after the type. Adjacent names
 can share a type. Use `=` for a single field initializer or parameter default.
 In array types, each comma adds a dimension. Nest vectors for jagged arrays.
 
 ```clojure input
 ;; input
 (defclass Sample
-  [:readonly width height: int, pixels: [float,,]]
+  [width height: int | readonly, pixels: [float,,]]
   #[(DllImport "Camera")]
-  (:static :extern Read: void [#[In] data: [byte], frame: (out Frame)]))
+  (Read: void | static extern [#[In] data: [byte], frame: (out Frame)]))
 ```
 ```csharp output
 // output
@@ -64,6 +64,23 @@ introduces a `from` clause, optionally with a type after `:`. Each
 ```csharp output
 // output
 (from team in teams where team.Active from user in team.Users where user.Visible select user.Name)
+```
+
+After a range binding, `:decl` introduces one LINQ `let` clause per
+group. Each group requires a simple name and an initializer. LINQ
+infers the type and accepts no declaration modifiers.
+
+```clojure input expression
+;; input expression
+(for [x values
+      :decl [square = (* x x),
+             next = (+ square 1)]
+      :when (> next limit)]
+  square)
+```
+```csharp output
+// output
+(from x in values let square = (x * x) let next = (square + 1) where (next > limit) select square)
 ```
 
 Keep collection conversions explicit. C# expresses them as method calls.
@@ -189,19 +206,35 @@ foreach (var row in rows) {
 yield return null;
 ```
 
+Use `| const` with an explicit type and
+a compile-time constant. An untyped local with an initializer uses `var`.
+
+```clojure input statement
+;; input statement
+(decl [x: int | const = 1,
+       y = x])
+```
+
+```csharp output
+// output
+const int x = 1;
+var y = x;
+```
+
 ## Properties and methods
 
-A property accepts a getter expression alone or explicit `:get` and `:set`
-clauses. A method starts with its modifiers or its name. Methods marked
-`:abstract` or `:extern` end in a semicolon and cannot have a body.
-Use `(declare :partial BeforeFaces: void [])` for a partial declaration.
-The matching `(:partial BeforeFaces: void [])` has an empty implementation.
+Use `(prop Size: int | public :get n)` when a getter returns a single name
+after modifiers. A property accepts a getter expression alone or explicit `:get` and `:set`
+clauses. A method starts with its name. Methods marked
+`| abstract` or `| extern` end in a semicolon and cannot have a body.
+Use `(decl BeforeFaces: void | partial [])` for a partial declaration.
+The matching `(BeforeFaces: void | partial [])` has an empty implementation.
 
 ```clojure input
 ;; input
 (defclass Camera
-  (prop :public Enabled: bool :get player.enabled :set (set! player.enabled value))
-  (:public Draw: void [frame: (ref-readonly Frame)] (Render frame)))
+  (prop Enabled: bool | public :get player.enabled :set (set! player.enabled value))
+  (Draw: void | public [frame: (ref-readonly Frame)] (Render frame)))
 ```
 ```csharp output
 // output
@@ -217,7 +250,7 @@ class Camera {
 
 ```clojure input
 ;; input
-(cs/namespace UnityFlex (defstruct Frame [:internal degrees pitch blend: float]))
+(cs/namespace UnityFlex (defstruct Frame [degrees pitch blend: float | internal]))
 ```
 ```csharp output
 // output

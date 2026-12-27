@@ -2,7 +2,7 @@
 
 Use `:js` for JavaScript scripts and ES modules. Squint's direct browser
 interop becomes plain dotted names, `get`, `set!` and `new`. Vectors and
-maps create native arrays and objects. Use `:export` and `:async` before
+maps create native arrays and objects. Use `| export` and `| async` after
 the function name. The compiler adds no runtime imports.
 
 ## Table of Contents
@@ -22,8 +22,8 @@ binding or parameter list. A nested `defn` creates a local function.
 
 ```clojure input
 ;; input
-(def points [1, , 3])
-(def [x, , z] points)
+(decl [points | let = [1, , 3],
+       [x, , z] | let = points])
 ```
 ```javascript output
 // output
@@ -67,12 +67,12 @@ stored in the property `keys` when used as a binding.
 
 ```clojure input
 ;; input
-(defn unpack [{x y} data key]
-  (const {:x left} data)
-  (let {a b :c d} data)
-  (var [head ...tail] data.items)
-  (const {id ...others} data)
-  (const {[key] value} data)
+(defn unpack [{x y}, data, key]
+  (decl [{:x left} | const = data,
+         {a b :c d} | let = data,
+         [head ...tail] | var = data.items,
+         {id ...others} | const = data,
+         {[key] value} | const = data])
   {x y left a b :c d :items [head ...tail] id ...others [key] value})
 ```
 ```javascript output
@@ -90,16 +90,16 @@ function unpack({ x, y }, data, key) {
 ## Browser interop
 
 `nil?` accepts both `null` and `undefined`. `some?` tests the opposite.
-Inside functions, `const` and `let` declare block-scoped names. `var` declares
+Inside functions, `| const` and `| let` declare block-scoped names. `| var` declares
 a function-scoped name. A vector in any of these declarations destructures
-an array, as in `(let [x y] point)`.
+an array, as in `(decl [[x y] | let = point])`.
 
 An assignment can supply a value, as in `(or cache.item (set! cache.item (load)))`.
 
 ```clojure input
 ;; input
-(defn :export :async pixels [url]
-  (const response (await (fetch url)))
+(defn pixels | export async [url]
+  (decl [response | const = (await (fetch url))])
   (when (not response.ok) (throw (new Error "capture failed")))
   (new Uint8Array (await (response.arrayBuffer))))
 ```
@@ -111,6 +111,28 @@ export async function pixels(url) {
     throw new Error("capture failed");
   }
   return new Uint8Array((await response.arrayBuffer()));
+}
+```
+
+Give each declaration its own keyword. A parameter default uses `=`.
+
+```clojure input
+;; input
+(defn sum [xs, n = 0]
+  (doseq [x xs]
+    (decl [y | const = (+ x 1)])
+    (set! n (+ n y)))
+  n)
+```
+
+```javascript output
+// output
+function sum(xs, n = 0) {
+  for (const x of xs) {
+    const y = (x + 1);
+    n = (n + y);
+  }
+  return n;
 }
 ```
 

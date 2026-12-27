@@ -30,9 +30,8 @@ for a flag and a call for an indexed binding. Groups keep their source order.
 
 ```clojure input
 ;; input
-(defn :fragment sampleColor: float4
-  [cube: <texturecube float> #[(texture 0)],
-   s: sampler #[(sampler 0)], pos: float4 #[position]]
+(defn sampleColor: float4 | fragment [cube: <texturecube float> #[(texture 0)],
+                                      s: sampler #[(sampler 0)], pos: float4 #[position]]
   (cube.sample s pos.xyz))
 ```
 

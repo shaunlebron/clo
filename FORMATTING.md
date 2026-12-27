@@ -33,10 +33,17 @@ table header. Align each language keyword with the first character of its
 replacements. Start each replacement vector on the same line as its key
 and align the opening brackets.
 
-Use bare symbol keys for familiar notation such as `vec2` or `mix` when
-every occurrence in the file should have the same meaning. Qualify a
-symbol if it could collide with a local name or a native operation.
-Always qualify keyword keys and the function name in a call pattern.
+Choose substitution names by what they tell the reader. The `:langs`
+header already identifies the targets.
+
+- Use bare symbols for basic vocabulary such as `bool`, `defprotocol`,
+  `const`, `var` and `let`. A symbol matches throughout the file, including
+  local names. Qualify it if another use needs a different meaning.
+- Group related operations by purpose, as in `str/ends-with?`, `io/println`
+  and `obj/new`. Always qualify keyword keys and call pattern heads.
+- Reserve language namespaces for target-specific forms such as
+  `swift/prop` and `java/ref`. Avoid naming a substitution after the
+  language pair.
 
 When using a namespace, repeat it on each key.
 Each row then reads on its own, and searching for a qualified name finds
@@ -45,11 +52,12 @@ maintain, so we favor readability over saving a few keystrokes.
 
 ```clojure
 #clothe
-{:langs [                :swift      :java]
- :subs  {sj/bool        [Bool        boolean]
-         sj/defprotocol [defprotocol definterface]
-         :sj/const      [,           :final]
-         :sj/var        [:var,          ]}
+{:langs [             :swift      :java]
+ :subs  {bool        [Bool        boolean]
+         defprotocol [defprotocol definterface]
+         const       [,           final]
+         var         [var,        ]
+         let         [let,        ]}
  :opts  {:swift {:auto-arg-labels? false}}}
 ```
 
@@ -58,10 +66,10 @@ under their language headings. Use the same alignment for call patterns.
 
 ```clojure
 #clothe
-{:langs [                   :swift                :java]
- :subs  {sj/bool           [Bool                  boolean]
-         (sj/eq a b)       [(= a b)               (call a .equals b)]
-         (sj/suffix? s x)  [(call s .hasSuffix x) (call s .endsWith x)]}}
+{:langs [                      :swift                :java]
+ :subs  {bool                 [Bool                  boolean]
+         (str/= a b)          [(= a b)               (call a .equals b)]
+         (str/ends-with? s x) [(call s .hasSuffix x) (call s .endsWith x)]}
 ```
 
 ## Generated code
@@ -185,13 +193,13 @@ describes. Keep declaration modifiers inside. If the declaration has no
 enclosing form, as with a field in a vector, prefix the field name and
 its modifiers. Keep the native marker and capitalization.
 
-In Swift, attach the colon to a parameterized modifier, as in
-`:(private set) :var count: Int = 0`. Keep the argument inside the list.
+In Swift, group a modifier with its argument, as in
+`count: Int | (private set) var = 0`. Use one pipe for the whole group.
 
 ```clojure
 @MainActor
 (defclass Canvas: NSView []
-  @objc (:override draw [_ rect: NSRect] (super.draw rect)))
+  @objc (draw | override [_ rect: NSRect] (super.draw rect)))
 
 @(available iOS 17.0 *) @discardableResult
 (defn ready: Bool [] true)
@@ -212,21 +220,87 @@ as in `failed: Bool = false`.
 
 ## Clothe syntax vectors
 
-Use `def` at module scope and `var` for local storage. Fields and parameters
-are implicit declarations in their vectors.
+For module storage and locals, give `decl` one nonempty vector, even for
+a single name. Write `(decl [x y: int])` for names sharing a type. Fields and
+parameters use the same vector syntax inside their enclosing forms.
 
-Attach the colon to the declared name and put a space before the type.
-Adjacent fields, parameters and uninitialized variables can share a type.
-In `[a b c: float, n: int]`, all three names before the first colon are
-`float`. Keep a name with its own initializer,
-argument label or attribute separate.
+In C, `(decl [count: int])` declares storage. A parameter vector after
+the result type and modifiers marks a prototype, as in
+`(decl read-count: int | extern [])`. Keep `[]` for zero parameters.
+An equals sign introduces an initializer, even when the value is a vector.
 
-Put commas between complete declarations in a vector. Include the initializer
+Attach the colon to the last name
+when a type is present. Introduce native modifiers with one `|` after
+the type, or after the names if the type is inferred. Separate modifiers
+with spaces. Omit the pipe when there are no modifiers. Keep the initializer last.
+Write `(decl [x: int | static = 1])`, `(decl [x | let = 1])` or
+`(decl [x = 1])` where the target allows it.
+Use `=` before an initializer and commas between
+groups. Each group starts fresh. In Python, `(decl [[x y] = pair])` unpacks
+one value. In this Swift example, only `x` is mutable.
+
+```clojure
+(decl [x | var = 1,
+       y = 2])
+```
+
+Keep field and parameter vectors. Write `[a b c: float]` or
+`[a b c: float | private]`. The same order applies to methods and
+functions, as in `(render: void | public override [x: int] ...)`
+and `(defn square: int | static inline [x: int] (* x x))`.
+
+Start the parameter vector on the signature line of a function, method
+or closure. Fit as many complete groups as practical on each line.
+Wrap after a comma and align continuations under the first parameter.
+Keep names that share a type together. Start the body immediately after
+the signature, without a blank line, even when the parameters wrap.
+
+Commas inside a nested type, pattern or default value do not start a
+new parameter group.
+
+```clojure
+(defn square: float [x: float]
+  (decl [result: float = (* x x)])
+  result)
+
+(defn sample-channel: float | static [pixels: (> float const *), row stride column: int,
+                                      channel channels: int]
+  (decl [offset: int = (+ (* row stride) (* column channels) channel)])
+  (get pixels offset))
+```
+
+Combine adjacent storage declarations in the same scope into one `decl`
+vector. Put each comma-separated group on its own line, aligned with the
+first name. Keep the original order so later initializers can use earlier
+names. Preserve comments and intentional blank lines as group boundaries.
+Keep declarations separate when combining them would change the output,
+for example by extending an attribute to another name.
+
+Group consecutive uninitialized names when they share a type, qualifiers
+and a common purpose. Give each name with an initializer, default, argument
+label or individual attribute its own group.
+
+```clojure
+(decl [width height: int | static,
+       retryCount: int | static])
+
+(defn square-offset: int [x: int]
+  (decl [offset: int = (+ x 1),
+         square: int = (* offset offset)])
+  square)
+```
+
+Separate declaration groups with exactly one comma, even across lines.
+Each untyped parameter is a group, as in `[x, y]`. Names that share a
+type stay together, as in `[x y: Int, :by z: Int]`. A default belongs
+to one name. Write `[x: Int, y: Int = 0]` to default only `y`.
+Destructuring patterns keep their own syntax inside each group.
+
+Put the comma after the complete declaration. Include the initializer
 or default before the comma, as in `[n: Int = 1, ready: Bool = false]`.
 Put the result type after the function name, as in `(defn square: Int [x: Int = 2] (* x x))`.
 Swift closures and function types put the result on `fn`, as in `(fn: Bool [Int])`.
-Separate a typed loop index from its bound with a comma. Standalone
-declarations take the initializer directly after the type.
+Separate a typed loop index from its bound with a comma.
 
 ```clojure
 (defn visit-all: void [values: [(const float) 3], count: int]
@@ -238,6 +312,7 @@ Omit the comma before `]` in declaration lists. In a call, separate the
 function name and first argument with whitespace only. Commas usually
 count as whitespace. Use them deliberately in these contexts.
 
+- Separate declaration groups as in `[x y: int, z: int = 1]`.
 - Write Python subscripts as `#[:, (inc i)]` or `#[i,]`.
 - Write Swift and Python tuples and Lua value lists as `(x, y)`.
   Use `(return x, y)` for an explicit Python or Lua return.
@@ -247,12 +322,12 @@ count as whitespace. Use them deliberately in these contexts.
 
 ## Clothe type markers
 
-Introduce the type DSL with `:`. Attach it to a name in declarations and
-aliases. Keep it separate for casts, bridges and initializers, as in
+Introduce the type DSL with `:`. Attach it to a parameter,
+field, function or alias name. Keep it separate in casts, bridges and initializers, as in
 `(cast x : float)` and `(init : Position x y z)`. Once inside a type,
 write nested constructors and arguments without repeating the marker.
 Keep the colon on `fn:` even inside a callback type, as in `(* (fn: int [float]))`.
-Put a function’s return type immediately after its name, before any options
+Put a function’s return type after its name, before modifiers, other options
 and the parameter vector. Anonymous blocks and lambdas put it after the form
 name, as in `(fn: void [] ...)`. Keep `[]` for zero parameters.
 In Objective-C++ and headers, use `(objc/block : void [] ...)` for a block
@@ -262,8 +337,8 @@ in the [design notes](LANGUAGE.md#type-markers).
 
 Prefer the structured type DSL when it already expresses a type clearly.
 Use a quoted native spelling for target-specific qualifiers, as in
-`(def uv: "in vec2")`. Keep dimensions in the array vector, as in
-`(def colors: ["uniform vec4" 8])`.
+`(decl [uv: "in vec2"])`. Keep dimensions in the array vector, as in
+`(decl [colors: ["uniform vec4" 8]])`.
 
 Use `bool` directly for native Boolean values, including callback signatures
 and pointers. Write `int` when the host requires an integer flag.

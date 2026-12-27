@@ -1,6 +1,7 @@
 (ns clothe.shader
   (:require [babashka.fs :as fs]
             [clothe.c :as c]
+            [clothe.c-types :as types]
             [clothe.common :as common]
             [clothe.compile :refer [*form*]]
             [clothe.syntax :refer [check]]))
@@ -31,7 +32,7 @@
           :expressions c/expressions
           :statements (select-keys c/statements
                         '[set! set-in! if cond when while clothe/do-while dotimes break continue return])
-          :module {'defn c/function 'def shader-variable 'pp/include c/include-file
+          :module {'defn c/function ::types/global shader-variable 'pp/include c/include-file
                    'pp/_include shader-include 'pp/define c/define 'pp/undef c/undefine}
           :readers {"(" common/read-do "##(" common/read-directive}
           :call (fn [op args]

@@ -42,13 +42,19 @@
     (:literal *dialect*) ((:literal *dialect*) x)
     :else (throw (ex-info "Expected an expression" {:form x}))))
 
+(defn emit-bindings [scope form]
+  (binding [*form* form]
+    (str/join "\n" (map #((:declaration *dialect*) scope %) (syntax/storage-bindings form *dialect*)))))
+
 (defn statement [form]
-  (require-form (seq? form) "Expected a statement" form)
-  (if-let [handler (get-in *dialect* [:statements (first form)])]
-    (emit-handler handler form)
-    (let [value (expr form)]
-      (when-let [validate (:check-call *dialect*)] (validate form))
-      (str value (:end *dialect*)))))
+  (if (and (:declaration *dialect*) (syntax/decl-form? form))
+    (emit-bindings :local form)
+    (do (require-form (seq? form) "Expected a statement" form)
+        (if-let [handler (get-in *dialect* [:statements (first form)])]
+          (emit-handler handler form)
+          (let [value (expr form)]
+            (when-let [validate (:check-call *dialect*)] (validate form))
+            (str value (:end *dialect*)))))))
 
 (defn definition [form]
   (let [handler (when (seq? form) (get-in *dialect* [:module (first form)]))]

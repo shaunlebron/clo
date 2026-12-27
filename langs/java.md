@@ -80,7 +80,7 @@ begins. This replaces the old `:body` marker.
 ;; input expression
 (new-proxy Runnable []
   @Override
-  (:public run: void [] (flush)))
+  (run: void | public [] (flush)))
 ```
 
 ```java output
@@ -98,9 +98,9 @@ The element type comes first in both `(java/array byte size)` and
 
 ## Control flow
 
-Use `var` for an inferred local or add a type after `:`. A `:final`
-modifier goes before the name. `dotimes` and `doseq` support nested
-bindings, `:when` and `:while`. For another loop shape, `java/for` takes
+Use `(decl [x = value])` for an inferred local or `(decl [x: int | final = value])`
+for a typed final local. `dotimes` and `doseq` support nested
+bindings, `:decl`, `:when` and `:while`. For another loop shape, `java/for` takes
 an initializer, test and step. Use `nil` for an omitted clause.
 
 ```clojure input statement
@@ -139,26 +139,46 @@ try (InputStream in = open(file)) {
 }
 ```
 
+Declare locals directly in the loop body. Here `| final`
+applies only to `x`. Both locals use Java type inference.
+
+```clojure input statement
+;; input statement
+(doseq [v values
+        :decl [x | final = v,
+               y = x]]
+  (visit y))
+```
+
+```java output
+// output
+for (var v : values) {
+  final var x = v;
+  var y = x;
+  visit(y);
+}
+```
+
 ## Classes and interfaces
 
 Use vectors for fields and `=` for a single initializer. A constructor
 has the class name and no return type. A method has a result type, including
-`void`, and uses explicit `return`. Methods marked `:abstract` or `:native`
+`void`, and uses explicit `return`. Methods marked `| abstract` or `| native`
 end in a semicolon and cannot have a body. Interface methods follow the
-same rule unless marked `:default`, `:static` or `:private`. An ordinary
+same rule unless marked `| default`, `| static` or `| private`. An ordinary
 class method without statements has an empty body.
 Add `:throws [IOException]` after the parameter vector for checked exceptions.
 Nested types use the same forms as top-level types.
 
 ```clojure input
 ;; input
-(defclass :public :final Meter :implements [Runnable]
-  [:private :final scale: double
-   :private value: double = 0.0]
-  (:public Meter [scale: double]
+(defclass Meter | public final :implements [Runnable]
+  [scale: double | private final,
+   value: double | private = 0.0]
+  (Meter | public [scale: double]
     (set! this.scale scale))
   @Override
-  (:public run: void []
+  (run: void | public []
     (*= value scale)))
 ```
 

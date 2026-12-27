@@ -1,6 +1,7 @@
 (ns clothe.substitutions
   "Inline substitution tables for #clothe modules."
-  (:require [clojure.edn :as edn]
+  (:require [clothe.reader :as reader]
+            [clojure.edn :as edn]
             [clojure.string :as str]
             [clojure.walk :as walk]
             [rewrite-clj.node :as node]
@@ -94,8 +95,13 @@
 
 (defn drop-omissions [form]
   (if (and (sequential? form) (some #(= omitted %) form))
-    (let [items (remove #(= omitted %) form)]
-      (with-meta (if (vector? form) (vec items) (apply list items)) (meta form)))
+    (let [items (remove #(= omitted %) form)
+          ;; Vector comma offsets count retained items, including modifiers.
+          loc (if-let [commas (::reader/commas (meta form))]
+                (let [offsets (vec (reductions (fn [n x] (if (= omitted x) n (inc n))) 0 form))]
+                  (assoc (meta form) ::reader/commas (mapv offsets commas)))
+                (meta form))]
+      (with-meta (if (vector? form) (vec items) (apply list items)) loc))
     form))
 
 (defn expand [rules forms]

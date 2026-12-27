@@ -45,8 +45,7 @@
     :else (check false "Invalid literal" x)))
 
 (defn parameters [xs]
-  (check (vector? xs) "Expected a parameter vector" *form*)
-  (comma (map id xs)))
+  (comma (map id (syntax/untyped-parameters xs))))
 
 (defn names [x]
   (if (vector? x)
@@ -120,16 +119,18 @@
 (defn returning [x]
   (let [[op & xs] (when (seq? x) x)
         wrap #(with-meta % (meta x))]
-    (case op
-      do (do (check (seq xs) "Missing body" x)
-             (wrap (apply list op (concat (butlast xs) [(returning (last xs))]))))
-      if (do (check (= 3 (count xs)) "Expected two branches" x)
-             (wrap (list 'if (first xs) (returning (second xs)) (returning (last xs)))))
-      (set! set-in!) x
-      cond (wrap (returning (common/branches xs)))
-      (if (and (get-in *dialect* [:statements op]) (not (get-in *dialect* [:expressions op])))
-        x
-        (wrap (list 'return x))))))
+    (if (syntax/decl-form? x)
+      x
+      (case op
+        do (do (check (seq xs) "Missing body" x)
+               (wrap (apply list op (concat (butlast xs) [(returning (last xs))]))))
+        if (do (check (= 3 (count xs)) "Expected two branches" x)
+               (wrap (list 'if (first xs) (returning (second xs)) (returning (last xs)))))
+        (set! set-in!) x
+        cond (wrap (returning (common/branches xs)))
+        (if (and (get-in *dialect* [:statements op]) (not (get-in *dialect* [:expressions op])))
+          x
+          (wrap (list 'return x)))))))
 
 (defn body [forms]
   (check (seq forms) "Expected a body" *form*)
@@ -166,11 +167,12 @@
 ;;——————————————————————————————————————————————————————————————————————————————
 
 (defn top [form]
-  (check (seq? form) "Expected a definition or statement" form)
-  (check (not (#{'var 'let 'const 'local} (first form))) "Use def for module storage" form)
-  (if (get-in *dialect* [:module (first form)])
-    (compiler/definition form)
-    (statement form)))
+  (if (syntax/decl-form? form)
+    (compiler/emit-bindings :module form)
+    (do (check (seq? form) "Expected a definition or statement" form)
+        (if (get-in *dialect* [:module (first form)])
+          (compiler/definition form)
+          (statement form)))))
 
 (def script
   {:identifier path
