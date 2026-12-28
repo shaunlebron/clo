@@ -96,7 +96,7 @@
               (vector? x) (some suspends? x)
               (seq? x) (case (first x)
                          (yield await) true
-                         (fn objc/block) false
+                         (fn fnc objc/block) false
                          (some suspends? (rest x)))))]
     (when (some suspends? forms)
       {:keyword "co_return" :tail-statements '#{yield return}})))
@@ -107,6 +107,31 @@
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Allocation, lambdas and ranges
 ;;——————————————————————————————————————————————————————————————————————————————
+
+(defn capture-target [target]
+  (cond
+    (#{'= '&} target) {:default target}
+    (and (seq? target) (= 'addr (first target)) (= 2 (count target)))
+    {:id (identifier (second target)) :ref? true}
+    :else {:id (identifier target)}))
+
+(defn capture [mode i {:keys [default id ref? mods init? value group]}]
+  (check (empty? mods) "Unexpected capture modifier" group)
+  (if default
+    (do (check (and (zero? i) (= 1 (count group))) "Put the capture default first" group)
+        (name default))
+    (do (when (= id "this")
+          (check (not (or ref? init?)) "Invalid this capture" group))
+        (when (and mode (not init?) (not= id "this"))
+          (check (not= (= mode '&) (boolean ref?)) "Capture repeats the default" group))
+        (str (when ref? "&") id (when init? (str " = " (expr value)))))))
+
+(defn lambda [sep result captures & body]
+  (let [entries (s/captures captures capture-target)
+        mode (:default (first entries))
+        items (str/join ", " (map-indexed (partial capture mode) entries))
+        emit (c/closure (fn [t args] (str "[" items "](" args ") -> " t)))]
+    (apply emit sep result body)))
 
 (def dialect
   (-> c/dialect
@@ -123,7 +148,8 @@
                                  'await (suspend "co_await")})
       (update :expressions merge
               {'await (fn [x] (str "(co_await " (expr x) ")"))
-               'fn (c/closure (fn [result args] (str "[=](" args ") -> " result)))
+               'fn (fn [sep result & body] (apply lambda sep result '[=] body))
+               'fnc lambda
                'cpp/new (fn [t & args] (c/invoke (str "new " (cpp-type-id t)) args))})))
 
 dialect

@@ -216,13 +216,16 @@ let doubled = numbers.map({ ($0 * 2) })
 let addOne = { (x: Int) -> Int in return (x + 1) }
 ```
 
-Put `:captures` and a capture vector before the parameter vector. Use a
-name for a strong capture, `[:weak name]` or `[:unowned name]` for a
-non-owning capture. Keep `[]` for a closure with no parameters.
+Use `fnc` to put captures before the parameters. Separate captures with
+commas and omit their types. Write `name | weak` or `name | unowned` for a
+non-owning capture. An initializer such as `target | weak = self.delegate`
+runs when the closure is created. An empty capture vector emits no list.
+Swift can still capture other names implicitly. Replace `fn :captures [[:weak self]]`
+with `fnc [self | weak]`.
 
 ```clojure input expression
 ;; input expression
-(fn :captures [[:weak self] prefix] [value]
+(fnc [self | weak, prefix] [value]
   (self?.update prefix value))
 ```
 

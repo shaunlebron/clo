@@ -136,10 +136,13 @@
                  (emit "(defstruct Settings [n: Int | static = limit, enabled: Bool | var = false])")))
       (assert (= "let f = { () -> Bool in return (1 == 1) }\n"
                  (emit "(decl [f = (fn: Bool [] (= 1 1))])")))
+      (assert (= (emit "(decl [f = (fn [] 1)])") (emit "(decl [f = (fnc [] [] 1)])")))
+      (assert (= "let f = { [unowned target = self.delegate, scale] in target.update(scale) }\n"
+                 (emit "(decl [f = (fnc [target | unowned = self.delegate, scale] [] (target.update scale))])")))
       (assert (= "let notify = { [unowned self, title] in self.update(title) }\n"
-                 (emit "(decl [notify = (fn :captures [[:unowned self] title] [] (self.update title))])")))
+                 (emit "(decl [notify = (fnc [self | unowned, title] [] (self.update title))])")))
       (assert (= "let add = { [bias] (n: Int) -> Int in return (n + bias) }\n"
-                 (emit "(decl [add = (fn: Int :captures [bias] [n: Int] (+ n bias))])")))
+                 (emit "(decl [add = (fnc: Int [bias] [n: Int] (+ n bias))])")))
       (assert (str/includes? (emit "(defn f [:var x: (inout Int)])") "func f(var x: inout Int)"))
       (assert (= "let point = (x: f(a, b), y: g())\n"
                  (emit "(decl [point = (:x (f a, b), :y (g))])")))
@@ -215,11 +218,15 @@
                      "(decl [f = (fn [:name x: Int] x)])" "(decl [a = (call-in f [?])])"
                      "(decl [f = #(+ % #(* % 2))])" "(decl [f = #(print %&)])"
                      "(decl [f = ^{:captures [[:weak self]]} (fn [] (run))])"
-                     "(decl [f = (fn :captures self [] (run))])"
-                     "(decl [f = (fn :captures [] [] (run))])"
-                     "(decl [f = (fn :captures [[:weak]] [] (run))])"
-                     "(decl [f = (fn :captures [[:strong self]] [] (run))])"
-                     "(decl [f = (fn :captures [[:weak self]] (run))])"
+                     "(decl [f = (fnc [x y] [] x)])"
+                     "(decl [f = (fnc [x: Int] [] x)])"
+                     "(decl [f = (fnc [x | strong] [] x)])"
+                     "(decl [f = (fnc [x | weak unowned] [] x)])"
+                     "(decl [f = (fnc [=] [] x)])"
+                     "(decl [f = (fnc [x, x] [] x)])"
+                     "(decl [f = (fn :captures [[:weak self]] [] (run))])"
+                     "(decl [f = (fnc self [] (run))])"
+                     "(decl [f = (fnc [self | weak] (run))])"
                      "(defenum Bad [:case invalid :other x])" "(defclass A [] (init [] -> Int 1))"
                      "(defn f [] (guard [ready] :else (return)))"
                      "(defn f [] (guard :let x))" "(defn f [] (when [:let :when ok] (print)))"
@@ -315,12 +322,14 @@
                (compiler/compile-source swift
                  "(defclass Box []
                     (watch: (fn: Bool []) []
-                      (fn :captures [[:weak self]] [] (not= self nil)))
+                      (fnc [self | weak] [] (not= self nil)))
                     ##(when (not false)
                         (text: String [:for n: Int = (+ 1 2), enabled: Bool = false]
                           ##(if true
                               (str \"n=\" n \", next=\" (+ n 1) \", \" enabled \", \" (String \"ok\") \", \\\\(literal)\")
                               \"other\"))))
+                  (defn snapshot: (fn: Int []) [_ x: Int]
+                    (fnc: Int [saved = (+ x 1)] [] saved))
                   (defn checkBox: Bool [_ a: Box, _ b: Box, _ x: Any]
                     (decl [valid | var = false])
                     ##(when (and true (not false))
@@ -330,6 +339,7 @@
                       (decl [sample = 0])
                       (do (decl [sample = 1]) (decl [box = (Box)])))")
                "precondition(countSteps() == 3)
+                precondition(snapshot(6)() == 7)
                 var watched: Box? = Box()
                 let alive = watched!.watch()
                 precondition(alive())

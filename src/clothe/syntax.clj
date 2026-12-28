@@ -70,6 +70,19 @@
   (let [[mods tail] (split-modifiers more)]
     [id mods tail]))
 
+(defn captures [items parse-target]
+  (check (vector? items) "Expected a capture vector" items)
+  (let [entries (mapv (fn [[target & more :as group]]
+                        (let [[mods init] (split-modifiers more)]
+                          (check (or (empty? init) (and (= '= (first init)) (= 2 (count init))))
+                                 "Expected one capture per comma group with an optional initializer" group)
+                          (assoc (parse-target target) :mods mods :init? (boolean (seq init))
+                                 :value (second init) :group group)))
+                      (declaration-groups items))
+        names (keep :id entries)]
+    (check (= (count names) (count (set names))) "Duplicate capture" items)
+    entries))
+
 (defn typed-name [[id & more]]
   (check (simple-symbol? id) "Expected a declaration name before modifiers" id)
   (let [typed? (= :clothe/type (first more))

@@ -820,6 +820,16 @@ int main(void) { return probe(4) != 7 || probe(-1) != 7; }
       (doseq [lang ["objective-c" "objective-c++"]]
         (run {} "clang" "-x" lang "-fblocks" "-Wall" "-Werror" (str client) "-o" exe)
         (run {} exe)))
+    (let [forms (read-forms
+                  "(defn snapshot: auto [x: int&]
+                     (decl [diff: auto = (fnc: int [&x, saved = x] [] (- x saved))])
+                     diff)" :cpp)
+          code (compiler/emit :cpp forms {})]
+      (assert (str/includes? code "  auto diff = [&x, saved = x]() -> int {\n    return (x - saved);\n  };"))
+      (spit client (str code
+                        "int main() { int x = 3; auto diff = snapshot(x); x = 8; return diff() != 5; }"))
+      (run {} "clang++" "-x" "c++" "-std=c++17" "-Wall" "-Werror" (str client) "-o" exe)
+      (run {} exe))
     ;; The header calls an earlier function. Its C++ object must be ready
     ;; before the later initializer runs, even with optimizations enabled.
     (let [forms (read-forms
@@ -2414,7 +2424,13 @@ int main(void) {
     (doseq [kind [:m :mm :h]]
       (assert (str/includes? (compile-one kind "#[obj :draw]") "[obj draw];")))
     (doseq [kind [:cpp :mm :h]]
-      (assert (str/includes? (compile-one kind "(run (fn: int [] 1))") "[=]() -> int")))
+      (assert (str/includes? (compile-one kind "(run (fn: int [] 1))") "[=]() -> int"))
+      (doseq [captures ["[]" "[&]" "[=, &x]" "[&, x]" "[&alias = x]"]]
+        (assert (str/includes? (compile-one kind (str "(run (fnc: int " captures " [] 1))"))
+                               (str captures "() -> int")))))
+    (doseq [captures ["x" "[x y]" "[x,]" "[x: int]" "[x, &x]" "[x, =]" "[&, =]"
+                      "[=, x]" "[&, &x]" "[x | weak]" "[x =]" "[&this]"]]
+      (assert (failure #(compile-one :cpp (str "(run (fnc: int " captures " [] 1))")))))
     (doseq [kind [:mm :h]]
       (assert (str/includes? (compile-one kind "(run (objc/block : int [] 1))") "^int()")))
     (assert (str/includes? (compile-one :m "(run (fn: int [] 1))") "^int()"))

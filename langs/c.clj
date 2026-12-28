@@ -224,7 +224,7 @@
     (let [[_ sep raw & fields] value]
       (binding [*form* value *pad* ""] (aggregate-text true sep raw fields)))
 
-    :else (binding [*pad* ""] (expr value))))
+    :else (expr value)))
 
 (defn local [source x value table]
   (check-fresh *env* x)

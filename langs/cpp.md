@@ -122,3 +122,23 @@ new Point<float>(x, y)
   return (x + 1);
 }
 ```
+
+---
+
+Use `fnc` to supply a capture vector before the parameters. Separate captures
+with commas and omit their types. Start with `=` or `&` for a default, or use
+`[]` to capture nothing. Write `&name` for a reference and `name = expression`
+for an initialized capture. Plain `fn` keeps its `[=]` default.
+
+```clojure input expression
+;; input expression
+(fnc: int [=, &total, initial = total] []
+  (- total initial))
+```
+
+```cpp output
+// output
+[=, &total, initial = total]() -> int {
+  return (total - initial);
+}
+```

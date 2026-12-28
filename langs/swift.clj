@@ -347,18 +347,18 @@
   (binding [*short?* true]
     (str "{ " (statement form) " }")))
 
-(defn capture [entry]
-  (if (vector? entry)
-    (let [[mode id] entry]
-      (require-form (and (= 2 (count entry)) (#{:unowned :weak} mode)) "Expected a capture mode and name" entry)
-      (str (name mode) " " (identifier id)))
-    (identifier entry)))
+(defn capture-list [items]
+  (map (fn [{:keys [id mods init? value group]}]
+         (require-form (#{[] [:weak] [:unowned]} mods) "Expected weak or unowned" group)
+         (str (when-let [mode (first mods)] (str (name mode) " "))
+              id (when init? (str " = " (expr value)))))
+       (syntax/captures items #(hash-map :id (identifier %)))))
 
 (defn emit-closure [result captures params forms]
   (let [typed? (or result (some keyword? params) (some #{'->} params))
         args (if typed? (parameters params :closure) (map identifier (syntax/untyped-parameters params)))
         names (str/join ", " args)
-        header (str (when (seq captures) (str "[" (str/join ", " (map capture captures)) "] "))
+        header (str (when (seq captures) (str "[" (str/join ", " captures) "] "))
                     (if typed? (str "(" names ")") names)
                     (when result (str " -> " result)))
         item (first forms)
@@ -373,16 +373,15 @@
         (str "{" prefix (subs (braces lines) 1))
         (str "{" prefix " " lines " }")))))
 
-(defn closure [& items]
+(defn closure [explicit? & items]
   (let [typed? (= :clothe/type (first items))
         result (when typed? (swift-type (second items)))
-        [head & tail :as signature] (if typed? (nnext items) items)
-        [captures params & forms] (if (= :captures head) tail (cons nil signature))]
-    (when (= :captures head)
-      (require-form (and (vector? captures) (seq captures)) "Expected a nonempty capture vector" *form*))
+        signature (if typed? (nnext items) items)
+        [captures params & forms] (if explicit? signature (cons [] signature))]
+    (require-form (not= :captures params) "Use (fnc [captures] [params] body)" *form*)
     (require-form (and (vector? params) (seq forms)) "Expected closure parameters and body" *form*)
     (require-form (not= '-> (first forms)) "Put the result type on fn" *form*)
-    (emit-closure result captures params forms)))
+    (emit-closure result (capture-list captures) params forms)))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Structs, classes and enums
@@ -393,7 +392,7 @@
     (#{:static :var :override :required :convenience :mutating} annotation) {annotation true}
     (and (symbol? annotation) (str/starts-with? (str annotation) "@")) {:attribute (str annotation)}
     (and (map? annotation) (contains? annotation :captures))
-    (reader/fail loc "Use (fn :captures [...] [params] body)")
+    (reader/fail loc "Use (fnc [...] [params] body)")
     (and (map? annotation) (every? #{:swift-attributes :objc :static :override :var} (keys annotation))
          (or (not (contains? annotation :swift-attributes))
              (and (vector? (:swift-attributes annotation))
@@ -761,7 +760,8 @@
           'extension (declaration (partial container 'extension))}
 
  :expressions (merge common/expressions access
-                {'fn closure 'swift/short short-closure 'if if-value
+                {'fn (partial closure false) 'fnc (partial closure true)
+                 'swift/short short-closure 'if if-value
                  'str (fn [& parts]
                         (common/string-template #(if (nil? %) "nil" (str "\\(" (expr %) ")")) parts))
                  '=== (common/binary "===") '!== (common/binary "!==")
