@@ -546,6 +546,10 @@ int main() { update(); return shared::scale != 3.5; }")
           code (emit (record fields))]
       (assert (= code (emit (record nested))))
       (assert (= code (emit (record (assoc fields 0 "(> float* const [2])")))))
+      (assert (= (emit "(defstruct Test [a: [float* 2], b: (* float*), c: (const int*)])")
+                 (emit "(defstruct Test [a: [(* float) 2], b: float**, c: (const (* int))])")))
+      (assert (= (emit "(using Factory: (* (fn: void* [int* char**])))")
+                 (emit "(using Factory: (* (fn: (* void) [(* int) (** char)])))")))
       (assert (= (emit "(defn borrow: float* [v: View&, p: float*] p)")
                  (emit "(defn borrow: (* float) [v: (& View), p: (* float)] p)")))
       (assert (= (emit "(defn rows: char** [p: char***] *p)")
@@ -555,7 +559,11 @@ int main() { update(); return shared::scale != 3.5; }")
       (spit client (str "#include <type_traits>
 #include <vector>
 using Item = int;
-" code "
+" code (emit "(defstruct Table [items: [Item* 8], row: (* [Item 8])])
+              (using Factory: (* (fn: void* [int* char**])))") "
+static_assert(std::is_same_v<decltype(Table::items), Item *[8]>);
+static_assert(std::is_same_v<decltype(Table::row), Item (*)[8]>);
+static_assert(std::is_same_v<Factory, void *(*)(int *, char **)>);
 static_assert(std::is_same_v<decltype(Test::fixed), float *const[2]>);
 static_assert(std::is_same_v<decltype(Test::values), const float *[2]>);
 static_assert(std::is_same_v<decltype(Test::rows), float (*)[4][2]>);
@@ -1760,10 +1768,9 @@ int main(void) {
                "(defn f: int [x: *float] 0)"
                "(defn f: int [x: &View] 0)"
                "(defn f: int [x: View&&] 0)"
-               "(defn f: int [x: (* float*)] 0)"
                "(defn f: int [x: **int] 0)"
                "(defn f: int [x: (const View&)] 0)"
-               "(defstruct Test [x: [float* 2]])"
+               "(defstruct Test [x: [float& 2]])"
                "(defn f: int [x: (> float View*)] 0)"
                "(using BadSlot: (* (objc/strong int)))"
                "(using BadSlot: (* (objc/strong id id)))"

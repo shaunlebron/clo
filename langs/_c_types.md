@@ -15,7 +15,7 @@
 
 ## Type expressions
 
-A suffix applies to a name. A type thread applies each constructor in order.
+A suffix applies to a name at any nesting depth. A type thread applies each constructor in order.
 For example, `(> Byte const *)` builds a pointer to a constant byte.
 
 ## Pointers and storage
@@ -36,6 +36,8 @@ Place the name inside a function pointer and before any array dimensions.
 
 ```clojure input
 ;; input
+(typedef Slots: [float* 2])
+(typedef Factory: (* (fn: void* [char*])))
 (typedef Row: [float 4])
 (decl [row: (* [float 4])])
 (decl visit: void [f: (* (fn: int [float]))])
@@ -43,6 +45,8 @@ Place the name inside a function pointer and before any array dimensions.
 
 ```c output
 // output
+typedef float *Slots[2];
+typedef void *(*Factory)(char *);
 typedef float Row[4];
 float (*row)[4];
 void visit(int (*f)(float));

@@ -388,9 +388,9 @@ Use `<Name Arg ...>` for explicit generic arguments, including nested types
 such as `<std::vector <Box int>>`.
 
 When nesting depth is equal, use the shorter spelling. Attach pointer
-and reference suffixes to the whole type or the base of a type thread,
-as in `float*`, `char**`, `Frame&` and `(> float* const [2])`.
-Keep nested constructors and later steps explicit, as in `[(* float) 2]`.
+and reference suffixes to type names, including nested names such as
+`[float* 2]` and `(* (fn: void* [char**]))`. Keep later steps of a type
+thread explicit, as in `(> float* const [2])`.
 Apply the same rules to casts, callbacks and template arguments.
 Keep the comma after the entire annotation, as in `[p: (> char const *), n: int]`.
 
@@ -399,7 +399,7 @@ Keep the comma after the entire annotation, as in `[p: (> char const *), n: int]
 Prefer one vector with dimensions in C order. Write `[float 4 2]` for
 four rows of two floats. The nested spelling `[[float 2] 4]` is equivalent.
 Keep initializers nested by row. Use `(* [float 2])` for a pointer to a
-row and `[(* float) 2]` for a pair of pointers.
+row and `[float* 2]` for a pair of pointers.
 
 ## Clothe pointer expressions
 

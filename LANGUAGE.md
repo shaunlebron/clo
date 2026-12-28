@@ -116,6 +116,9 @@ Shaun proposed threading types from the inside out, inspired by Clojure’s
 Moving `const` after the star makes the pointer itself read-only.
 A vector step wraps the previous type in an array. `(> float* [2])` is
 an array of two pointers. `(> float [2] *)` points to an array of two floats.
+A suffix wraps the name it touches, even inside another type. That keeps
+`[float* 2]` equivalent to `[(* float) 2]` and leaves the outer pointer
+explicit in `(* [float 2])`.
 
 [sq-types]: https://github.com/shaunlebron/sqwift/blob/19f7c9bbcc0023d54703c00da056f7e17e336e1b/syntax.md#declarations-and-type-annotations
 [sq-paths]: https://github.com/shaunlebron/sqwift/blob/19f7c9bbcc0023d54703c00da056f7e17e336e1b/syntax.md#L1039-L1075

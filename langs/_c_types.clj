@@ -45,8 +45,8 @@
     (assoc t 0 (const-type (first t)))
     (list 'const t)))
 
-;; Only a complete type or the base of a thread can carry a suffix.
-(defn- expand-type-form [form suffix?]
+;; Expand each named type, including array elements and callback signatures.
+(defn expand-type [form]
   (cond
     (::reader/prefix (meta form))
     (check false "Put the type suffix after the type name" form)
@@ -55,11 +55,10 @@
     (if-let [[_ base op] (re-matches #"((?:[A-Za-z_][\w-]*::)*[A-Za-z_][\w-]*)([^\w-]+)" (name form))]
       (do (check (or (pointer-op? (symbol op)) (get-in *dialect* [:binding-ops (symbol op)]))
                  "Unsupported type suffix" form)
-          (check suffix? "Use a type suffix alone or at the start of a type thread" form)
           (with-meta (list (symbol op) (symbol base)) (meta form)))
       form)
 
-    (const-form? form) (const-type (expand-type-form (second form) false))
+    (const-form? form) (const-type (expand-type (second form)))
 
     (and (seq? form) (= '> (first form)))
     (let [[_ base & steps] form]
@@ -73,13 +72,10 @@
                     (and (vector? step) (seq step)) (into [t] step)
                     :else (check false "Expected a unary type constructor or dimensions" form))
                   (meta form)))
-              (expand-type-form base true) steps))
-    (seq? form) (with-meta (apply list (map #(expand-type-form % false) form)) (meta form))
-    (vector? form) (with-meta (mapv #(expand-type-form % false) form) (meta form))
+              (expand-type base) steps))
+    (seq? form) (with-meta (apply list (map expand-type form)) (meta form))
+    (vector? form) (with-meta (mapv expand-type form) (meta form))
     :else form))
-
-(defn expand-type [form]
-  (expand-type-form form true))
 
 (defn scoped-name [x]
   (when (and (simple-symbol? x) (str/includes? (name x) "::"))
