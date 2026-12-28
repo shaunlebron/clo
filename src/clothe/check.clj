@@ -830,6 +830,17 @@ int main(void) { return probe(4) != 7 || probe(-1) != 7; }
                         "int main() { int x = 3; auto diff = snapshot(x); x = 8; return diff() != 5; }"))
       (run {} "clang++" "-x" "c++" "-std=c++17" "-Wall" "-Werror" (str client) "-o" exe)
       (run {} exe))
+    (let [forms (read-forms
+                  "(defn make-point: Point [x: int] (when (= x 0) (return [])) [x 2])
+                   (defn total: int [p: Point] (+ p.x p.y))
+                   (defn probe: int []
+                     (decl [p: Point = [], values: [int 2] = []])
+                     (set! p [3, 4])
+                     (+ (total [p.x p.y]) (total (make-point 5)) (get values 0)))" :cpp)]
+      (spit client (str "struct Point { int x, y; };\n" (compiler/emit :cpp forms {})
+                        "int main() { return probe() != 14; }"))
+      (run {} "clang++" "-x" "c++" "-std=c++17" "-Wall" "-Werror" (str client) "-o" exe)
+      (run {} exe))
     ;; The header calls an earlier function. Its C++ object must be ready
     ;; before the later initializer runs, even with optimizations enabled.
     (let [forms (read-forms
@@ -2641,6 +2652,11 @@ int main(void) {
         emit (fn [kind source] (compiler/compile-source (compiler/dialect kind) source))
         expression (fn [kind source]
                      (example-output (compiler/dialect kind) {:context "expression" :text source}))]
+    (doseq [kind [:cpp :mm :h]]
+      (assert (fails? #(expression kind "(+ [1 2] 3)")))
+      (assert (= "draw({{1, 2}, {3, 4}})" (expression kind "(draw [[1 2] [3, 4]])"))))
+    (doseq [kind [:c :m]]
+      (assert (fails? #(expression kind "(draw [1 2])"))))
     (doseq [kind [:cpp :mm :h :metal]]
       (assert (= "mode::read_only" (expression kind "mode::read-only")))
       (assert (= "ns::clock::now()" (expression kind "(ns::clock::now)")))

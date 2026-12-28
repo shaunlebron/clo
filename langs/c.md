@@ -141,6 +141,22 @@ A compound literal includes its type when used as a value.
 
 ---
 
+Use a vector after `=` for a braced initializer. Nested vectors produce
+nested braces. Commas between elements are optional. An empty vector
+emits `{}`, which requires C23 or a compiler extension in C.
+
+```clojure input
+;; input
+(decl [origin: Point = [0 0]])
+```
+
+```c output
+// output
+Point origin = {0, 0};
+```
+
+Use `init` for a typed compound literal where C needs an expression.
+
 ```clojure input expression
 ;; input expression
 (init : Point x y)

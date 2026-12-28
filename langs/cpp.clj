@@ -139,6 +139,7 @@
       (assoc-in [:readers :symbol-pattern] scoped-token)
       (assoc :check-call (fn [[op :as form]] (when-not (common/generic? op) (c/check-call form))))
       (assoc :id :cpp :members members :returns coroutine-returns
+             :braced-lists? true
              :type-application template-type
              :binding-ops {'& reference-type})
       (assoc-in [:module 'using] using-type)

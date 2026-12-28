@@ -9,6 +9,7 @@ Start with [C](c.md) and extend its handler maps.
 - [References](#references)
 - [Type aliases](#type-aliases)
 - [Coroutines](#coroutines)
+- [Braced initialization](#braced-initialization)
 - [Allocation, lambdas and ranges](#allocation-lambdas-and-ranges)
 
 ## Namespaces
@@ -91,6 +92,26 @@ and Objective-C blocks have their own return rules.
 Stream events(void) {
   co_await ready();
   co_yield 42;
+}
+```
+
+## Braced initialization
+
+A vector emits a braced list in declarations, assignments, arguments and
+returns. Use `[]` for `{}`. The surrounding C++ code determines the type.
+Keep `(init : ns::Point x y)` when the type must be explicit, for example
+to select an overload.
+
+```clojure input
+;; input
+(defn origin: Point []
+  [])
+```
+
+```cpp output
+// output
+Point origin(void) {
+  return {};
 }
 ```
 

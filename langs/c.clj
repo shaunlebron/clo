@@ -16,7 +16,13 @@
 (defn target [] (:target *ctx*))
 (defn native? [] (:native? *ctx*))
 (defn deeper [] (str *pad* common/indent-unit))
-(defn arguments [args] (str/join ", " (map expr args)))
+;; A braced list can initialize a value but cannot stand in for an arbitrary expression.
+(defn argument [x]
+  (if (and (:braced-lists? *dialect*) (vector? x))
+    (str "{" (str/join ", " (map argument x)) "}")
+    (expr x)))
+
+(defn arguments [args] (str/join ", " (map argument args)))
 (defn invoke [callee args] (str callee "(" (arguments args) ")"))
 
 ;;——————————————————————————————————————————————————————————————————————————————
@@ -214,11 +220,15 @@
 
 (defn initializer [table value form]
   (cond
-    table
-    (do (check (and (vector? value) (= (:magnitude (:length table)) (count value)))
-               "Expected one initializer per element" form)
-        (let [item (:element table)]
-          (str "{" (str/join ", " (map #(initializer (when (:element item) item) % form) value)) "}")))
+    (or table (and (native?) (vector? value)))
+    (let [item (:element table)
+          nested (when (:element item) item)]
+      (when table
+        (check (and (vector? value)
+                    (or (= (:magnitude (:length table)) (count value))
+                        (and (native?) (empty? value))))
+               "Expected one initializer per element" form))
+      (str "{" (str/join ", " (map #(initializer nested % form) value)) "}"))
 
     (and (native?) (seq? value) (= 'init (first value)))
     (let [[_ sep raw & fields] value]
@@ -348,7 +358,9 @@
   (let [op (first *form*)]
     (check (or (= 3 (count args)) (and (= op 'set!) (= 2 (count args))))
            "Expected assignment target and value" *form*)
-    (apply (common/statements op) args)))
+    (let [[x path] args
+          target (if (= 2 (count args)) x (list (if (= op 'set!) 'get 'get-in) x path))]
+      (str (expr target) " = " (argument (last args)) ";"))))
 
 (def statements
   {'cond (fn [& _] (statement (s/expand-cond *form* false)))
@@ -374,7 +386,7 @@
              (check (if (:returns *ctx*) (<= (count args) 1)
                       (= (if (= 'void (:return-type *ctx*)) 0 1) (count args)))
                     "Invalid return" *form*)
-             (str (return-keyword) (when (seq args) (str " " (expr (first args)))) ";"))
+             (str (return-keyword) (when (seq args) (str " " (argument (first args)))) ";"))
    '__asm__ (fn [& args]
               (let [volatile? (= :volatile (first args))
                     [text & extra] (if volatile? (rest args) args)]
@@ -423,7 +435,7 @@
                     [nil (if more (line form (block (rest form))) (body (rest form) returning))])
 
                 returning
-                [nil (line form (str (return-keyword) " " (expr form) ";"))]
+                [nil (line form (str (return-keyword) " " (argument form) ";"))]
 
                 (= ::types/local op)
                 (let [[x code] (storage form)] [x (line form code)])
