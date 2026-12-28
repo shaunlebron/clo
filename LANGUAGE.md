@@ -161,8 +161,8 @@ decide which keys have meaning.
 
 Shaun’s rule is to show `:` when switching from ordinary Clothe to the type
 DSL. Apply it to names, aliases, casts, bridges and initializers. In
-`(init : (struct Range) lo hi)`, the marker introduces one type.
-The remaining forms are expressions. Nested constructors and template arguments
+`(init [lo, hi] : (struct Range))`, the vector holds expressions and the
+marker introduces one type. Nested constructors and template arguments
 are already inside the type DSL. Function types keep the colon on `fn:`
 so the result annotation has the same spelling in a signature and an
 implementation. For example, `(* (fn: int [float]))` emits `int (*)(float)`.

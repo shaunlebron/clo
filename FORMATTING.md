@@ -332,7 +332,7 @@ count as whitespace. Use them deliberately in these contexts.
 
 Introduce the type DSL with `:`. Attach it to a parameter,
 field, function or alias name. Keep it separate in casts, bridges and initializers, as in
-`(cast x : float)` and `(init : Position x y z)`. Once inside a type,
+`(cast x : float)` and `(init [x, y, z] : Position)`. Once inside a type,
 write nested constructors and arguments without repeating the marker.
 Keep the colon on `fn:` even inside a callback type, as in `(* (fn: int [float]))`.
 Put a function’s return type after its name, before modifiers, other options

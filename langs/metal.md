@@ -15,7 +15,7 @@ Put the type immediately before the braced fields.
 
 ```clojure input expression
 ;; input expression
-(init : Point x y)
+(init [x, y] : Point)
 ```
 
 ```cpp output

@@ -159,7 +159,7 @@ Use `init` for a typed compound literal where C needs an expression.
 
 ```clojure input expression
 ;; input expression
-(init : Point x y)
+(init [x, y] : Point)
 ```
 
 ```c output

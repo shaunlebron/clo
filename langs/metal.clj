@@ -13,10 +13,10 @@
 ;; Aggregates
 ;;——————————————————————————————————————————————————————————————————————————————
 
-(defn aggregate [sep type & fields]
-  (check (and (= :clothe/type sep) (or (simple-symbol? type) (common/generic? type)) (seq fields))
-         "Expected (init : Type fields...) in Metal" *form*)
-  (str (cpp/cpp-type-id type) "{" (c/arguments fields) "}"))
+(defn aggregate [fields sep type]
+  (check (and (vector? fields) (= :clothe/type sep) (or (simple-symbol? type) (common/generic? type)))
+         "Expected (init [fields] : Type) in Metal" *form*)
+  (str (cpp/cpp-type-id type) (c/braced fields)))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Binding attributes

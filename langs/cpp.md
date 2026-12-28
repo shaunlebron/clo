@@ -99,7 +99,7 @@ Stream events(void) {
 
 A vector emits a braced list in declarations, assignments, arguments and
 returns. Use `[]` for `{}`. The surrounding C++ code determines the type.
-Keep `(init : ns::Point x y)` when the type must be explicit, for example
+Use `(init [x, y] : ns::Point)` when the type must be explicit, for example
 to select an overload.
 
 ```clojure input
@@ -113,6 +113,19 @@ to select an overload.
 Point origin(void) {
   return {};
 }
+```
+
+Typed initializers use direct-list initialization in C++ and Objective-C++.
+Shared headers retain the C compound literal spelling for plain names.
+
+```clojure input expression
+;; input expression
+(init [] : Point)
+```
+
+```cpp output
+// output
+Point{}
 ```
 
 ## Allocation, lambdas and ranges

@@ -16,10 +16,14 @@
 (defn target [] (:target *ctx*))
 (defn native? [] (:native? *ctx*))
 (defn deeper [] (str *pad* common/indent-unit))
+
+(defn braced [fields]
+  (str "{" (str/join ", " (map #(if (vector? %) (braced %) (expr %)) fields)) "}"))
+
 ;; A braced list can initialize a value but cannot stand in for an arbitrary expression.
 (defn argument [x]
   (if (and (:braced-lists? *dialect*) (vector? x))
-    (str "{" (str/join ", " (map argument x)) "}")
+    (braced x)
     (expr x)))
 
 (defn arguments [args] (str/join ", " (map argument args)))
@@ -159,15 +163,15 @@
            "Invalid cast type" *form*)
     (str "((" prefix (type-name t) ")" (expr x) ")")))
 
-(defn aggregate-text [initializer? sep raw fields]
+(defn aggregate [fields sep raw]
   (let [item (types/expand-type raw)
         t (or (types/struct-type item) (types/extended-type item) (when (types/host-name? item) item))]
-    (check (and (= :clothe/type sep) t (seq fields)) "Expected (init : Type fields...)" *form*)
+    (check (and (vector? fields) (= :clothe/type sep) t) "Expected (init [fields] : Type)" *form*)
     (str (cond
-           initializer? ""
-           (not (:spelling t)) (str "(" (type-name t) ")")
-           :else (type-name t))
-         "{" (arguments fields) "}")))
+           (:direct-list-init? *dialect*) (type-name (or (:struct t) t))
+           (:spelling t) (type-name t)
+           :else (str "(" (type-name t) ")"))
+         (braced fields))))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Callables and pointers
@@ -202,7 +206,7 @@
 
 (def native-expressions
   (merge expressions
-         {'init (fn [sep raw & fields] (aggregate-text false sep raw fields))
+         {'init aggregate
           'call-in indirect
           'call indirect
           'addr (fn [x] (str "(&" (expr x) ")"))
@@ -229,10 +233,6 @@
                         (and (native?) (empty? value))))
                "Expected one initializer per element" form))
       (str "{" (str/join ", " (map #(initializer nested % form) value)) "}"))
-
-    (and (native?) (seq? value) (= 'init (first value)))
-    (let [[_ sep raw & fields] value]
-      (binding [*form* value *pad* ""] (aggregate-text true sep raw fields)))
 
     :else (expr value)))
 

@@ -16,4 +16,4 @@
        (str/includes? old (str "BEGIN GENERATED from " origin))))
 
 (assoc objcpp/dialect :id :h :constructors? false :previous-section nil
-       :guard? true :standalone standalone :previous-output? previous-output?)
+       :direct-list-init? false :guard? true :standalone standalone :previous-output? previous-output?)

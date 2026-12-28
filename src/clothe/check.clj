@@ -751,7 +751,7 @@ int main(void) {
                      (decl [slot: (& (std::unique_ptr Sample)) = (get slots i)])
                      (slot.reset (cpp/new Sample))
                      (decl [items: Samples])
-                     (items.insert (items.end) (init : (std::initializer_list Item) (slot.get)))
+                     (items.insert (items.end) (init [(slot.get)] : (std::initializer_list Item)))
                      (set-in! pairs [0 i ._data] (get-in items [0 ->count]))
                      (get-in pairs [0 i ._data]))
                    (defn limit: int [value: int] (<std::clamp int> value 2 64))
@@ -834,12 +834,12 @@ int main(void) { return probe(4) != 7 || probe(-1) != 7; }
                   "(defn make-point: Point [x: int] (when (= x 0) (return [])) [x 2])
                    (defn total: int [p: Point] (+ p.x p.y))
                    (defn probe: int []
-                     (decl [p: Point = [], values: [int 2] = []])
+                     (decl [p: auto = (init [] : Point), values: [int 2] = []])
                      (set! p [3, 4])
                      (+ (total [p.x p.y]) (total (make-point 5)) (get values 0)))" :cpp)]
       (spit client (str "struct Point { int x, y; };\n" (compiler/emit :cpp forms {})
                         "int main() { return probe() != 14; }"))
-      (run {} "clang++" "-x" "c++" "-std=c++17" "-Wall" "-Werror" (str client) "-o" exe)
+      (run {} "clang++" "-x" "c++" "-std=c++17" "-pedantic-errors" "-Wall" "-Werror" (str client) "-o" exe)
       (run {} exe))
     ;; The header calls an earlier function. Its C++ object must be ready
     ;; before the later initializer runs, even with optimizations enabled.
@@ -1117,7 +1117,7 @@ int main(void) {
   (let [emit #(-> (compiler/read-module (str "(ns host.h {:outputs [:h] " %1 "})\n" %2))
                   (compiler/compile-module "host.h.clo" {:standalone true}) first :code)
         code (emit ""
-                   "(defn make-pair: Pair | static inline [x: int] (init : Pair x 2))
+                   "(defn make-pair: Pair | static inline [x: int] (init [x, 2] : Pair))
                     (defn read-x: int [p: (* (const Pair))] p->x)
                     (defn read-y: int [p: (> Pair struct *)] p->y)
                     (defn store: void [p: Pair*]
@@ -1805,7 +1805,7 @@ int main(void) {
                "(defn f: int [a: (* [int])] 1)"
                "(defn f: void [] (dotimes [i: int, (count-rows)] (break)))"
                "(defn f: void [out: [int n]] (set! out 0 1))"
-               "(defn f: int [] (decl [p: (struct a) = (init : (struct a b) 1)]) p.x)"
+               "(defn f: int [] (decl [p: (struct a) = (init [1] : (struct a b))]) p.x)"
                "(defn f: int [x: Flags] (bit-or x 1 2))"
                "(defn f: int [] (bit-shift-left 2))"
                "(defn f: int [] (f 1))"
@@ -2523,7 +2523,7 @@ int main(void) {
       (assert (str/includes? (compiler/emit target forms {}) "return p.x;"))))
   ;; These forms all have a native spelling. Some require a diagnostic from the host.
   (doseq [body ["(defn f: void [] (run (fn: int [] 1.5)))"
-                "(defn f: Pair [] (init : Other 0))"
+                "(defn f: Pair [] (init [0] : Other))"
                 "(defn f: void [] (call-in handlers [0.5 .update]))"
                 "(defn write: void [p: (* float)] (set! *p 1f))
                 (defn f: void [p: (* (const float))] (write p))"
@@ -2652,6 +2652,15 @@ int main(void) {
         emit (fn [kind source] (compiler/compile-source (compiler/dialect kind) source))
         expression (fn [kind source]
                      (example-output (compiler/dialect kind) {:context "expression" :text source}))]
+    (doseq [kind [:cpp :mm :metal]]
+      (assert (= "Point{}" (expression kind "(init [] : Point)")))
+      (assert (= "Point{x, y}" (expression kind "(init [x y] : Point)"))))
+    (doseq [kind [:c :m :h]]
+      (assert (= "(Point){x, y}" (expression kind "(init [x, y] : Point)")))
+      (assert (= "(struct Point){x, y}" (expression kind "(init [x y] : (struct Point))"))))
+    (doseq [kind [:c :m :cpp :mm :h :metal]
+            bad ["(init : Point x y)" "(init x : Point)" "(init [x] Point)" "(init [x] : Point y)"]]
+      (assert (fails? #(expression kind bad)) [kind bad]))
     (doseq [kind [:cpp :mm :h]]
       (assert (fails? #(expression kind "(+ [1 2] 3)")))
       (assert (= "draw({{1, 2}, {3, 4}})" (expression kind "(draw [[1 2] [3, 4]])"))))
@@ -2662,7 +2671,7 @@ int main(void) {
       (assert (= "ns::clock::now()" (expression kind "(ns::clock::now)")))
       (assert (= "ns::state.reset()" (expression kind "(ns::state.reset)")))
       (assert (= "ns::make<ns::Item>()" (expression kind "(<ns::make ns::Item>)")))
-      (assert (= "ns::Point{x, y}" (expression kind "(init : ns::Point x y)")))
+      (assert (= "ns::Point{x, y}" (expression kind "(init [x, y] : ns::Point)")))
       (doseq [bad ["filter/linear" "(std/move x)" "(std.chrono/milliseconds 2)"
                    "(<std/max int> a b)" "(<Box ns/Item>)" "ns:::value" "ns::"]]
         (assert (fails? #(expression kind bad)) [kind bad])))
@@ -2692,7 +2701,7 @@ int main(void) {
       (assert (= "p->make<int>(x)" (expression kind "(<p->make int> x)")))
       (assert (= "std::max<int>(a, b)" (expression kind "(<std::max int> a b)")))
       (assert (str/includes? (emit kind "(defn f: void [] (<run int>))") "run<int>();")))
-    (assert (= "array<float, 2>{a, b}" (expression :metal "(init : <array float 2> a b)")))
+    (assert (= "array<float, 2>{a, b}" (expression :metal "(init [a, b] : <array float 2>)")))
     (assert (= "Box<float>(x)" (expression :metal "(<Box float> x)")))
     (assert (= "let xs: Set<Int> = Set<Int>()\n"
                (compiler/compile-source swift "(decl [xs: <Set Int> = (<Set Int>)])")))
