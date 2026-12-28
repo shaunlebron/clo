@@ -321,6 +321,10 @@ function name and first argument with whitespace only. Commas usually
 count as whitespace. Use them deliberately in these contexts.
 
 - Separate declaration groups as in `[x y: int, z: int = 1]`.
+- Separate captures as in `[=, &total]` or `[self | weak, title]`. Put the
+  capture vector before the parameters in `fnc`. Omit the trailing comma.
+- Commas between initializer elements are optional. Both `[x y]` and
+  `[x, y]` supply two expressions. See [braced initialization](LANGUAGE.md#braced-initialization).
 - Write Python subscripts as `#[:, (inc i)]` or `#[i,]`.
 - Write Swift and Python tuples and Lua value lists as `(x, y)`.
   Use `(return x, y)` for an explicit Python or Lua return.
@@ -339,7 +343,7 @@ Put a function’s return type after its name, before modifiers, other options
 and the parameter vector. Anonymous blocks and lambdas put it after the form
 name, as in `(fn: void [] ...)`. Keep `[]` for zero parameters.
 In Objective-C++ and headers, use `(objc/block : void [] ...)` for a block
-and `fn` for a C++ lambda.
+and `fn` or `fnc` for a C++ lambda. See [explicit closure captures](LANGUAGE.md#explicit-closure-captures).
 Record exceptions and when to revisit them
 in the [design notes](LANGUAGE.md#type-markers).
 

@@ -11,7 +11,7 @@ for address-space qualifiers such as `"constant Options &"` and `"device Pair *"
 
 ## Aggregates
 
-Put the type immediately before the braced fields.
+Write the type after the vector in `init`. Metal places it before the braces.
 
 ```clojure input expression
 ;; input expression

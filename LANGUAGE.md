@@ -157,6 +157,54 @@ Once inside the root, maps and vectors distinguish dictionaries from
 arrays. Both `.plist` and `.mobileconfig` use this grammar. Applications
 decide which keys have meaning.
 
+## Explicit closure captures
+
+In `(fnc: int [&total, saved = total] [] (- total saved))`, the closure
+reads the current total through a reference and remembers its starting
+value. The capture vector lists what the closure takes from its surrounding
+scope. The parameter vector lists what the caller supplies on each call.
+Giving the two vectors a distinct head, `fnc`, keeps the first vector of
+`fn` unambiguously available for parameters, even when the body starts
+with another vector.
+
+Captures can introduce names. In [Swift](langs/swift.md#closures-and-overloads),
+`[receiver | weak = self.delegate]` creates a weak binding when the closure
+is formed. Using the declaration conventions for `|` and `=` keeps the
+name first. A comma ends each capture before the next one begins. Captures
+omit types and allow native rules that ordinary declarations do not.
+In [C++](langs/cpp.md#allocation-lambdas-and-ranges), `[=, &total]` starts
+with an unnamed default. The reader already distinguishes standalone `&`
+from `&total`. The capture handler interprets the latter as a reference
+capture, so ordinary address expressions keep their meaning elsewhere.
+
+An empty capture vector shows why the target matters. C++ `fnc` with
+`[]` forbids captures, while plain `fn` emits `[=]`. Swift can still capture
+names implicitly when its explicit list is empty.
+
+## Braced initialization
+
+C array declarations already use vectors for braced initializers.
+Extending that spelling to `(decl [p: Point = [x, y]])` lets the declaration
+supply the type once. Every element is one expression, so commas are
+optional. This preserves the meanings of `[]`, `[x]` and `[x y]` without
+asking the reader to guess whether the first symbol names a type.
+In [C++](langs/cpp.md#braced-initialization), the same list can initialize
+a return value, an assignment or a function argument.
+
+Use `(init [x, y] : Point)` when the type belongs to the value itself.
+The enclosing form keeps the vector and type together as one argument.
+Putting the type inside the vector would make `[x y : Point]` look like
+a declaration of two names. The postfix marker follows `(cast x : float)`
+and works for compound types such as `(struct Point)`.
+
+The two heads preserve a distinction that affects generated code.
+A cast converts an expression. A typed initializer constructs a value
+from a list. [C](langs/c.md#casts-and-aggregates) uses a compound literal,
+`(Point){x, y}`. C++ uses `Point{x, y}`, since the C spelling requires
+an extension there. Shared headers keep the C spelling for plain names
+because C translation units include them too. [Metal](langs/metal.md#aggregates)
+also puts the type before the braces.
+
 ## Type markers
 
 Shaun’s rule is to show `:` when switching from ordinary Clothe to the type
