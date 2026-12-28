@@ -18,6 +18,25 @@ Write native types such as `Int`, `Long`, `String?` and `<List String>`.
 Properties and locals default to `val`. Use `| var` for reassignment.
 Use `return` in block bodies. Omit the result type for `Unit`.
 
+Use `u` or `U` for unsigned integers and `uL` or `UL` for unsigned
+longs. Clothe preserves the base, digit separators and suffix.
+
+```clojure input
+;; input
+(decl [count: UInt = 0u,
+       mask: UInt = 0xFF_00U,
+       flags: ULong = 0b1010uL,
+       size: ULong = 1_024UL])
+```
+
+```kotlin output
+// output
+val count: UInt = 0u
+val mask: UInt = 0xFF_00U
+val flags: ULong = 0b1010uL
+val size: ULong = 1_024UL
+```
+
 Function modifiers pass through in source order. Use `decl` for an `expect`
 signature in common code and `defn` for its `actual` implementation in a
 platform source set. An empty `defn` emits `{}`. Use `decl` for `external`

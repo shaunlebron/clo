@@ -71,6 +71,16 @@
 ;; Expressions and loops
 ;;——————————————————————————————————————————————————————————————————————————————
 
+(defn read-number [_ text loc]
+  (or (reader/number-value text loc)
+      (when-let [[_ hex binary decimal suffix]
+                 (re-matches #"(?:0[xX]([\da-fA-F]+(?:_+[\da-fA-F]+)*)|0[bB]([01]+(?:_+[01]+)*)|(0|[1-9]\d*(?:_+\d+)*))([uU]L?)" text)]
+        (let [digits (str/replace (or hex binary decimal) "_" "")
+              radix (cond hex 16 binary 2 :else 10)]
+          (reader/->NumericLiteral text suffix (BigInteger. digits radix))))
+      (when (re-matches #"[+-]?\d+(?:L|(?:\.\d+)?[Ff])" text)
+        (reader/->NumericLiteral text "" nil))))
+
 (defn literal [x]
   (cond
     (nil? x) "null"
@@ -242,10 +252,7 @@
  :readers {"(" common/read-case :group-commas {"(" ::reader/comma}
            :token (partial common/annotation-token 'kt/annotation "Kotlin")
            :items (partial common/attach-annotations 'kt/annotation "Kotlin")
-           :number (fn [_ text loc]
-                     (or (reader/number-value text loc)
-                         (when (re-matches #"[+-]?\d+(?:L|(?:\.\d+)?[Ff])" text)
-                           (reader/->NumericLiteral text "" nil))))
+           :number read-number
            :symbol-pattern #"[?]:" :generic common/read-generic}
  :identifier variable
  :literal literal

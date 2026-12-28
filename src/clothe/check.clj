@@ -3132,6 +3132,9 @@ int main(void) {
                                relay = (Relay (fn [text] (check (= text \"ready\")))),
                                job = (object Runnable (run | override [] (relay.run)))])
                         (job.run)
+                        (check (= 0u 0U))
+                        (check (= 0xFFFF_FFFF_FFFF_FFFFuL 18446744073709551615UL))
+                        (check (= 0b1010u 10u))
                         (dotimes [i 4]
                           (case i
                             0, 2 (labels.add (?: (call word ?.trim) \"\"))
@@ -3163,6 +3166,8 @@ int main(void) {
     (assert (str/includes? (:code kt) "@Volatile var ready = false"))
     (assert (str/includes? (:code kt) "@Synchronized\n  @Suppress(\"unused\")\n  fun read")))
   (let [emit #(compiler/compile-source (compiler/dialect :kt) %)]
+    (doseq [bad ["0ul" "1Lu" "2uu" "3.0u" "4e2U" "0b2u" "0x_FFu" "1_u" "01u"]]
+      (assert (fails? #(emit (str "(decl [n = " bad "])"))) bad))
     (assert (str/includes? (emit "(defclass C (init [] (print this::init)))") "fun init()"))
     (assert (= "public external fun read(): Int\n" (emit "(decl read: Int | public external [])")))
     (assert (= "@Test\ncustom fun reset()\n" (emit "@Test (decl reset | custom [])")))
