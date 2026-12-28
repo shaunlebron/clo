@@ -9,30 +9,6 @@
 ;; Annotations and types
 ;;——————————————————————————————————————————————————————————————————————————————
 
-(defn read-token [s loc]
-  (cond
-    (re-matches #"@[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*" s)
-    (with-meta (list 'java/annotation (symbol (subs s 1))) loc)
-    :else (reader/fail loc (str "Unexpected Java token " s))))
-
-(defn attach [items]
-  (loop [xs (seq items), pending [], out []]
-    (let [x (first xs)]
-      (cond
-        (empty? xs)
-        (do (check (empty? pending) "Missing Java annotation target" (first pending)) out)
-        (and (seq? x) (= 'java/annotation (first x)))
-        (let [a (second x)]
-          (check (or (simple-symbol? a) (and (seq? a) (simple-symbol? (first a))))
-                 "Expected a Java annotation name" x)
-          (recur (next xs) (conj pending x) out))
-        (or (empty? pending) (keyword? x))
-        (recur (next xs) pending (conj out x))
-        :else
-        (do (check (or (seq? x) (simple-symbol? x)) "Expected a Java declaration" x)
-            (let [loc (reader/span (meta (first pending)) (meta x))]
-              (recur (next xs) [] (conj out (vary-meta x merge loc {::annotations pending})))))))))
-
 (defn read-number [_ s loc]
   (let [separator (if (re-find #"^[+-]?0[xX]" s) #"(?<=[\da-fA-F])_+(?=[\da-fA-F])" #"(?<=\d)_+(?=\d)")
         digits (str/replace s separator "")]
@@ -47,7 +23,7 @@
 
 (defn annotations [x separator]
   (apply str
-    (for [[_ a] (::annotations (meta x))]
+    (for [[_ a] (::common/annotations (meta x))]
       (str "@" (if (seq? a)
                  (str (variable (first a)) (args-text (rest a)))
                  (variable a))
@@ -334,7 +310,9 @@
              (str (local (concat mods (syntax/binding-items b)) " = ") ";"))
  :reader-head-errors {'java/do-while "Use (do ... :while test)"}
  :readers {"(" common/read-case :group-commas {"(" ::reader/comma}
-           :token read-token :number read-number :items attach :generic read-generic}
+           :token (partial common/annotation-token 'java/annotation "Java")
+           :items (partial common/attach-annotations 'java/annotation "Java")
+           :number read-number :generic read-generic}
  :prefixes {"@" 'java/annotation}
  :reader-errors {'java/annotation "Write a Java annotation with @"}
  :identifier value-name

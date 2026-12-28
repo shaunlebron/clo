@@ -9,6 +9,7 @@ extension, such as `Example.clo`.
 
 - [Properties and functions](#properties-and-functions)
 - [Classes and interfaces](#classes-and-interfaces)
+- [Constructors and callbacks](#constructors-and-callbacks)
 - [Branches and iteration](#branches-and-iteration)
 
 ## Properties and functions
@@ -89,6 +90,69 @@ class Buffer : Sink {
 object Factory {
   fun make(): Sink {
     return Buffer()
+  }
+}
+```
+
+## Constructors and callbacks
+
+Use `:constructor` for primary parameters. A parameter with `val` or
+`var` becomes a property. Use `:extends` for a superclass call, then
+list interfaces after the colon. Place initialization statements in
+`(init ...)`. An ordinary field vector still declares body properties.
+
+Put annotations before their targets. Write `(fn: Unit [String])` for
+a function type, `this::report` for a bound reference and `(fn [s] ...)`
+for a lambda. Its last expression supplies the value. For an anonymous
+object, pass an interface name or a superclass call to `object`.
+
+```clojure input
+;; input
+(defclass Job :constructor [report: (fn: Unit [String]) | private val]
+  :extends (Thread)
+  [@Volatile message: String | private lateinit var]
+
+  (init (set! message "ready"))
+
+  @Synchronized
+  (run | override []
+    (try
+      (report message)
+      (catch Exception e (report (e.toString)))
+      (finally (set! message "done")))))
+
+(defn task: Runnable []
+  (return (object Runnable
+            (run | override []
+              (call (Job (fn [s] (println s))) .run)))))
+```
+
+```kotlin output
+// output
+class Job(private val report: (String) -> Unit) : Thread() {
+  @Volatile private lateinit var message: String
+
+  init {
+    message = "ready"
+  }
+
+  @Synchronized
+  override fun run() {
+    try {
+      report(message)
+    } catch (e: Exception) {
+      report(e.toString())
+    } finally {
+      message = "done"
+    }
+  }
+}
+
+fun task(): Runnable {
+  return object : Runnable {
+    override fun run() {
+      Job({ s -> println(s) }).run()
+    }
   }
 }
 ```

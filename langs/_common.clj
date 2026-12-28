@@ -67,6 +67,32 @@
                 "Expected an identifier" x)
   (str/replace (name x) "-" "_"))
 
+;; Java and Kotlin opt into the same @ syntax with distinct reader tags.
+(defn annotation-token [tag language s loc]
+  (cond
+    (re-matches #"@[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*" s)
+    (with-meta (list tag (symbol (subs s 1))) loc)
+    :else (reader/fail loc (str "Unexpected " language " token " s))))
+
+(defn attach-annotations [tag language items]
+  (loop [xs (seq items), pending [], out []]
+    (let [x (first xs)]
+      (cond
+        (empty? xs)
+        (do (syntax/check (empty? pending) (str "Missing " language " annotation target") (first pending))
+            out)
+        (and (seq? x) (= tag (first x)))
+        (let [a (second x)]
+          (syntax/check (or (simple-symbol? a) (and (seq? a) (simple-symbol? (first a))))
+                        (str "Expected a " language " annotation name") x)
+          (recur (next xs) (conj pending x) out))
+        (or (empty? pending) (keyword? x))
+        (recur (next xs) pending (conj out x))
+        :else
+        (do (syntax/check (or (seq? x) (simple-symbol? x)) (str "Expected a " language " declaration") x)
+            (let [loc (reader/span (meta (first pending)) (meta x))]
+              (recur (next xs) [] (conj out (vary-meta x merge loc {::annotations pending})))))))))
+
 (defn member [owner token source]
   (let [[_ access field] (re-matches #"(->|\.)(.+)" (str token))]
     (require-form field "Expected a member name" source)

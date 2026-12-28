@@ -2973,9 +2973,22 @@ int main(void) {
                   [items: strings | var = (list/empty)]
                   (add [s: String]
                     (when (= s \"yes\") (list/add items s))))
+                #?(:kt (defclass Relay :constructor [report: (fn: Unit [String]) | private val]
+                         :extends (Thread)
+                         [@Volatile line: String | private lateinit var]
+                         (init (set! line \"ready\"))
+                         @Synchronized
+                         (run | override []
+                           (try
+                             (report line)
+                             (catch Exception e (throw e))
+                             (finally (set! line \"done\"))))))
                 #?(:kt (defn main []
                         (decl [labels = (Labels),
-                               word: String? = \" yes \"])
+                               word: String? = \" yes \",
+                               relay = (Relay (fn [text] (check (= text \"ready\")))),
+                               job = (object Runnable (run | override [] (relay.run)))])
+                        (job.run)
                         (dotimes [i 4]
                           (case i
                             0, 2 (labels.add (?: (call word ?.trim) \"\"))
@@ -2995,8 +3008,25 @@ int main(void) {
         (spit file code)
         (run {} "kotlinc" file "-Werror" "-include-runtime" "-d" jar)
         (assert (= "21$\n" (:out (run {} "java" "-jar" jar)))))))
+  (let [src "#clothe {:langs [:java :kt]}
+             #?(:java (defclass A [@Deprecated n: int])
+                :kt (defclass A :constructor [n: Int | private val]
+                      [@Volatile ready | var = false]
+                      (init (set! ready (> n 0)))
+                      @Synchronized @(Suppress \"unused\")
+                      (read: Int [] (return n))))"
+        [java kt] (compiler/compile-module (compiler/read-module src) "A.clo" {:standalone true})]
+    (assert (str/includes? (:code java) "@Deprecated"))
+    (assert (str/includes? (:code kt) "@Volatile var ready = false"))
+    (assert (str/includes? (:code kt) "@Synchronized\n  @Suppress(\"unused\")\n  fun read")))
   (let [emit #(compiler/compile-source (compiler/dialect :kt) %)]
-    (doseq [bad ["(decl [n | let = 1])" "(decl [n | val var = 1])" "(decl [n])"
+    (assert (str/includes? (emit "(defclass C (init [] (print this::init)))") "fun init()"))
+    (doseq [bad ["@Test" "(defclass C :constructor nil)" "(defobject O :constructor [])"
+                 "(defclass C :extends B)" "(defclass C :constructor [n: Int | private])"
+                 "(defclass C [name: String | lateinit])" "(defn f [] (try (run)))"
+                 "(defn f [] (try (run) (finally) (catch Exception e)))"
+                 "(defn f [] (call (fn [a b] a) .invoke))"
+                 "(decl [n | let = 1])" "(decl [n | val var = 1])" "(decl [n])"
                  "(defclass C [x: Int = 1 y: Int = 2])" "(defclass C : [])"
                  "(defn bad [x] (println x))" "(defn bad [x: Int | var] (println x))"
                  "(defn bad | static [] (println 0))" "(defn f [] (case n))"]]
