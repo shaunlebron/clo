@@ -98,6 +98,19 @@ its name. This puts the return type in the same place as the type of a
 variable. A pipe introduces modifiers after that type. Clothe uses `=` for a parameter
 default or field initializer.
 
+The pipe separates function modifiers from the name and type, so the
+parser can recognize them without a list of legal words. For Kotlin,
+Swift, Java and C# functions and methods, preserve prefix modifiers in
+source order and let the target compiler check their legality. Swift
+effects such as `throws` follow the parameters.
+
+Use `decl` for a function signature and `defn` for an implementation,
+even when its body is empty. This keeps the choice visible without
+teaching the compiler which modifiers imply a declaration. For example,
+Kotlin uses `(decl reset | expect [])` and `(defn reset | actual [])`.
+Class methods omit `defn` and keep `decl` for signatures. Interfaces and
+protocols retain their shorthand for requirements.
+
 The [Sqwift selectors][sq-paths] credit js-interop. Clothe extends this
 pattern to paths like `(get-in camera [->faces i .width])`. Read the path
 left to right. The generated access is `camera->faces[i].width`. A write

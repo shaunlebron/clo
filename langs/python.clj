@@ -89,7 +89,7 @@
     (str (when (some #{:classmethod} mods) "@classmethod\n")
          (suite (str (when (some #{:async} mods) "async ") "def " (s/id n) "(" (parameters params) ")"
                      (when typed? (str " -> " (annotation (second tail)))))
-                (s/function-body forms)))))
+                (if (seq forms) (s/function-body forms) "pass")))))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Sequences and comprehensions

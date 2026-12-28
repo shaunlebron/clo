@@ -181,6 +181,21 @@ func twice(x: Int) -> Int {
 }
 ```
 
+Write function modifiers in source order after the pipe. Swift puts
+`async`, `throws` and `rethrows` after the parameters, before the result.
+
+```clojure input
+;; input
+(defn load: Int | public nonisolated async throws [] 42)
+```
+
+```swift output
+// output
+public nonisolated func load() async throws -> Int {
+  return 42
+}
+```
+
 To omit argument labels by default, start a module with
 `#clothe {:langs [:swift] :opts {:swift {:auto-arg-labels? false}}}`.
 This applies to functions, methods, initializers and protocol requirements.

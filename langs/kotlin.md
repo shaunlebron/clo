@@ -18,6 +18,35 @@ Write native types such as `Int`, `Long`, `String?` and `<List String>`.
 Properties and locals default to `val`. Use `| var` for reassignment.
 Use `return` in block bodies. Omit the result type for `Unit`.
 
+Function modifiers pass through in source order. Use `decl` for an `expect`
+signature in common code and `defn` for its `actual` implementation in a
+platform source set. An empty `defn` emits `{}`. Use `decl` for `external`
+functions and abstract class methods too. Interface methods without
+statements can omit `decl`.
+
+```clojure input
+;; input
+(decl vibrate | expect [duration: Int])
+```
+
+```kotlin output
+// output
+expect fun vibrate(duration: Int)
+```
+
+```clojure input
+;; input
+(defn vibrate | actual [duration: Int]
+  (device.vibrate duration))
+```
+
+```kotlin output
+// output
+actual fun vibrate(duration: Int) {
+  device.vibrate(duration)
+}
+```
+
 ```clojure input
 ;; input
 (package demo)

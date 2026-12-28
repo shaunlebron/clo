@@ -51,7 +51,7 @@
   (check (and (every? allowed mods) (= (count mods) (count (set mods)))
               (<= (count (filter access mods)) 1))
          "Invalid Java modifiers" mods)
-  (apply str (map #(str (name %) " ") mods)))
+  (syntax/modifier-prefix mods))
 
 (defn bindings-text [items fields?]
   (check (vector? items) "Expected a Java binding vector" items)
@@ -247,20 +247,20 @@
   (comma (map type-name types)))
 
 (defn method-text [owner form]
-  (let [[n mods tail] (syntax/typed-name form)
-        decl? (or (some #{:abstract :native} mods)
+  (let [explicit? (syntax/decl-form? form)
+        [n mods tail] (syntax/typed-name (if explicit? (rest form) form))
+        decl? (or explicit?
                   (and (= owner :interface) (not-any? #{:default :static :private} mods)))
         constructor? (vector? (first tail))
         [params & more] (if constructor? tail (drop 2 tail))
         throws? (= :throws (first more))
         forms (if throws? (drop 2 more) more)]
     (check (and (simple-symbol? n) (vector? params)
-                (if constructor? (= n owner) (= :clothe/type (first tail))))
+                (if constructor? (and (not explicit?) (= n owner)) (= :clothe/type (first tail))))
            "Expected a constructor or method signature" form)
     (check (or (not decl?) (empty? forms)) "Unexpected declaration body" form)
     (str (annotations form "\n")
-         (modifiers (if constructor? access
-                      (into access [:static :abstract :final :synchronized :default :native :strictfp])) mods)
+         (syntax/modifier-prefix mods)
          (when-not constructor? (str (type-name (second tail)) " "))
          (identifier n) "(" (bindings-text params false) ")"
          (when throws? (str " throws " (type-list (second more))))

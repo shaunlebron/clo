@@ -65,6 +65,9 @@
       [(mapv #(if (symbol? %) (keyword %) %) mods) tail])
     [[] items]))
 
+(defn modifier-prefix [mods]
+  (apply str (map #(str (name %) " ") mods)))
+
 (defn named [[id & more]]
   (check (simple-symbol? id) "Expected a declaration name before modifiers" id)
   (let [[mods tail] (split-modifiers more)]

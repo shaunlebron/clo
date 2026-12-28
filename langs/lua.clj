@@ -23,7 +23,8 @@
 (defn scope [head text] (str head "\n" (s/indent text) "\nend"))
 
 (defn function-text [name params forms]
-  (scope (str name "(" (s/parameters params) ")") (s/function-body forms)))
+  (let [head (str name "(" (s/parameters params) ")")]
+    (if (seq forms) (scope head (s/function-body forms)) (str head " end"))))
 
 (defn colon-call [receiver method args]
   (str (s/receiver receiver) ":" (s/id method) (s/args args)))

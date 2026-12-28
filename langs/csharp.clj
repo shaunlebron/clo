@@ -80,7 +80,7 @@
               :extern :new :override :partial :readonly :sealed :static
               :unsafe :virtual :volatile :this :scoped :params} x)
            "Unknown C# modifier" x))
-  (apply str (map #(str (name %) " ") xs)))
+  (syntax/modifier-prefix xs))
 
 (defn parameter-type [t]
   (if (seq? t)
@@ -297,13 +297,13 @@
 ;; Properties and methods
 ;;——————————————————————————————————————————————————————————————————————————————
 
-(defn signature [xs]
+(defn signature [prefix xs]
   (let [[n mods [marker t & more]] (syntax/typed-name xs)]
     (check (= marker :clothe/type) "Expected name: Type" xs)
-    [(str (modifiers mods) (type-name t) " " (identifier n)) more mods]))
+    [(str (prefix mods) (type-name t) " " (identifier n)) more]))
 
 (defn property [xs]
-  (let [[head args] (signature xs)
+  (let [[head args] (signature modifiers xs)
         clauses (if (= 1 (count args)) [:get (first args)] args)]
     (check (and (seq clauses) (even? (count clauses))) "Expected property accessors" xs)
     (str head " { "
@@ -314,10 +314,8 @@
          "}")))
 
 (defn method-text [form]
-  (let [explicit? (= 'decl (first form))
-        [head [params & stmts] mods] (signature (if explicit? (rest form) form))
-        decl? (or explicit? (some #{:abstract :extern} mods))]
-    (check (or (not explicit?) (some #{:partial} mods)) "Use decl only for partial methods" form)
+  (let [decl? (syntax/decl-form? form)
+        [head [params & stmts]] (signature syntax/modifier-prefix (if decl? (rest form) form))]
     (check (vector? params) "Expected parameter vector" form)
     (check (or (not decl?) (empty? stmts)) "Unexpected declaration body" form)
     (str head "(" (bindings-text params false) ")" (if decl? ";" (str " " (body stmts))))))

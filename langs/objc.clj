@@ -49,10 +49,10 @@
 (defn objc-label? [label]
   (and (simple-keyword? label) (re-matches #"[A-Za-z_]\w*" (name label))))
 
-(defn check-method [[label sep result args & body :as form]]
+(defn check-method [[label sep result args & _ :as form]]
   (check (and (simple-symbol? label) (objc-label? (keyword label)) (= :clothe/type sep) (vector? args)
-              (#{0 3} (count args)) (seq body))
-         "Expected (selector: result [optional argument] body ...)" form))
+              (#{0 3} (count args)))
+         "Expected (selector: result [optional argument] ...)" form))
 
 (defn message-parts [[op & args :as form]]
   (let [selector? (= op 'objc/selector)

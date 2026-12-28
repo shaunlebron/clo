@@ -174,12 +174,15 @@ for (var v : values) {
 
 ## Classes and interfaces
 
+Method and constructor modifiers pass through in source order.
+The Java compiler checks which combinations are legal.
+
 Use vectors for fields and `=` for a single initializer. A constructor
 has the class name and no return type. A method has a result type, including
-`void`, and uses explicit `return`. Methods marked `| abstract` or `| native`
-end in a semicolon and cannot have a body. Interface methods follow the
-same rule unless marked `| default`, `| static` or `| private`. An ordinary
-class method without statements has an empty body.
+`void`, and uses explicit `return`. Use `(decl read: int | native [])`
+or `(decl run: void | abstract [])` for a signature ending in a semicolon.
+A class method without `decl` always has a body. Interface methods imply
+`decl` unless marked `| default`, `| static` or `| private`.
 Add `:throws [IOException]` after the parameter vector for checked exceptions.
 Nested types use the same forms as top-level types.
 
@@ -219,7 +222,7 @@ The package, if present, goes first. Use `:static` before a static import.
 (package demo)
 (import java.io.IOException)
 (definterface Source
-  (read: int [] :throws [IOException]))
+  (decl read: int [] :throws [IOException]))
 ```
 
 ```java output

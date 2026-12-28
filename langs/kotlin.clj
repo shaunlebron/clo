@@ -30,7 +30,7 @@
               (<= (count (filter access mods)) 1)
               (<= (count (filter #{:final :open :abstract} mods)) 1))
          "Invalid Kotlin modifiers" *form*)
-  (apply str (map #(str (name %) " ") (remove #{:val :var} mods))))
+  (syntax/modifier-prefix (remove #{:val :var} mods)))
 
 (defn annotations [x separator]
   (apply str
@@ -177,19 +177,20 @@
 ;; Functions and classes
 ;;——————————————————————————————————————————————————————————————————————————————
 
-(defn function [owner items]
-  (let [[id mods tail] (syntax/typed-name items)
+(defn function [owner form]
+  (let [explicit? (syntax/decl-form? form)
+        items (if (or explicit? (= owner :module)) (rest form) form)
+        [id mods tail] (syntax/typed-name items)
         typed? (= :clothe/type (first tail))
         [params & forms] (if typed? (drop 2 tail) tail)
-        abstract? (or (some #{:abstract} mods) (and (= owner 'definterface) (empty? forms)))]
-    (check (not (and abstract? (seq forms))) "Unexpected body on an abstract function" items)
-    (str (annotations (if (= owner :module) *form* items) "\n")
-         (modifiers (if (= owner :module)
-                      #{:private :internal :public :suspend :inline}
-                      (into access [:open :abstract :override :final :suspend :inline :operator])) mods)
+        decl? (or explicit?
+                  (and (= owner 'definterface) (empty? forms)))]
+    (check (not (and decl? (seq forms))) "Unexpected body on a Kotlin function declaration" form)
+    (str (annotations form "\n")
+         (syntax/modifier-prefix mods)
          "fun " (identifier id) "(" (bindings-text :parameter params) ")"
          (when typed? (str ": " (type-name (second tail))))
-         (when-not abstract? (str " " (body forms))))))
+         (when-not decl? (str " " (body forms))))))
 
 (defn member [owner x]
   (cond
@@ -229,8 +230,10 @@
          (when (seq members)
            (str " " (common/braces (syntax/lines #(member owner %) members)))))))
 
-(defn top-level [form]
-  (if (syntax/decl-form? form) (compiler/emit-bindings :module form) (definition form)))
+(defn declaration [& items]
+  (if (vector? (first items))
+    (compiler/emit-bindings :module *form*)
+    (function :module *form*)))
 
 {:id :kt
  :typed? true
@@ -253,9 +256,10 @@
  :declaration binding-text
  :module {'package #(str "package " (common/variable %))
           'import #(str "import " (common/variable %))
-          'defn (fn [& items] (function :module items))
+          'decl declaration
+          'defn (fn [& _] (function :module *form*))
           'defclass aggregate 'definterface aggregate 'defobject aggregate}
- :fragment (partial syntax/fragment top-level)
+ :fragment (partial syntax/fragment definition)
  :prepare (fn [forms _] forms)
  :valid-module? seq
- :definition (fn [_ form] (str (top-level form) "\n"))}
+ :definition (fn [_ form] (str (definition form) "\n"))}

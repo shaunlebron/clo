@@ -3030,6 +3030,34 @@ int main(void) {
       (assert (str/includes? (ex-message error) "(str ...)"))
       (assert (= [1 1] ((juxt :row :col) (ex-data error)))))))
 
+(defn function-modifier-tests []
+  (doseq [[kinds form expected]
+          [[[:c :cpp :m] "(defn reset: void [])" "void reset(void) {\n}\n"]
+           [[:m] "(objc/implementation Box (reset: void []))" "@implementation Box\n- (void)reset {\n}\n@end\n"]
+           [[:glsl :metal] "(defn reset: void [])" "void reset() {\n}\n"]
+           [[:swift] "(defn reset: Void [])" "func reset() -> Void {}\n"]
+           [[:js] "(defn reset [])" "function reset() {}\n"]
+           [[:py] "(defn reset [])" "def reset():\n  pass\n"]
+           [[:lua] "(defn reset [])" "local function reset() end\n"]]
+          kind kinds]
+    (assert (= expected (compiler/compile-source (compiler/dialect kind) form)) kind))
+  ;; Even modifiers unknown to Clothe and conflicting access levels reach the host.
+  (doseq [[kind form expected] [[:java "(defclass X (f: void | custom private public []))"
+                                "custom private public void f()"]
+                               [:cs "(defclass X (F: void | custom private public []))"
+                                "custom private public void F()"]
+                               [:kt "(defclass X (f | custom private public []))"
+                                "custom private public fun f()"]
+                               [:swift "(defclass X [] (f | custom private public []))"
+                                "custom private public func f()"]]]
+    (let [emit #(compiler/compile-source (compiler/dialect kind) %)]
+      (assert (str/includes? (emit form) expected) kind)
+      (assert (fails? #(emit (str/replace form "custom" "custom |"))) kind)))
+  (let [source "(#?(:kt decl :swift defn) read: Int | #?(:kt expect :swift nonisolated) [] #?(:swift 1))"]
+    (assert (= "expect fun read(): Int\n" (compiler/compile-source (compiler/dialect :kt) source)))
+    (assert (str/starts-with? (compiler/compile-source (compiler/dialect :swift) source)
+                              "nonisolated func read() -> Int"))))
+
 (defn kotlin-tests [dir]
   (let [source "#clothe
                 {:langs [:swift :kt]
@@ -3089,6 +3117,13 @@ int main(void) {
     (assert (str/includes? (:code kt) "@Synchronized\n  @Suppress(\"unused\")\n  fun read")))
   (let [emit #(compiler/compile-source (compiler/dialect :kt) %)]
     (assert (str/includes? (emit "(defclass C (init [] (print this::init)))") "fun init()"))
+    (assert (= "public external fun read(): Int\n" (emit "(decl read: Int | public external [])")))
+    (assert (= "@Test\ncustom fun reset()\n" (emit "@Test (decl reset | custom [])")))
+    ;; The Kotlin compiler diagnoses an expect implementation. Clothe preserves the body.
+    (assert (= "expect fun reset() {}\n" (emit "(defn reset | expect [])")))
+    (assert (= "actual fun reset() {}\n" (emit "(defn reset | actual [])")))
+    (assert (str/includes? (emit "(defclass C | abstract (decl f | protected abstract []))")
+                           "protected abstract fun f()\n"))
     (doseq [bad ["@Test" "(defclass C :constructor nil)" "(defobject O :constructor [])"
                  "(defclass C :extends B)" "(defclass C :constructor [n: Int | private])"
                  "(defclass C [name: String | lateinit])" "(defn f [] (try (run)))"
@@ -3097,7 +3132,8 @@ int main(void) {
                  "(decl [n | let = 1])" "(decl [n | val var = 1])" "(decl [n])"
                  "(defclass C [x: Int = 1 y: Int = 2])" "(defclass C : [])"
                  "(defn bad [x] (println x))" "(defn bad [x: Int | var] (println x))"
-                 "(defn bad | static [] (println 0))" "(defn f [] (case n))"]]
+                 "(decl f | expect [] (work))" "(decl f | external [] (work))"
+                 "(defclass C (decl f | abstract [] (work)))" "(defn f [] (case n))"]]
       (assert (fails? #(emit bad)) bad))))
 
 (defn csharp-query-tests [dir]
@@ -3183,17 +3219,17 @@ int main(void) {
     (assert (= '((objc/send obj :draw)) (read-forms mixed :m)))
     (assert (= "a[:, 1:4]\n" (compiler/compile-source (compiler/dialect :py) mixed)))
     (let [code (emit "(defclass Hooks | abstract partial
-                        (Run: void | public abstract [])
-                        (Read: int | static extern [])
+                        (decl Run: void | public abstract [])
+                        (decl Read: int | static extern [])
                         (decl BeforeFaces: void | partial [])
                         (BeforeFaces: void | partial []))")]
       (assert (str/includes? code "public abstract void Run();"))
       (assert (str/includes? code "static extern int Read();"))
       (assert (str/includes? code "partial void BeforeFaces();\n  partial void BeforeFaces() {\n  }")))
-    (doseq [bad ["(defclass X (F: void | extern [] (Run)))"
-                 "(defclass X | abstract (F: void | abstract [] (Run)))"
+    (doseq [bad ["(defclass X (decl F: void | extern [] (Run)))"
+                 "(defclass X | abstract (decl F: void | abstract [] (Run)))"
                  "(defclass X (decl F: void | partial [] (Run)))"
-                 "(defclass X (decl F: void []))"
+                 "(defclass X (decl F: void))"
                  "#[]" "#[In]" "#[A] 1"
                  "(defclass X [x: (out int)])"
                  "(defclass X (F: void [x: (ref (out int))]))"
@@ -3332,6 +3368,7 @@ int main(void) {
   (spec-tests dir)
   (post-test-loop-tests)
   (iteration-tests)
+  (function-modifier-tests)
   (method-call-tests)
   (css-tests)
   (css-at-rule-tests)

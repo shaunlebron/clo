@@ -444,8 +444,8 @@
         (recur (if x (conj env x) env) more (conj lines (when previous (s/spacing previous form)) code) form)))))
 
 (defn function [f sep result params & forms]
-  (check (and (simple-symbol? f) (= :clothe/type sep) (vector? params) (seq forms))
-         "Expected defn name: type [parameters] body" *form*)
+  (check (and (simple-symbol? f) (= :clothe/type sep) (vector? params))
+         "Expected defn name: type [parameters]" *form*)
   (check (not (#{'call 'call-in} f)) "Reserved call form" f)
   (let [[id args code] (callable f result params forms common/indent-unit *file-path*)]
     {:function f :arity (count args)

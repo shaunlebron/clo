@@ -323,9 +323,10 @@
     (require-form (not= '-> (first forms)) "Put the result type after the function name" *form*)
     (require-form (or (not protocol?) (empty? forms)) "Protocol requirements have no body" *form*)
     (str "func " (identifier f) "(" (str/join ", " args) ")"
+         (::effects (meta f))
          (when result (str " -> " result))
          (when-not protocol?
-           (str " " (if (and (empty? forms) (nil? result)) "{}"
+           (str " " (if (empty? forms) "{}"
                       (braces (body forms (not (contains? #{nil "Void" "()"} result))))))))))
 
 ;;——————————————————————————————————————————————————————————————————————————————
@@ -426,10 +427,20 @@
                       {} mods)]
     [flags tail]))
 
-(defn declaration-items [items typed?]
+(defn function-modifiers [items]
+  (let [[mods tail] (syntax/split-modifiers items #(= '(nonisolated unsafe) %))
+        effect? #{:async :throws :rethrows}
+        prefix (for [m mods :when (not (effect? m))]
+                 (if (seq? m) "nonisolated(unsafe)" m))]
+    [{::prefix (syntax/modifier-prefix prefix)
+      ::effects (apply str (for [m mods :when (effect? m)] (str " " (name m))))}
+     tail]))
+
+(defn declaration-items [items kind]
   (let [[id & more] items
+        typed? (not= kind :type)
         [annotation more] (split-at (if (and typed? (= :clothe/type (first more))) 2 0) more)
-        [flags tail] (split-modifiers more)]
+        [flags tail] (if (= kind :function) (function-modifiers more) (split-modifiers more))]
     (require-form (not (and typed? (= :clothe/type (first tail)))) "Place modifiers after the type" items)
     (require-form (simple-symbol? id) "Expected a Swift declaration name" items)
     (require-form (not (or (:let flags) (:weak flags) (::ownership flags))) "Expected a stored field" items)
@@ -445,7 +456,8 @@
          (apply str (for [k modifier-order :let [value (attrs k)] :when value]
                       (if (seq? value)
                         (str (first value) "(" (second value) ") ")
-                        (str (name k) " ")))))))
+                        (str (name k) " "))))
+         (::prefix attrs))))
 
 (defn stored-fields [fields]
   (loop [[xs & groups] (syntax/declaration-groups fields), lines []]
@@ -528,7 +540,9 @@
 (defn member-code [protocol? form]
   (require-form (seq? form) "Expected a Swift member" form)
   (let [property? (= 'swift/prop (first form))
-        [head x sep :as items] (declaration-items (if property? (rest form) form) true)
+        [head x sep :as items] (if property?
+                                 (declaration-items (rest form) :property)
+                                 (declaration-items form :function))
         form (with-meta items (meta form))]
     (require-form (or property? (not (::setter (meta head)))) "Expected a property for setter visibility" form)
     (require-form (not (:var (meta head))) "Use var on stored fields" form)
@@ -546,7 +560,8 @@
            (#{'init 'init? 'init!} head)
            (let [args (parameters x (if protocol? :protocol :function))]
              (require-form (not= '-> sep) "Initializer has no result annotation" form)
-             (str head "(" (str/join ", " args) ")" (when-not protocol? (str " " (block (nnext form))))))
+             (str head "(" (str/join ", " args) ")" (::effects (meta head))
+                  (when-not protocol? (str " " (block (nnext form))))))
            :else (apply function protocol? form)))))
 
 (defn member [protocol? form]
@@ -574,7 +589,7 @@
 
 (defn declaration [emit]
   (fn [& items]
-    (let [[id & tail] (declaration-items items (= 'defn (first *form*)))]
+    (let [[id & tail] (declaration-items items (if (= 'defn (first *form*)) :function :type))]
       (require-form (not (or (::setter (meta id)) (:var (meta id))))
                     "Use binding modifiers on decl or stored fields" id)
       (str (modifiers *form* id) (apply emit id tail)))))

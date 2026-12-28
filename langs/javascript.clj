@@ -102,7 +102,8 @@
 (defn function-text [n & items]
   (let [[mods [params & forms]] (flags #{:export :async :generator} items)]
     (str (when (:export mods) "export ") (when (:async mods) "async ")
-         "function" (when (:generator mods) "*") " " (s/id n) "(" (parameters params) ") " (common/braces (s/function-body forms)))))
+         "function" (when (:generator mods) "*") " " (s/id n) "(" (parameters params) ") "
+         (if (seq forms) (common/braces (s/function-body forms)) "{}"))))
 
 (defn arrow [& items]
   (let [[mods [params & forms]] (flags #{:async} items)]

@@ -232,6 +232,11 @@ For module storage and locals, give `decl` one nonempty vector, even for
 a single name. Write `(decl [x y: int])` for names sharing a type. Fields and
 parameters use the same vector syntax inside their enclosing forms.
 
+Use `decl` for bodyless function signatures, including Kotlin
+`(decl reset | expect [])` and Java `(decl reset: void | native [])`.
+Keep `defn` for implementations, even empty ones such as
+`(defn reset | actual [])`. In classes, omit the `defn` head as usual.
+
 In C, `(decl [count: int])` declares storage. A parameter vector after
 the result type and modifiers marks a prototype, as in
 `(decl read-count: int | extern [])`. Keep `[]` for zero parameters.

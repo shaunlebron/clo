@@ -12,7 +12,7 @@
    (defclass Base | abstract
      [offset: int | protected final]
      (Base [n: int] (set! offset n))
-     (next: int | abstract [n: int]))
+     (decl next: int | abstract [n: int]))
    (defclass Callbacks | public final :extends Base
      (Callbacks | private [] (super 1))
      @Override
@@ -80,8 +80,8 @@
                         (log: void | private []))")))
     (assert (= "abstract class Hook {\n  public abstract void run();\n  static native int read();\n  void reset() {}\n}\n"
                (emit "(defclass Hook | abstract
-                        (run: void | public abstract [])
-                        (read: int | static native [])
+                        (decl run: void | public abstract [])
+                        (decl read: int | static native [])
                         (reset: void []))")))
     (assert (= "class X {\n  Object a = new Box();\n  Object b = new Box<>(1);\n  Object c = new Box<String>();\n}\n"
                (emit "(defclass X [a: Object = (new Box),
@@ -95,10 +95,10 @@
                  "(defclass X [x: <Box>])" "(defclass X [x: <List <Box>>])"
                  "(defclass X [x: Object = (new Box :<>)])"
                  "(definterface X (run: void [] (work)))"
-                 "(definterface X (decl run: void []))"
-                 "(defclass X (read: int | native [] (return 0)))"
-                 "(defclass X | abstract (run: void | abstract [] (work)))"
-                 "(defclass X (decl read: int | native []))"
+                 "(definterface X (decl run: void [] (work)))"
+                 "(defclass X (decl read: int | native [] (return 0)))"
+                 "(defclass X | abstract (decl run: void | abstract [] (work)))"
+                 "(defclass X (decl read: int | native))"
                  "@() (defclass X)" "(defclass X [n: float = 1_f])"
                  "@Override" "@Override 2" "#[Override] (defclass X)" "(defclass X @Deprecated)"
                  "(defclass X [n: int | public private])" "(defclass X [a b: int = 1])"

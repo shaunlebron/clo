@@ -36,7 +36,7 @@ In array types, each comma adds a dimension. Nest vectors for jagged arrays.
 (defclass Sample
   [width height: int | readonly, pixels: [float,,]]
   #[(DllImport "Camera")]
-  (Read: void | static extern [#[In] data: [byte], frame: (out Frame)]))
+  (decl Read: void | static extern [#[In] data: [byte], frame: (out Frame)]))
 ```
 ```csharp output
 // output
@@ -239,9 +239,9 @@ var y = x;
 
 Use `(prop Size: int | public :get n)` when a getter returns a single name
 after modifiers. A property accepts a getter expression alone or explicit `:get` and `:set`
-clauses. A method starts with its name. Methods marked
-`| abstract` or `| extern` end in a semicolon and cannot have a body.
-Use `(decl BeforeFaces: void | partial [])` for a partial declaration.
+clauses. A method starts with its name. Method modifiers pass through
+in source order. Use `decl` for bodyless methods, including `abstract`,
+`extern` and partial declarations such as `(decl BeforeFaces: void | partial [])`.
 The matching `(BeforeFaces: void | partial [])` has an empty implementation.
 
 ```clojure input
