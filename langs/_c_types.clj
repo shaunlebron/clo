@@ -211,7 +211,7 @@
     (if (= sep :clothe/type)
       (do (check (seq (drop 3 args)) "Expected name: type value" form)
           [x t init more])
-      (let [type (if (and (= 'dotimes (first form)) (simple-symbol? sep))
+      (let [type (if (and (= 'dotimes (first form)) (or (symbol? sep) (seq? sep)))
                    'int
                    (literal-type sep))]
         (check type "Expected name: type value or name literal" (if (symbol? x) x form))

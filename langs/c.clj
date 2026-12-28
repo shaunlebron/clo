@@ -294,7 +294,7 @@
         _ (check (and (simple-symbol? x)
                       (if range? (and t (not= 'void t) (not (tag x)))
                         (and (or (simple-symbol? t) (:spelling t))
-                             (or (reader/positive-integer? bound) (simple-symbol? bound)))))
+                             (or (reader/positive-integer? bound) (symbol? bound) (seq? bound)))))
                  "Invalid loop binding" *form*)
         _ (check-fresh *env* x)
         i (identifier x)
@@ -302,7 +302,7 @@
         header (if range?
                  (str (declaration (vary-meta x assoc :tag t)) " : " (expr bound))
                  (str (when-not old? (str (type-name t) " ")) i " = 0; " i " < "
-                      (if (symbol? bound) (identifier bound) (:text bound)) "; ++" i))
+                      (expr bound) "; ++" i))
         pad (if old? (deeper) *pad*)]
     (str (when old? (str "{\n" pad (type-name t) " " i ";\n" pad))
          "for (" header ") "

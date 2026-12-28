@@ -244,6 +244,22 @@ if (x < limit) {
 ## Iteration
 
 Each counter belongs to the loop body. C++ also accepts a range binding.
+The loop tests the bound on every pass. Bind a computed count before
+the loop to evaluate it once. Names and expressions default to an
+`int` index unless you specify a type.
+
+```clojure input statement
+;; input statement
+(dotimes [i: int, (count-rows)]
+  (visit i))
+```
+
+```c output
+// output
+for (int i = 0; i < count_rows(); ++i) {
+  visit(i);
+}
+```
 
 ```clojure input statement
 ;; input statement

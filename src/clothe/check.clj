@@ -1819,7 +1819,7 @@ int main(void) {
                "(decl [a: [int 2 2] | static = [[1] [2 3 4]]])"
                "(defn f: int [] (decl [a: [int 2 0] | static = [[] []]]) 1)"
                "(defn f: int [a: (* [int])] 1)"
-               "(defn f: void [] (dotimes [i: int, (count-rows)] (break)))"
+               "(defn f: void [] (dotimes [i: int, (break)] (break)))"
                "(defn f: void [out: [int n]] (set! out 0 1))"
                "(defn f: int [] (decl [p: (struct a) = (init [1] : (struct a b))]) p.x)"
                "(defn f: int [x: Flags] (bit-or x 1 2))"
@@ -2924,6 +2924,11 @@ int main(void) {
             nested (str "(" op " [" outer "] (when ready ("
                         op " [" inner "] (when (not (< j i)) (break)) (visit i j))))")]
         (assert (= (emit short) (emit nested)) [kind op])
+        (when (= op 'dotimes)
+          (let [computed (emit "(dotimes [i (rows) j (+ i 1)] (visit i j))")]
+            (assert (str/includes? computed "rows()") [kind computed])
+            (assert (= computed (emit "(dotimes [i (rows)] (dotimes [j (+ i 1)] (visit i j)))"))
+                    [kind computed])))
         (assert (= (emit (loop-form (str ":when ready :decl " decl " " inner " :while (< j b)")))
                    (emit (str "(" op " [" outer "] (when ready (decl " decl ") ("
                               op " [" inner "] (when (not (< j b)) (break)) (visit i j))))")))

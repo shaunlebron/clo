@@ -76,7 +76,8 @@ in the target environment.
 - Clothe extends `dotimes` with the repeated bindings familiar from
   `doseq`. In `[i 3 j 4]`, the first index varies slowest. Each
   `:when` or `:while` belongs to the loop immediately before it.
-- The target determines when a bound is evaluated. A Swift `stride`
+- A `dotimes` bound can be an expression. The target determines when
+  it is evaluated. A Swift `stride`
   evaluates its bound once. A C loop can read it on each iteration.
   Bind a computed bound before a shared loop if it must run once.
 - A comprehension produces a result. [Python](langs/python.md) chooses
