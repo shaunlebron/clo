@@ -224,6 +224,18 @@ also puts the type before the braces.
 
 ## Type markers
 
+Define each language’s type vocabulary once. Use the same grammar wherever
+a type appears, including results, parameters, fields, locals, globals,
+aliases, casts, callbacks and generic arguments. Parse the type first,
+then apply the rules of its position. A C function can return a pointer
+to an array, but it cannot return the array itself.
+
+A C++ `View&` has the same meaning on either side of a function signature.
+A parser that recognizes references only on bindings forces an author to
+change the API to return a pointer. Keep that choice with the author.
+The emitter handles where the name goes, even when a callback or array
+requires parentheses around part of the declaration.
+
 Shaun’s rule is to show `:` when switching from ordinary Clothe to the type
 DSL. Apply it to names, aliases, casts, bridges and initializers. In
 `(init [lo, hi] : (struct Range))`, the vector holds expressions and the

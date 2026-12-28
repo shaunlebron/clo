@@ -158,18 +158,19 @@
 ;;——————————————————————————————————————————————————————————————————————————————
 
 (defn cast [prefix x sep raw]
-  (let [t (types/binding-type (types/expand-type raw))]
-    (check (and (= :clothe/type sep) t (not (:struct t)) (not (:element (:pointer t))))
+  (let [t (types/parse-type raw)]
+    (check (and (= :clothe/type sep) t (not (:struct t)) (not (:element t)))
            "Invalid cast type" *form*)
     (str "((" prefix (type-name t) ")" (expr x) ")")))
 
 (defn aggregate [fields sep raw]
-  (let [item (types/expand-type raw)
-        t (or (types/struct-type item) (types/extended-type item) (when (types/host-name? item) item))]
-    (check (and (vector? fields) (= :clothe/type sep) t) "Expected (init [fields] : Type)" *form*)
+  (let [t (types/parse-type raw)]
+    (check (and (vector? fields) (= :clothe/type sep)
+                (or (types/host-name? t) (:struct t) (:spelling t)))
+           "Expected (init [fields] : Type)" *form*)
     (str (cond
            (:direct-list-init? *dialect*) (type-name (or (:struct t) t))
-           (:spelling t) (type-name t)
+           (or (:spelling t) (types/scoped-name t)) (type-name t)
            :else (str "(" (type-name t) ")"))
          (braced fields))))
 
@@ -251,8 +252,7 @@
 
       (and (= 4 (count form)) (= :clothe/type sep))
       (let [[x spec] (types/storage-type x spec)
-            t (if (vector? spec) (types/array-type spec true)
-                (or (types/callback-type spec) (types/binding-type spec)))]
+            t (types/binding-type spec true)]
         (check (and (simple-symbol? x) t (not= 'void t) (not (tag x))) "Expected a storage declaration" form)
         (check-fresh *env* x)
         [x (str (specifiers form) (declaration (vary-meta x assoc :tag t)) ";")])
@@ -288,9 +288,9 @@
                               (let [[x sep spec bound & more] items]
                                 (check (and (native?) (= sep :clothe/type) bound)
                                        "Expected [item: type, collection]" *form*)
-                                [x (types/expand-type spec) bound more])
+                                [x spec bound more])
                               (types/take-binding items *form*))
-        t (if range? (or (types/binding-op spec) (types/binding-type spec)) (or (types/type-spelling spec) spec))
+        t (types/parse-type spec)
         _ (check (and (simple-symbol? x)
                       (if range? (and t (not= 'void t) (not (tag x)))
                         (and (or (simple-symbol? t) (:spelling t))
@@ -530,7 +530,7 @@
 
 (defn type-alias [id sep raw]
   (check (and (simple-symbol? id) (= :clothe/type sep)) "Expected (typedef Name: type)" *form*)
-  (str (specifiers *form*) "typedef " (declaration (first (types/typed-names *form* [id sep raw]))) ";\n"))
+  (str (specifiers *form*) "typedef " (declaration (first (types/typed-names [id sep raw]))) ";\n"))
 
 (defn forward [arg sep type params]
   (check (and (= :clothe/type sep) (vector? params)) "Expected (decl name: type [parameters])" *form*)
@@ -555,9 +555,9 @@
         table? (and (:array-initializers? *dialect*) (= 3 (count more)) (= :clothe/type (first more))
                     (vector? (types/expand-type (second more))))
         [x value] (cond
-                    table? [(first (types/typed-names *form* (take 3 (rest *form*)))) (last more)]
+                    table? [(first (types/typed-names (take 3 (rest *form*)))) (last more)]
                     initialized? (types/single-binding (rest *form*) *form*)
-                    :else [(first (types/typed-names *form* (rest *form*) true)) nil])
+                    :else [(first (types/typed-names (rest *form*) true)) nil])
         t (tag x)]
     (check (and (= arg x) (not= t 'void)) "Expected a native storage declaration" *form*)
     (when-let [validate (:check-global *dialect*)] (validate x))
@@ -578,7 +578,7 @@
         tag (or alias spec)]
     (check (and (simple-symbol? tag) (vector? fields) (seq fields))
            "Expected (defstruct name [field: type ...])" *form*)
-    (let [members (types/typed-names *form* fields)]
+    (let [members (types/typed-names fields)]
       (check (apply distinct? (map identifier members)) "Duplicate struct field" *form*)
       (str (if alias "typedef struct" (str "struct " (identifier tag))) " {\n"
            (s/fragment #(str common/indent-unit (declaration %) ";") members)

@@ -23,7 +23,7 @@
   (str "id<" (str/join ", " (map identifier protocols)) ">"))
 
 (defn object-argument [arg]
-  (let [type (types/binding-type (types/expand-type arg))]
+  (let [type (types/parse-type arg)]
     (check (or (= 'id type) (:pointer type) (= 'id (:base arg)))
            "Expected an Objective-C object type" arg)
     (type-name type)))
@@ -97,7 +97,7 @@
   (check (and (simple-symbol? class)
               (= :clothe/type sep) (simple-symbol? base) (vector? fields) (seq fields))
          "Expected (objc/interface Name: Base [public fields])" *form*)
-  (let [members (typed-names *form* fields)]
+  (let [members (typed-names fields)]
     (check (apply distinct? (map identifier members)) "Duplicate instance variable" *form*)
     (str "@interface " (identifier class) " : " (identifier base) " {\n@public\n"
          (syntax/fragment #(str common/indent-unit (declaration %) ";") members)

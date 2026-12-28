@@ -30,13 +30,9 @@
 (def scoped-token #"(?:\*+|&)?(?:[A-Za-z_][\w-]*::)+[A-Za-z_][\w.>-]*(?:\*+|&)?")
 
 (defn cpp-type-id [arg]
-  (if (symbol? arg)
-    (scoped-name arg)
-    (if-let [callback (types/callback-type arg)]
-      (types/callback-declaration callback "")
-      (let [t (types/binding-type arg)]
-        (check t "Expected a native C++ type" arg)
-        (types/type-name t)))))
+  (let [t (types/parse-type arg)]
+    (check t "Expected a native C++ type" arg)
+    (types/type-name t)))
 
 (defn template-argument [arg]
   (if (reader/integer-literal? arg) (:text arg) (cpp-type-id arg)))
@@ -46,11 +42,8 @@
          "Expected a C++ template name" form)
   (common/generic-text (scoped-name op) template-argument args))
 
-(defn generic-argument [arg]
-  (template-argument (types/expand-type arg)))
-
 (defn generic-type [{:keys [base args]}]
-  (template-type (cons base (map types/expand-type args))))
+  (template-type (cons base args)))
 
 (defn with-generics [dialect]
   (-> dialect
@@ -59,7 +52,7 @@
              :call (fn [op args]
                      (if (common/generic? op)
                        (let [callee (c/variable (:base op))]
-                         (c/invoke (common/generic-text callee generic-argument (:args op)) args))
+                         (c/invoke (common/generic-text callee template-argument (:args op)) args))
                        ((:call dialect) op args))))))
 
 ;;——————————————————————————————————————————————————————————————————————————————
@@ -70,8 +63,8 @@
   (when (and (seq? t) (= '& (first t)) (= 2 (count t)))
     (let [base (types/binding-type (second t))]
       (check (and base (not= 'void (types/type-symbol base))
-                  (not (:element (:pointer base)))) "Expected a reference target" t)
-      {:spelling (str (types/type-name base) " &") :tight? true})))
+                  (not (:reference base))) "Expected a reference target" t)
+      {:reference base})))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Using declarations and type aliases
@@ -81,7 +74,7 @@
   (let [[id sep raw] names]
     (if (= :clothe/type sep)
       (do (check (= 3 (count names)) "Expected (using Name: type)" *form*)
-          (str "using " (identifier id) " = " (cpp-type-id (types/expand-type raw)) ";\n"))
+          (str "using " (identifier id) " = " (cpp-type-id raw) ";\n"))
       (do (check (and (seq names) (every? #(and (simple-symbol? %) (str/includes? (name %) "::")) names))
                  "Expected qualified names in (using ns::name ...)" *form*)
           (str "using " (str/join ", " (map scoped-name names)) ";\n")))))
@@ -138,6 +131,12 @@
         emit (c/closure (fn [t args] (str "[" items "](" args ") -> " t)))]
     (apply emit sep result body)))
 
+(defn allocate [raw & args]
+  (let [t (types/parse-type raw)]
+    (check (and t (not (:reference t))) "Cannot allocate this type" raw)
+    (let [text (types/type-name t)]
+      (c/invoke (str "new " (if (or (:callback t) (:element (:pointer t))) (str "(" text ")") text)) args))))
+
 (def dialect
   (-> c/dialect
       with-generics
@@ -146,7 +145,7 @@
       (assoc :id :cpp :members members :returns coroutine-returns
              :braced-lists? true :direct-list-init? true
              :type-application template-type
-             :binding-ops {'& reference-type})
+             :type-ops {'& reference-type})
       (assoc-in [:module 'using] using)
       (assoc-in [:module 'cpp/namespace] cpp-namespace)
       (update :statements merge {'doseq c/iteration
@@ -156,6 +155,6 @@
               {'await (fn [x] (str "(co_await " (expr x) ")"))
                'fn (fn [sep result & body] (apply lambda sep result '[=] body))
                'fnc lambda
-               'cpp/new (fn [t & args] (c/invoke (str "new " (cpp-type-id t)) args))})))
+               'cpp/new allocate})))
 
 dialect

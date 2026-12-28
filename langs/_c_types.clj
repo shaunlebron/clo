@@ -53,7 +53,7 @@
 
     (simple-symbol? form)
     (if-let [[_ base op] (re-matches #"((?:[A-Za-z_][\w-]*::)*[A-Za-z_][\w-]*)([^\w-]+)" (name form))]
-      (do (check (or (pointer-op? (symbol op)) (get-in *dialect* [:binding-ops (symbol op)]))
+      (do (check (or (pointer-op? (symbol op)) (get-in *dialect* [:type-ops (symbol op)]))
                  "Unsupported type suffix" form)
           (with-meta (list (symbol op) (symbol base)) (meta form)))
       form)
@@ -68,7 +68,7 @@
                   (cond
                     (= 'const step) (const-type t)
                     (or (pointer-op? step) (= 'struct step)
-                        (get-in *dialect* [:binding-ops step]) (get-in *dialect* [:qualifiers step])) (list step t)
+                        (get-in *dialect* [:type-ops step]) (get-in *dialect* [:qualifiers step])) (list step t)
                     (and (vector? step) (seq step)) (into [t] step)
                     :else (check false "Expected a unary type constructor or dimensions" form))
                   (meta form)))
@@ -93,7 +93,7 @@
     (and (seq? t) (symbol? (first t)))
     (let [op (first t)]
       (when-not (or (pointer-op? op) (#{'const 'struct 'typedef 'fn} op)
-                    (get-in *dialect* [:binding-ops op]) (get-in *dialect* [:qualifiers op]))
+                    (get-in *dialect* [:type-ops op]) (get-in *dialect* [:qualifiers op]))
         (when-let [handler (or (get-in *dialect* [:type-forms op]) (:type-application *dialect*))]
           {:spelling (handler t)})))))
 
@@ -128,8 +128,8 @@
          "Expected [element-type length ...] with positive lengths or named static constants" t)
   ;; Wrap the row from the inside out so [[float 2] 4] and [float 4 2] agree.
   (let [[element & lengths] t
-        base (if (vector? element) (array-type element static?) (binding-type element))]
-    (check (and base (not= 'void (type-symbol base)) (not (:element (:pointer base))))
+        base (binding-type element static?)]
+    (check (and base (not= 'void (type-symbol base)) (not (:reference base)))
            "Invalid array element" element)
     (reduce (fn [item n] {:element item :length n}) base (reverse lengths))))
 
@@ -139,14 +139,10 @@
 
 (defn pointer-type [[op item]]
   (let [q (qualifier item :pointer)
-        t (cond
-            q {:pointer (second item) :qualifier q}
-            (vector? item)
-            (do (check (= op '*) "Expected one pointer to an array" item)
-                {:pointer (array-type item)})
-            :else
+        t (if q
+            {:pointer (second item) :qualifier q}
             (let [base (binding-type item)]
-              (check (and base (not (:element (:pointer base)))) "Invalid pointer target" item)
+              (check (and base (not (:reference base))) "Invalid pointer target" item)
               {:pointer base}))]
     (reduce (fn [inner _] {:pointer inner}) t (rest (name op)))))
 
@@ -155,23 +151,29 @@
     (update t :element immutable)
     (assoc (if (symbol? t) {:named t} t) :const true)))
 
-(defn binding-type [t]
-  (or (type-spelling t)
-      (when (simple-symbol? t) t)
-      (when-let [parse (type-handler :struct)] (parse t))
-      (extended-type t)
-      (when (pointer-form? t)
-        (let [parse (type-handler :pointer)]
-          (check parse "Pointer types are unavailable" t)
-          (parse t)))
-      (when (const-form? t)
-        (when-let [base (binding-type (second t))]
-          (immutable base)))))
+;; All type positions share these constructors. Context checks use the parsed type.
+(defn binding-type
+  ([t] (binding-type t false))
+  ([t static?]
+   (or (type-spelling t)
+       (when (simple-symbol? t) t)
+       (when (vector? t) (array-type t static?))
+       (when-let [parse (type-handler :struct)] (parse t))
+       (when (seq? t)
+         (when-let [parse (get-in *dialect* [:type-ops (first t)])] (parse t)))
+       (extended-type t)
+       (when (pointer-form? t)
+         (let [parse (type-handler :pointer)]
+           (check parse "Pointer types are unavailable" t)
+           (or (when-let [callback (type-handler :callback)] (callback t))
+               (parse t))))
+       (when (const-form? t)
+         (when-let [base (binding-type (second t) static?)]
+           (check (not (:reference base)) "Cannot qualify a reference" t)
+           (immutable base))))))
 
-(defn binding-op [t]
-  (when (seq? t)
-    (when-let [handler (get-in *dialect* [:binding-ops (first t)])]
-      (handler t))))
+(defn parse-type [raw]
+  (binding-type (expand-type raw)))
 
 (defn storage-type [x t]
   (if-let [q (qualifier t :storage)]
@@ -217,15 +219,10 @@
         (check type "Expected name: type value or name literal" (if (symbol? x) x form))
         [x type sep (nnext args)]))))
 
-(defn callback-type [t]
-  (when-let [parse (type-handler :callback)] (parse t)))
-
 (defn single-binding [items form]
   (let [[x spec value more] (take-binding items form)
         [x t] (storage-type x (expand-type spec))
-        storage? (#{::global ::local} (first form))
-        type (or (when storage? (callback-type t))
-                 (binding-type t) (when storage? (binding-op t)))]
+        type (binding-type t)]
     (check (empty? more) "Expected one binding" form)
     (check (and (simple-symbol? x) (not (tag x)) type) "Expected a binding name and type" form)
     [(vary-meta x assoc :tag type) value]))
@@ -268,48 +265,45 @@
 
 ;; A callback signature has unnamed parameter types. The pointer stars
 ;; surround the declared name, separate from any stars in the return type.
-(defn callback-declarator [t]
-  (if (const-form? t)
-    (when-let [callback (callback-declarator (second t))]
-      (assoc callback :const true))
-    (when (and (pointer-form? t) (seq? (second t)) (= 'fn (first (second t))))
-      (let [[op spec] t
-            [_ marker result params & extra] spec
-            native-type (fn [x]
-                          (let [type (binding-type x)]
-                            (check (and type (not (:element (:pointer type)))) "Invalid callback type" x)
-                            type))]
-        (check (and (= marker :clothe/type) (vector? params) (empty? extra)
-                    (not-any? #{'void} params))
-               "Expected (fn: result [parameter-types]) with [] for no arguments" spec)
-        {:callback (name op) :result (native-type result) :params (mapv native-type params)}))))
+(defn result-type [t]
+  (let [result (binding-type t)]
+    (when-not (:element result) result)))
 
-(defn typed-names [form args & [static?]]
+(defn callback-declarator [[op spec]]
+  (when (and (seq? spec) (= 'fn (first spec)))
+    (let [[_ marker result params & extra] spec]
+      (check (and (= marker :clothe/type) (vector? params) (empty? extra))
+             "Expected (fn: result [parameter-types]) with [] for no arguments" spec)
+      (let [ret (result-type result)
+            args (mapv binding-type params)]
+        (check (and ret (every? #(and % (not= 'void (type-symbol %))) args))
+               "Invalid callback type" spec)
+        {:callback (name op) :result ret :params args}))))
+
+(defn typed-names [args & [static?]]
   (mapv (fn [[x t]]
           (check (not (tag x)) "Expected name: type" x)
           (let [[x t] (storage-type x (expand-type t))
-                type (or (callback-type t) (binding-type t)
-                         (when (symbol? form) (binding-op t))
-                         (when (vector? t) (array-type t static?)))]
+                type (binding-type t static?)]
             (check type "Invalid parameter or field type" t)
             (vary-meta x assoc :tag type)))
         (common/typed-pairs args)))
 
 (defn callable-signature [f raw params]
-  (let [result (binding-type (expand-type raw))]
-    (check (and result (not (:element (:pointer result))) (not (tag f))) "Invalid return type" f)
+  (let [result (result-type (expand-type raw))]
+    (check (and result (not (tag f))) "Invalid return type" f)
     [(vary-meta f assoc :tag result)
-     (typed-names f params)]))
+     (typed-names params)]))
 
 (defn signature [native? env f result params form]
   (let [[f params] (callable-signature f result params)
         valid? #(or (value-name? (type-symbol %)) (spelled-type? %)
-                    (and native? (or (:struct %) (:pointer %))))
+                    (and native? (or (:struct %) (:pointer %) (:reference %) (:callback %))))
         ids (map identifier params)]
     (check (or (valid? (tag f)) (= 'void (tag f))) "Invalid return type" f)
     (doseq [p params]
       (check (or (valid? (tag p))
-                 (and native? (or (:callback (tag p)) (:element (tag p)))))
+                 (and native? (:element (tag p))))
              "Invalid parameter type or missing array length" p)
       (check-fresh env p))
     (check (= (count ids) (count (set ids))) "Duplicate parameter" form)
@@ -321,56 +315,53 @@
 
 (declare type-name)
 
-;; A plain star touches the name. A qualifier needs a space.
-(defn- type-space [t]
-  (when-not (or (:tight? t) (and (:pointer t) (not (:const t)))) " "))
+(defn- const-suffix [t id]
+  (when (:const t) (if (seq id) "const " "const")))
 
-(defn callback-declaration [{:keys [result params callback const]} id]
-  (str (type-name result) (type-space result)
-       "(" callback (when const "const ") id ")("
-       (if (empty? params) "void" (str/join ", " (map type-name params))) ")"))
-
-(defn type-name [t]
+;; Build the declarator around its name. An empty name gives a standalone type.
+(defn declarator [t id]
   (cond
-    (:pointer t) (let [base (:pointer t)]
-                   (str (type-name base)
-                        (when-let [q (:qualifier t)] (str " " q))
-                        (type-space base) "*" (when (:const t) "const")))
-    (:const t) (str "const " (type-name (or (:named t) (dissoc t :const))))
-    (:spelling t) (:spelling t)
-    (:struct t) (str "struct " (identifier (:struct t)))
-    :else (or (scoped-name t) (identifier t))))
+    (:element t)
+    (let [n (:length t)]
+      (recur (:element t) (str id "[" (if (symbol? n) (identifier n) (:text n)) "]")))
 
-(defn array-declaration [name t]
-  (loop [item t, suffix ""]
-    (if (:element item)
-      (let [n (:length item)]
-        (recur (:element item) (str suffix "[" (if (symbol? n) (identifier n) (:text n)) "]")))
-      (str (type-name item) (type-space item) name suffix))))
+    (:callback t)
+    (recur (:result t)
+           (str "(" (:callback t) (const-suffix t id) id ")("
+                (if (empty? (:params t)) "void" (str/join ", " (map type-name (:params t)))) ")"))
+
+    (or (:pointer t) (:reference t))
+    (let [base (or (:pointer t) (:reference t))
+          inner (str (when-let [q (:qualifier t)] (str q " "))
+                     (if (:reference t) "&" "*")
+                     (const-suffix t id) id)]
+      (recur base (if (:element base) (str "(" inner ")") inner)))
+
+    :else
+    (let [base (or (:named t) t)]
+      (str (when (:const t) "const ")
+           (cond
+             (:spelling t) (:spelling t)
+             (:struct t) (str "struct " (identifier (:struct t)))
+             :else (or (scoped-name base) (identifier base)))
+           (when (seq id) (str " " id))))))
+
+(defn type-name [t] (declarator t ""))
 
 (defn attributes [x]
   (when-let [names (:attributes (meta x))]
     (check (:native? *dialect*) "Attributes require native declarations" x)
     (str "__attribute__((" (str/join ", " (map identifier names)) ")) ")))
 
-(defn plain-declaration [x]
-  (let [t (tag x)]
-    (cond
-      (:callback t) (callback-declaration t (identifier x))
-      (:element t) (array-declaration (identifier x) t)
-      (:element (:pointer t))
-      (array-declaration (str "(*" (when (:const t) "const ") (identifier x) ")") (:pointer t))
-      :else (str (when-let [q (:qualifier (meta x))] (str q " ")) (type-name t)
-                 (type-space t) (identifier x)))))
-
 (defn declaration [x]
-  (str (attributes x) (plain-declaration x)
+  (str (attributes x)
+       (when-let [q (:qualifier (meta x))] (str q " "))
+       (declarator (tag x) (identifier x))
        (when-let [suffix (:binding-suffix *dialect*)] (suffix x))))
 
 (defn prototype [name params]
-  (str (declaration name) "("
-       (if (and (:native? *dialect*) (empty? params)) "void" (str/join ", " (map declaration params)))
-       ")"))
+  (let [args (if (and (:native? *dialect*) (empty? params)) "void" (str/join ", " (map declaration params)))]
+    (str (attributes name) (declarator (tag name) (str (identifier name) "(" args ")")))))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Type handlers

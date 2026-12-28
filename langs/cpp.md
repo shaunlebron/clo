@@ -48,16 +48,22 @@ using Rows = std::array<Box<int>, 2>;
 
 ## References
 
-A reference can bind a parameter or a local variable. The suffix `View&` expands to `(& View)`.
+The suffix `View&` expands to `(& View)`. Use either spelling in signatures,
+storage declarations, fields, aliases, casts and template arguments.
+To refer to a constant value, write `(> View const &)`.
 
 ```clojure input
 ;; input
 (decl draw: void [v: View&])
+(defn borrow: View& [v: View&] v)
 ```
 
 ```cpp output
 // output
 void draw(View &v);
+View &borrow(View &v) {
+  return v;
+}
 ```
 
 ## Using declarations and type aliases

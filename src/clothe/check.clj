@@ -532,6 +532,36 @@
 int main() { update(); return shared::scale != 3.5; }")
       (run {} "clang++" "-std=c++17" "-x" "c++" (str writer) (str client) "-o" exe)
       (run {} exe))
+    ;; Verify that standalone types and named declarators preserve reference identity.
+    (let [code (compiler/compile-source (compiler/dialect :cpp)
+                 "(decl borrow: Item& [value: Item&])
+                  (defn borrow: (& Item) [value: Item&] (cast value : Item&))
+                  (typedef Alias: Item&)
+                  (using Read: (> Item const &))
+                  (using Borrow: (* (fn: Item& [Item&])))
+                  (using Boxed: <Box Item&>)
+                  (defstruct Holder [value: Item&, callbacks: [(* (fn: Item& [Item&])) 2]])
+                  (decl [shared: Item& | extern])
+                  (defn first: Item& [holder: Holder&]
+                    (decl [ref: Item& = holder.value])
+                    ref)
+                  (defn select-row: (& [Item 2]) [row: (& [Item 2])] row)")]
+      (spit client (str "#include <type_traits>
+struct Item {};
+template<class T> struct Box {};
+" code "
+static_assert(std::is_same_v<Alias, Item&>);
+static_assert(std::is_same_v<Read, const Item&>);
+static_assert(std::is_same_v<Borrow, Item& (*)(Item&)>);
+static_assert(std::is_same_v<Boxed, Box<Item&>>);
+static_assert(std::is_same_v<decltype(shared), Item&>);
+int main() {
+  Item items[2];
+  Holder holder{items[0], {borrow, borrow}};
+  return &holder.callbacks[0](first(holder)) != &select_row(items)[0];
+}"))
+      (run {} "clang++" "-std=c++17" "-x" "c++" "-Wall" "-Werror" (str client) "-o" exe)
+      (run {} exe))
     ;; Compare both type spellings and ask C++ to verify the resulting
     ;; declarators independently. Expression threading still adds one.
     (let [emit #(compiler/emit :cpp (read-forms %) {})
@@ -1421,6 +1451,15 @@ int main(void) {
                       "int main(void) { store(0); return test() != 5; }"))
     (run {} "clang" "-std=c99" "-Wall" "-Werror" (str source) "-o" exe)
     (run {} exe)
+    (spit source (str (emit "" "(defn row: (* [int 3]) [p: void*] (cast p : (* [int 3])))
+                                (defn handler: (* (fn: int [int])) [f: (* (fn: int [int]))] f)")
+                      "int inc(int n) { return n + 1; }
+int main(void) {
+  int a[3] = {1, 2, 3};
+  return row(&a) != &a || handler(inc)(1) != 2;
+}"))
+    (run {} "clang" "-std=c99" "-Wall" "-Werror" (str source) "-o" exe)
+    (run {} exe)
     (doseq [bad ["##(if MODE (defn f: int [] 0) (defn f: int [] (return)))"
                  "##(if (defined A B) (decl f: int | extern []) (decl g: int | extern []))"
                  "##(if MODE (do) (decl f: int | extern []))"
@@ -1455,7 +1494,8 @@ int main(void) {
                  "(defn f: int [cb: (* (fn: int int))] 0)"
                  "(defn f: int [cb: (* (fn: int [] extra))] 0)"
                  "(defn f: int [cb: (fn: int [])] 0)"
-                 "(defn f: (* [int 3]) [] 0)"
+                 "(defn f: [int 3] [] 0)"
+                 "(typedef Bad: (* (fn: [int 3] [])))"
                  "(defn f: Pair [] (init Pair x y))"
                  "(defn f: Pair [] (init : Pair))"]]
       (assert (try (emit "" bad) false (catch clojure.lang.ExceptionInfo _ true)) bad))))
@@ -1771,6 +1811,10 @@ int main(void) {
                "(defn f: int [x: **int] 0)"
                "(defn f: int [x: (const View&)] 0)"
                "(defstruct Test [x: [float& 2]])"
+               "(defn f: (* View&) [] 0)"
+               "(using Bad: (& View&))"
+               "(decl f: void& [])"
+               "(decl f: (const View&) [])"
                "(defn f: int [x: (> float View*)] 0)"
                "(using BadSlot: (* (objc/strong int)))"
                "(using BadSlot: (* (objc/strong id id)))"
@@ -2284,7 +2328,10 @@ int main(void) {
 
 (defn type-boundary-tests []
   (let [emit (fn [kind source] (compiler/emit kind (read-forms source kind) {}))
-        cpp ["(defn f: void [v: View&] (return))"
+        cpp ["(defn borrow: View& [v: View&] v)"
+             "(defn borrow: (& View) [v: View&] v)"
+             "(defn borrow: (> View const &) [v: View&] v)"
+             "(defn f: void [v: View&] (return))"
              "(defn f: void [v: (& View)] (return))"
              "(defn f: void [v: (> View const &)] (return))"
              "(defn f: void [v: (Box int)] (return))"
