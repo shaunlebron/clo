@@ -35,6 +35,20 @@ camera.pitch = angles[2]
 camera:Apply(camera.pitch)
 ```
 
+---
+
+`str` uses `tostring` on expressions so a single argument also yields text.
+
+```clojure input expression
+;; input expression
+(str "Total: " (+ x y))
+```
+
+```lua output
+-- output
+("Total: " .. tostring((x + y)))
+```
+
 ## Functions and callbacks
 
 Use `(decl [x | local = value])` for a mutable binding and `(decl [x | local const = value])` for

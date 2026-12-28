@@ -146,6 +146,20 @@ string concatenation.
 FlexPrepare(id, out frame)
 ```
 
+---
+
+`str` uses the object array overload of `string.Concat`. A null value contributes an empty string.
+
+```clojure input expression
+;; input expression
+(str "Total: " (+ x y))
+```
+
+```csharp output
+// output
+string.Concat(new object[] { "Total: ", (x + y) })
+```
+
 ## Statements
 
 Write each C# conditional directive separately with `##(...)`. Use

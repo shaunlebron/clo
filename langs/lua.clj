@@ -12,7 +12,7 @@
 
 (defn concat-text [& xs]
   (if (seq xs)
-    (str "(" (str/join " .. " (map expr xs)) ")")
+    (str "(" (str/join " .. " (map #(if (string? %) (expr %) (str "tostring(" (expr %) ")")) xs)) ")")
     "\"\""))
 
 ;; A false or nil true-branch must not evaluate the other branch.

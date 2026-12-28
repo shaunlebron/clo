@@ -164,7 +164,10 @@
   (merge common/expressions
     (into {} (for [[op emit] assignments]
                [op (fn [target value] (str "(" (emit target value) ")"))]))
-    {'new construct
+    {'str (fn [& parts]
+            (let [xs (if (string? (first parts)) parts (cons "" parts))]
+              (if (next xs) (str "(" (str/join " + " (map expr xs)) ")") (expr (first xs)))))
+     'new construct
      'new-proxy new-proxy
      'call method-call
      'fn lambda

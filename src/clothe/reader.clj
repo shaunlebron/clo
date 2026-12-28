@@ -15,15 +15,10 @@
 (defn fail [loc message]
   (throw (ex-info message loc)))
 
-;; A string segment ends at a quote or an unescaped interpolation opener.
-;; Anchor the continuation so an invalid tail cannot skip source characters.
-(def string-part #"(?:[^\"\\]++|\\(?!\().)*+(?:\"|\\\()")
-(def string-tail (re-pattern (str "\\G" string-part)))
-
 ;; Only an attached name opens a generic. Leave <, <= and << as operators.
 ;; The last alternative catches stray characters at their origin.
 (defn token-pattern [atom-pattern]
-  (re-pattern (str #"\s+|,|;[^\r\n]*|[@L]\"(?:[^\"\\]++|\\.)*+\"|[@L]\"|\"" string-part
+  (re-pattern (str #"\s+|,|;[^\r\n]*|[@L]?\"(?:[^\"\\]++|\\.)*+\"|[@L]?\""
                    #"|#\?@?\(|##?\(|#\*\*?|#&|#\[|(?<generic><)(?=[A-Za-z_])|[()\[\]{}^]|" atom-pattern "|.")))
 
 ;; Split adjacent closers in <A <B C>>. Inside ordinary lists, > remains
@@ -37,7 +32,7 @@
         row (volatile! 1)
         line-start (volatile! 0)]
     (fn next-token [& [mode pattern]]
-      (.usePattern tokens (case mode :string string-tail true angle-tokens (or pattern normal-tokens)))
+      (.usePattern tokens (if (true? mode) angle-tokens (or pattern normal-tokens)))
       (loop [blanks 0]
         (when (.find tokens)
           (let [text (.group tokens)
@@ -48,8 +43,7 @@
                 (while (.find breaks)
                   (vswap! row inc)
                   (vreset! line-start (+ start (.end breaks))))))
-            (if (and (not= mode :string)
-                     (or (re-find #"^[\s;]" text) (and (= text ",") (not= mode :commas))))
+            (if (or (re-find #"^[\s;]" text) (and (= text ",") (not= mode :commas)))
               (recur (+ blanks (max 0 (- @row (:row loc) 1))))
               [(if (and (= text "<") (.group tokens "generic")) :generic text)
                (assoc loc :end-row @row :end-col (inc (- (.end tokens) @line-start))) blanks])))))))
@@ -60,6 +54,7 @@
     (fn [[_ escape]]
       (case escape
         "n" "\n" "t" "\t" "r" "\r" "\"" "\"" "\\" "\\"
+        "(" (fail loc "Use (str ...) to combine strings and expressions")
         (if (= 5 (count escape))
           (str (char (Integer/parseInt (subs escape 1) 16)))
           (fail loc (str "Invalid string escape \\" escape)))))))
@@ -217,8 +212,6 @@
                 (contains? aliases text)
                 (let [x (aliases text)]
                   (if (symbol? x) (with-meta x loc) x))
-                (and (str/starts-with? text "\"") (str/ends-with? text "\\("))
-                (interpolate kind text loc)
                 (get-in (language kind) [:prefixes text])
                 (let [token (next-token kind)]
                   (when-not token (fail loc (str "Expected a form after " text)))
@@ -249,23 +242,6 @@
                   (with-meta x (merge (meta x) (span loc (or (meta x) end)) attrs)))
                 read-atom (read-atom text loc #(atom-value (language kind) reserved %1 %2))
                 :else (atom-value (language kind) reserved text loc)))
-            ;; Read each interpolation with the current branch's ordinary form reader.
-            ;; Resume literal scanning immediately after its matching parenthesis.
-            (interpolate [kind text loc]
-              (let [dialect (language kind)]
-                (when-not (get-in dialect [:readers :interpolation])
-                  (fail loc "Invalid string escape \\("))
-                (loop [part text, end loc, parts []]
-                  (if (str/ends-with? part "\"")
-                    (read-extension dialect :interpolation (conj parts (string-value part loc))
-                                    (span loc end))
-                    (let [literal (string-value (str (subs part 0 (- (count part) 2)) "\"") loc)
-                          items (group kind "(" end)
-                          [tail end] (scan :string)]
-                      (when-not (seq items) (fail loc "Expected an interpolation expression"))
-                      (when-not tail (fail loc "Unclosed interpolated string"))
-                      (recur (str "\"" tail) end
-                             (conj parts literal (if (next items) items (first items)))))))))
             (append-form [kind items [text loc blanks :as token] read-atom]
               (cond
                 (and (contains? aliases text) (nil? (aliases text))) items

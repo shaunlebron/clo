@@ -14,7 +14,7 @@
      if when cond
      while dotimes break continue return
      yield await
-     get get-in set! set-in!
+     get get-in set! set-in! str
      + - * / rem
      = not= < <= > >=
      and or not
@@ -140,6 +140,14 @@
   (let [two? (= 'pp/if (first *form*))]
     (require-form (if two? (= 2 (count forms)) (seq forms)) "Invalid build condition" *form*)
     (if two? [[(first forms)] [(second forms)]] [forms])))
+
+(defn string-template [hole parts]
+  (str "\""
+       (apply str (for [part parts]
+                    (if (string? part)
+                      (let [quoted (expr part)] (subs quoted 1 (dec (count quoted))))
+                      (hole part))))
+       "\""))
 
 (defn binary [op]
   (fn [a b] (str "(" (expr a) " " op " " (expr b) ")")))

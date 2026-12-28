@@ -195,6 +195,8 @@
     (into {} (for [[op token] '{set! "=" += "+=" -= "-=" *= "*=" div! "/=" bit-and! "&="}]
                [op (partial infix token)]))
     {'for query
+     'str (fn [& parts]
+            (if (seq parts) (str "string.Concat(new object[] { " (comma (map expr parts)) " })") "\"\""))
      '-> (common/expressions '->)
      '+ (fn [a b & more]
           (reduce (fn [left x] (str "(" left " + " (expr x) ")"))

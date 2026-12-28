@@ -335,12 +335,13 @@
                             (:plist :mobileconfig) (plist-source "{:Name \"Example\"}")
                             :html "[!DOCTYPE html] [html [body [script (log 1)]]]"
                             :css "[body {:margin 0}]"
+                            :kt "(defn half-angle: Float [x: Float] (return (* x 0.5f)))"
                             :swift "(defn half-angle: Float [x: Float] (* x 0.5))"
                             (:lua :py :js) "(defn half-angle [x] (* x 0.5))"
                             (:java :cs) "(defclass Camera (HalfAngle: float [x: float] (return (* x 0.5f))))"
                             function)))
         ;; The multi-output fixture above already generated the C-family files.
-        (when (#{:lua :py :js :cs :java :swift :css :html :plist :mobileconfig} kind) (assert (zero? (:exit (compile-file single)))))
+        (when (#{:lua :py :js :cs :java :kt :swift :css :html :plist :mobileconfig} kind) (assert (zero? (:exit (compile-file single)))))
         (let [result (compile-file single)]
           (assert (and (zero? (:exit result)) (empty? (:out result))) (select-keys result [:out :err])))))
     (doseq [ext ["c" "cpp" "m" "mm"]]
@@ -1430,6 +1431,7 @@ int main(void) {
     (doseq [[kind dialect] (assoc compiler/dialects :swift swift)]
       (let [form (case kind
                    (:java :cs) "(defclass Foo (Run: void []\n ;; inside\n (work)))"
+                   :kt "(defn f: Int []\n ;; inside\n (return 1))"
                    :swift "(defn f: Int []\n ;; inside\n 1)"
                    (:plist :mobileconfig) (plist-source "[1\n ;; inside\n 2]")
                    :html "[body\n ;; inside\n [br]]"
@@ -2391,7 +2393,7 @@ int main(void) {
         compile-one (fn [kind body]
                       (let [source (str "(ns example {:outputs [" kind "]}) (defn f: void [] " body ")")]
                         (:code (first (compiler/compile-module (compiler/read-module source) "example.clo" {})))))]
-    (assert (= #{:c :cpp :m :mm :h :metal :glsl :cs :java :swift :py :lua :js :css :html :plist :mobileconfig} (set (keys compiler/dialects))))
+    (assert (= #{:c :cpp :m :mm :h :metal :glsl :cs :java :kt :swift :py :lua :js :css :html :plist :mobileconfig} (set (keys compiler/dialects))))
     ;; A new output gets its extension and directive syntax from the same language map.
     (let [extra (-> (compiler/dialect :c)
                     (assoc :id :extra)
@@ -2843,17 +2845,17 @@ int main(void) {
                    (compiler/compile-source d
                      (case kind
                        (:java :cs) (str "(defclass Demo (Run: void [] " code "))")
-                       (:swift :lua :py :js) (str "(defn run [] " code ")")
+                       (:kt :swift :lua :py :js) (str "(defn run [] " code ")")
                        (str "(defn run: void [] " code ")"))))
             [outer inner] (cond
                             (= op 'dotimes) ["i 3" "j 4"]
                             (= kind :swift) ["i rows" ":case j cols"]
                             (#{:lua :py :js} kind) ["i rows" "j cols"]
-                            (#{:java :cs} kind) ["i rows" "j: int cols"]
+                            (#{:java :cs :kt} kind) ["i rows" "j: int cols"]
                             :else ["i: int rows" "j: int cols"])
             loop-form #(str "(" op " [" outer " " % "] (visit i j))")
             local (case kind :swift "a: Int i" (:lua :py :js) "a i" "a: int i")
-            suffix (case kind :swift ": Int" :js " | const" :lua " | local" :py "" ": int")
+            suffix (case kind (:swift :kt) ": Int" :js " | const" :lua " | local" :py "" ": int")
             decl (str "[a" suffix " = i, b" suffix " = (+ a 1)]")
             short (str "(" op " [" outer " :when ready " inner " :while (< j i)] (visit i j))")
             nested (str "(" op " [" outer "] (when ready ("
@@ -2940,6 +2942,65 @@ int main(void) {
                  (return (if (and (= i 0) (= size 2)) 0 1))))"))
         (run {} "mcs" "-warnaserror" (str "-out:" exe) source)
         (run {} "mono" exe)))))
+
+(defn string-tests []
+  (let [emit #(example-output (compiler/dialect %1) {:context "expression" :text %2})]
+    (doseq [kind [:swift :java :kt :cs :js :py :lua]]
+      (let [code (emit kind "(str (firstPart) \":\" (lastPart))")]
+        (assert (= ["firstPart()" "lastPart()"] (re-seq #"\w+Part\(\)" code)) [kind code]))
+      (assert (str/includes? (emit kind "(str)") "\"\"") kind)
+      (assert (= (emit kind "(str 42)") (emit kind (str "#?(" kind " (str 42))"))) kind))
+    (assert (= "\"\\(1)\\(2)\"" (emit :swift "(str 1 2)")))
+    (assert (= "\"nil\"" (emit :swift "(str nil)")))
+    (assert (= "\"\\$price=${n}kg\"" (emit :kt "(str \"$price=\" n \"kg\")")))
+    (assert (= "(\"\" + 1 + 2)" (emit :java "(str 1 2)")))
+    (assert (= "string.Concat(new object[] { 1, 2 })" (emit :cs "(str 1 2)")))
+    (assert (= "(tostring(42))" (emit :lua "(str 42)")))
+    (assert (fails? #(emit :c "(str x)")))
+    (let [error (try (emit :swift "\"score: \\(score)\"") nil
+                     (catch clojure.lang.ExceptionInfo e e))]
+      (assert (str/includes? (ex-message error) "(str ...)"))
+      (assert (= [1 1] ((juxt :row :col) (ex-data error)))))))
+
+(defn kotlin-tests [dir]
+  (let [source "#clothe
+                {:langs [:swift :kt]
+                 :subs {strings [[String] <MutableList String>]
+                        (list/empty) [[] (mutableListOf)]
+                        (list/add xs item) [(call xs .append item) (call xs .add item)]}
+                 :opts {:swift {:auto-arg-labels? false}}}
+                (defclass Labels
+                  [items: strings | var = (list/empty)]
+                  (add [s: String]
+                    (when (= s \"yes\") (list/add items s))))
+                #?(:kt (defn main []
+                        (decl [labels = (Labels),
+                               word: String? = \" yes \"])
+                        (dotimes [i 4]
+                          (case i
+                            0, 2 (labels.add (?: (call word ?.trim) \"\"))
+                            (labels.add \"no\")))
+                        (println (str labels.items.size 1 \"$\"))))"
+        [swift kt] (compiler/compile-module (compiler/read-module source) "Labels.clo" {:standalone true})
+        code (:code kt)]
+    (assert (= ["Labels.swift" "Labels.kt"] (map :filename [swift kt])))
+    (assert (str/includes? (:code swift) "items.append(s)"))
+    (assert (str/includes? code "var items: MutableList<String> = mutableListOf()"))
+    (assert (str/includes? code "labels.add((word?.trim() ?: \"\"))"))
+    (assert (str/includes? code "if ((s == \"yes\"))"))
+    (assert (str/includes? code "0, 2 ->"))
+    (when (and (fs/which "kotlinc") (fs/which "java"))
+      (let [file (fs/file dir "Labels.kt")
+            jar (fs/file dir "labels.jar")]
+        (spit file code)
+        (run {} "kotlinc" file "-Werror" "-include-runtime" "-d" jar)
+        (assert (= "21$\n" (:out (run {} "java" "-jar" jar)))))))
+  (let [emit #(compiler/compile-source (compiler/dialect :kt) %)]
+    (doseq [bad ["(decl [n | let = 1])" "(decl [n | val var = 1])" "(decl [n])"
+                 "(defclass C [x: Int = 1 y: Int = 2])" "(defclass C : [])"
+                 "(defn bad [x] (println x))" "(defn bad [x: Int | var] (println x))"
+                 "(defn bad | static [] (println 0))" "(defn f [] (case n))"]]
+      (assert (fails? #(emit bad)) bad))))
 
 (defn csharp-query-tests [dir]
   (let [emit #(compiler/compile-source (compiler/dialect :cs) %)
@@ -3182,6 +3243,8 @@ int main(void) {
   (optional-access-tests dir)
   (csharp-query-tests dir)
   (java-tests/check! dir)
+  (string-tests)
+  (kotlin-tests dir)
   (fragment-tests)
   (sibling-spacing-tests)
   (host-tests-fragments dir)

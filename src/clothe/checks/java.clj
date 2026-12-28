@@ -19,6 +19,9 @@
      @(SuppressWarnings \"unused\")
      (next: int [n: int | final] (return (+ offset (abs n))))
      (main: void | public static [args: [String]]
+       (decl [n: int = 1])
+       (when (not (call (str (java/inc n) (java/inc n) \":\" n) .equals \"12:3\"))
+         (throw (new AssertionError)))
        (decl [values: [int] = (java/array int 2)])
        (decl [base: Base =
          (new-proxy Base [(+ 1 2)]

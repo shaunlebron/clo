@@ -142,17 +142,6 @@
                        (str/join ", " (for [[k v] x] (str (expr k) ": " (expr v))))) "]")
     :else (require-form false "Expected a Swift value" x)))
 
-(defn interpolate [& parts]
-  (str "\""
-       (apply str
-         (map-indexed
-           (fn [i part]
-             (if (even? i)
-               (let [s (pr-str part)] (subs s 1 (dec (count s))))
-               (str "\\(" (expr part) ")")))
-           parts))
-       "\""))
-
 (defn quoted [x]
   (cond
     (seq? x) (tuple quoted (tuple-items x))
@@ -739,9 +728,8 @@
  :generic-type swift-type
  :readers {:items read-items :generic common/read-generic :token read-token
            "(" read-parens :group-commas {"(" ::reader/comma}
-           :interpolation (fn [_ parts _] (cons 'swift/interpolate parts))
            "#(" read-short "##(" common/read-directive}
- :reader-errors {"pp" "Write a build condition as ##(...)" 'swift/interpolate "Use string interpolation"}
+ :reader-errors {"pp" "Write a build condition as ##(...)" 'swift/interpolate "Use (str ...)"}
  :prefixes {"'" 'quote "@" 'swift/attribute}
  :metadata-target? #(or (simple-symbol? %) (seq? %) (vector? %))
  :call call
@@ -774,7 +762,8 @@
 
  :expressions (merge common/expressions access
                 {'fn closure 'swift/short short-closure 'if if-value
-                 'swift/interpolate interpolate
+                 'str (fn [& parts]
+                        (common/string-template #(if (nil? %) "nil" (str "\\(" (expr %) ")")) parts))
                  '=== (common/binary "===") '!== (common/binary "!==")
                  'is (fn [x t] (str "(" (expr x) " is " (swift-type t) ")"))})
  :statements

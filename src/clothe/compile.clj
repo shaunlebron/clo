@@ -76,7 +76,7 @@
 ;; Load helpers before the languages that require them.
 (def language-names
   ["_common" "_c_types" "c" "cpp" "objc" "objcpp" "header" "_shader" "glsl"
-   "metal" "csharp" "java" "swift" "_scripts" "lua" "python" "javascript" "css"
+   "metal" "csharp" "java" "kotlin" "swift" "_scripts" "lua" "python" "javascript" "css"
    "_markup" "plist" "html"])
 
 (def dialects

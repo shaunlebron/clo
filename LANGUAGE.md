@@ -203,6 +203,12 @@ form is an error. For example, Swift supports `(await (load))` while
 `(yield value)` is unavailable in its current grammar. C++20 coroutines
 use both forms. Neither form requires a language prefix.
 
+The `str` form keeps expressions in the ordinary grammar. For example,
+`(str "Total: " (+ subtotal tax))` needs no special string reader, and
+substitutions and reader conditionals work as they do in other calls.
+Swift and Kotlin can still emit native interpolation. The common contract
+covers building a string. The target determines how a value is printed.
+
 Prefer qualified names for language-specific extensions such as
 `objc/bridge` and `cpp/namespace`. These names stay reserved when another
 language is active. An unqualified handler is local to its language.

@@ -17,14 +17,14 @@ Swift uses [shared expressions](_common.md) with Sqwift syntax for calls, signat
 
 ## Types, values and bindings
 
-Use `\(...)` to interpolate a value or a Clothe expression. The parentheses
-can enclose a call directly. Write `\((now))` for a call without arguments
-and `\\(` for a literal backslash followed by a parenthesis.
+Use `str` to assemble text. Swift emits interpolation for each expression.
+An ordinary string contains literal text. Write `\\(` for a literal
+backslash followed by a parenthesis.
 Use `===` and `!==` for object identity and `is` for a type test.
 
 ```clojure input
 ;; input
-(decl [message = "Open \(host)? Total: \(+ subtotal tax)"])
+(decl [message = (str "Open " host "? Total: " (+ subtotal tax))])
 (when (and (=== current conn) (!== current old) (is value [String]))
   (show message))
 ```

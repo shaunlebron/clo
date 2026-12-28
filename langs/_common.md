@@ -18,6 +18,17 @@ These unqualified names belong to Clothe in every language. Each language
 chooses its own syntax and implementation. If a form is unavailable, report
 an error instead of calling a host function with the same name.
 
+Use `(str "Open " host ":" port "?")` to build a string. With no arguments
+`str` returns the empty string. One argument converts a value to text.
+Several arguments concatenate their text in order, so `(str 1 2)` produces
+`"12"`. Each argument appears once in the emitted expression.
+
+Swift and Kotlin emit string templates. Java uses string concatenation,
+and C# uses `string.Concat`. JavaScript, Lua and Python also support `str`.
+Each target retains its own conversion rules for values such as booleans
+and nulls. For example, `(str nil)` produces `"nil"` in Swift, `"null"` in
+Java and `"None"` in Python. Languages without a handler reject `str`.
+
 Wrap a single binding vector in `decl` for module storage and locals.
 Fields and parameters keep their vectors. In Python, `(decl [[x y] = pair])` unpacks a value and
 `[[x y]]` is data.

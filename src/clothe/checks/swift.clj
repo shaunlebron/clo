@@ -176,12 +176,12 @@
       (assert (= '[(f x)] (read-as tuples :js)))
       (assert (= 'pp/when (ffirst (read-as source :c))))
       (assert (= "let label = \"\\(now()) \\(String(\"\\(n)\"))\"\n"
-                 (compiler/compile-source swift "(decl [label = \"\\((now)) \\(String \"\\(n)\")\"])")))
+                 (compiler/compile-source swift "(decl [label = (str (now) \" \" (String (str n)))])")))
       (assert (= "let x = (a !== b)\n"
                  (compiler/compile-source swift "(decl [x = #?(:swift (!== a b) :c (not= a b))])")))
       (assert (= 'swift/short (-> (read-as source :swift) first last last first)))
-      (assert (= (compiler/compile-source swift "(decl [text = \"x \\(n)\"])")
-                 (compiler/compile-source swift "#?(:swift (decl [text = \"x \\(n)\"]) :c (print 1))")))
+      (assert (= (compiler/compile-source swift "(decl [text = (str \"x \" n)])")
+                 (compiler/compile-source swift "#?(:swift (decl [text = (str \"x \" n)]) :c (print 1))")))
       (doseq [source ["#?(:swift (print 1) :c \"\\(x)\")" "#?(:swift (print 1) :c #(draw))"
                       "#?(:c (draw) :swift ##(include \"a.h\"))" "#?(:swift (print 1) :c :=)"]]
         (assert (try (read-as source :swift) false (catch clojure.lang.ExceptionInfo _ true)) source)))
@@ -201,7 +201,7 @@
                      "(decl [f = (fn [x: Int = 1] x)])" "(defprotocol P (f [x: Int = 1]))"
                      "(decl [a = (.read x)])" "(decl [a = (-> x .read)])" "(decl [a = (-> x (.take 2))])"
                      "(=== a)" "(!== a b c)" "(is x)" "(is x [Int Int])"
-                     "\"\\()\"" "\"\\(a\"" "\"\\(a)" "(swift/interpolate x)" "(pp/if X a b)"
+                     "\"\\(n)\" \"\\()\"" "\"\\(a\"" "\"\\(a)" "(swift/interpolate x)" "(pp/if X a b)"
                      "##(when DEBUG)" "##(if DEBUG (draw))" "##(when (defined X) (draw))"
                      "##(if DEBUG (do) (draw))" "##(include \"a.h\")"
                      "(defn f [] (let [:var x 1] (print x)))"
@@ -319,7 +319,7 @@
                     ##(when (not false)
                         (text: String [:for n: Int = (+ 1 2), enabled: Bool = false]
                           ##(if true
-                              \"n=\\(n), next=\\(+ n 1), \\(enabled), \\(String \"ok\"), \\\\(literal)\"
+                              (str \"n=\" n \", next=\" (+ n 1) \", \" enabled \", \" (String \"ok\") \", \\\\(literal)\")
                               \"other\"))))
                   (defn checkBox: Bool [_ a: Box, _ b: Box, _ x: Any]
                     (decl [valid | var = false])

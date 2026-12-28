@@ -96,6 +96,19 @@ new Runnable() {
 The element type comes first in both `(java/array byte size)` and
 `(java/array-of int [x y])`.
 
+When `str` begins with a value, an empty string starts text concatenation
+before Java can add the first two numbers.
+
+```clojure input expression
+;; input expression
+(str x y)
+```
+
+```java output
+// output
+("" + x + y)
+```
+
 ## Control flow
 
 Use `(decl [x = value])` for an inferred local or `(decl [x: int | final = value])`
