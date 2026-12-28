@@ -7,7 +7,7 @@ Start with [C](c.md) and extend its handler maps.
 - [Namespaces](#namespaces)
 - [Scoped names and templates](#scoped-names-and-templates)
 - [References](#references)
-- [Type aliases](#type-aliases)
+- [Using declarations and type aliases](#using-declarations-and-type-aliases)
 - [Coroutines](#coroutines)
 - [Braced initialization](#braced-initialization)
 - [Allocation, lambdas and ranges](#allocation-lambdas-and-ranges)
@@ -60,9 +60,23 @@ A reference can bind a parameter or a local variable. The suffix `View&` expands
 void draw(View &v);
 ```
 
-## Type aliases
+## Using declarations and type aliases
 
-A C++ alias puts the name before the type. Nested namespaces contain their own module forms.
+Bring selected names into scope with `using`. Inside `cpp/namespace` the
+names stay local to that namespace. This lets C++ resolve overloads at
+each call. Grouping several names in one declaration requires C++17.
+
+```clojure input
+;; input
+(using std::sin std::cos)
+```
+
+```cpp output
+// output
+using std::sin, std::cos;
+```
+
+A colon after the name introduces a type alias.
 
 ```clojure input
 ;; input

@@ -841,6 +841,15 @@ int main(void) { return probe(4) != 7 || probe(-1) != 7; }
                         "int main() { return probe() != 14; }"))
       (run {} "clang++" "-x" "c++" "-std=c++17" "-pedantic-errors" "-Wall" "-Werror" (str client) "-o" exe)
       (run {} exe))
+    (let [forms (read-forms
+                  "##(include :<> \"cmath\")
+                   (cpp/namespace math
+                     (using std::abs std::cos)
+                     (defn magnitude: double [x: double] (+ (abs x) (cos 0.0))))" :cpp)]
+      (spit client (str (compiler/emit :cpp forms {})
+                        "int main() { return math::magnitude(-0.5) != 1.5; }"))
+      (run {} "clang++" "-x" "c++" "-std=c++17" "-pedantic-errors" "-Wall" "-Werror" (str client) "-o" exe)
+      (run {} exe))
     ;; The header calls an earlier function. Its C++ object must be ready
     ;; before the later initializer runs, even with optimizations enabled.
     (let [forms (read-forms
@@ -2689,6 +2698,12 @@ int main(void) {
       (assert (= "void use(gfx::Point &p, gfx::Point *q);\n"
                  (emit kind "(decl use: void [p: gfx::Point&, q: gfx::Point*])")))
       (assert (= "use((&gfx::point), gfx::ptr->x)" (expression kind "(use &gfx::point gfx::ptr->x)")))
+      (assert (= "using std::clamp;\n" (emit kind "(using std::clamp)")))
+      (assert (= "using std::abs, math::detail::unit_vector;\n"
+                 (emit kind "(using std::abs math::detail::unit-vector)")))
+      (doseq [bad ["(using)" "(using sin)" "(using std::sin cos)" "(using std::sin : int)"
+                   "(using std::sin.x)" "(using std::cos 1)" "(using Name: int extra)"]]
+        (assert (fails? #(emit kind bad)) [kind bad]))
       (assert (fails? #(emit kind "(using Items: (std/vector int))")))
       (assert (fails? #(emit kind "(using Item: Items/value_type)")))
       (assert (= (emit kind "(using Rows: (std::array (Box int) 2))")

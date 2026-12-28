@@ -74,12 +74,17 @@
       {:spelling (str (types/type-name base) " &") :tight? true})))
 
 ;;——————————————————————————————————————————————————————————————————————————————
-;; Type aliases
+;; Using declarations and type aliases
 ;;——————————————————————————————————————————————————————————————————————————————
 
-(defn using-type [id sep raw]
-  (check (and (simple-symbol? id) (= :clothe/type sep)) "Expected (using Name: type)" *form*)
-  (str "using " (identifier id) " = " (cpp-type-id (types/expand-type raw)) ";\n"))
+(defn using [& names]
+  (let [[id sep raw] names]
+    (if (= :clothe/type sep)
+      (do (check (= 3 (count names)) "Expected (using Name: type)" *form*)
+          (str "using " (identifier id) " = " (cpp-type-id (types/expand-type raw)) ";\n"))
+      (do (check (and (seq names) (every? #(and (simple-symbol? %) (str/includes? (name %) "::")) names))
+                 "Expected qualified names in (using ns::name ...)" *form*)
+          (str "using " (str/join ", " (map scoped-name names)) ";\n")))))
 
 (defn members [form]
   (if (and (seq? form) (= 'cpp/namespace (first form)))
@@ -142,7 +147,7 @@
              :braced-lists? true :direct-list-init? true
              :type-application template-type
              :binding-ops {'& reference-type})
-      (assoc-in [:module 'using] using-type)
+      (assoc-in [:module 'using] using)
       (assoc-in [:module 'cpp/namespace] cpp-namespace)
       (update :statements merge {'doseq c/iteration
                                  'yield (suspend "co_yield")
