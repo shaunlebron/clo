@@ -222,6 +222,8 @@
      'bit-xor (common/binary "^")
      'py/bind #(str "(" (s/id %1) " := " (expr %2) ")")
      'and (common/infix "and") 'or (common/infix "or")
+     'nil? #(str "(" (expr %) " is None)")
+     'some? #(str "(" (expr %) " is not None)")
      'not #(str "(not " (expr %) ")")
      'is (common/binary "is") 'in (common/binary "in") 'not-in (common/binary "not in")
      'if #(str "(" (expr %2) " if " (expr %1) " else " (expr %3) ")")

@@ -49,6 +49,17 @@ camera:Apply(camera.pitch)
 ("Total: " .. tostring((x + y)))
 ```
 
+`nil?` checks for `nil`. A field set to `false` still passes `some?`.
+
+```clojure input expression
+;; input expression
+(and (nil? previous) (some? current))
+```
+```lua output
+-- output
+((previous == nil) and (current ~= nil))
+```
+
 ## Functions and callbacks
 
 Use `(decl [x | local = value])` for a mutable binding and `(decl [x | local const = value])` for

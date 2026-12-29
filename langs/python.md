@@ -64,6 +64,18 @@ def names(n: int, label: str = "x") -> list[str]:
   return (out * n)
 ```
 
+`nil?` and `some?` use identity checks against `None`. Values such as
+`False`, zero and empty sequences all pass `some?`.
+
+```clojure input expression
+;; input expression
+(and (nil? previous) (some? current))
+```
+```python output
+# output
+((previous is None) and (current is not None))
+```
+
 ## Sequences and comprehensions
 
 Write `()` for an empty tuple, `(x,)` for a singleton and `(x, y)` for

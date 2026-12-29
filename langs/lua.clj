@@ -44,6 +44,8 @@
   (merge s/expressions
     {'not= (common/binary "~=")
      'and (common/infix "and") 'or (common/infix "or")
+     'nil? #(str "(" (expr %) " == nil)")
+     'some? #(str "(" (expr %) " ~= nil)")
      'not #(str "(not " (expr %) ")")
      'if choice
      'str concat-text
