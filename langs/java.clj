@@ -139,6 +139,8 @@
     {'str (fn [& parts]
             (let [xs (if (string? (first parts)) parts (cons "" parts))]
               (if (next xs) (str "(" (str/join " + " (map expr xs)) ")") (expr (first xs)))))
+     'nil? #(str "(" (expr %) " == null)")
+     'some? #(str "(" (expr %) " != null)")
      'new construct
      'new-proxy new-proxy
      'call method-call

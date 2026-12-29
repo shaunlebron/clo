@@ -126,6 +126,8 @@
      'str (fn [& parts] (common/string-template #(str "${" (expr %) "}") parts))
      'if (fn [test yes no] (str "(if (" (expr test) ") " (expr yes) " else " (expr no) ")"))
      'is #(str "(" (expr %1) " is " (type-name %2) ")")
+     'nil? #(str "(" (expr %) " == null)")
+     'some? #(str "(" (expr %) " != null)")
      '=== (common/binary "===") '!== (common/binary "!==")
      (symbol "?:") (common/binary "?:")
      'bit-and (common/binary "and") 'bit-or (common/binary "or")

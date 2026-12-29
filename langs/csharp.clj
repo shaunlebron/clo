@@ -196,6 +196,8 @@
           (reduce (fn [left x] (str "(" left " + " (expr x) ")"))
                   (binary "+" a b) more))
      '- (fn ([x] (str "(-" (expr x) ")")) ([a b] (binary "-" a b)))
+     'nil? #(str "(" (expr %) " is null)")
+     'some? #(str "(" (expr %) " is not null)")
      'not #(str "(!" (expr %) ")")
      'bit-not #(str "(~" (expr %) ")")
      'cs/inc #(str (expr %) "++")

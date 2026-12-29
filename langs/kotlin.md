@@ -102,6 +102,18 @@ Use `str` to insert an expression into text.
 "Total: ${(x + y)}"
 ```
 
+Use `nil?` and `some?` on nullable values. Both emit direct comparisons
+with `null`, so Kotlin can smart cast a stable binding in the branch.
+
+```clojure input expression
+;; input expression
+(and (nil? previous) (some? current))
+```
+```kotlin output
+// output
+((previous == null) && (current != null))
+```
+
 ## Classes and interfaces
 
 List implemented interfaces after a colon. Mark implementations with

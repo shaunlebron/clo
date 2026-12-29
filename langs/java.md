@@ -108,6 +108,17 @@ before Java can add the first two numbers.
 ("" + x + y)
 ```
 
+Use `nil?` and `some?` on references. Both compare directly with `null`.
+
+```clojure input expression
+;; input expression
+(and (nil? previous) (some? current))
+```
+```java output
+// output
+((previous == null) && (current != null))
+```
+
 ## Control flow
 
 Use `(decl [x = value])` for an inferred local or `(decl [x: int | final = value])`

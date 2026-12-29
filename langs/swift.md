@@ -87,6 +87,18 @@ func next(n: Int) -> Int {
 }
 ```
 
+Use `nil?` and `some?` to test whether an optional holds a value.
+An optional containing `false` passes `some?`.
+
+```clojure input expression
+;; input expression
+(and (nil? previous) (some? current))
+```
+```swift output
+// output
+((previous == nil) && (current != nil))
+```
+
 ## Argument labels and access paths
 
 Keywords label the following argument. The same rule covers constructors, ordinary functions and dotted method calls.

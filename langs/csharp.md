@@ -160,6 +160,18 @@ FlexPrepare(id, out frame)
 string.Concat(new object[] { "Total: ", (x + y) })
 ```
 
+Use `nil?` and `some?` to test for null without invoking overloaded equality
+operators. The `is not null` pattern requires C# 9 or later.
+
+```clojure input expression
+;; input expression
+(and (nil? previous) (some? current))
+```
+```csharp output
+// output
+((previous is null) && (current is not null))
+```
+
 ## Statements
 
 Write each C# conditional directive separately with `##(...)`. Use

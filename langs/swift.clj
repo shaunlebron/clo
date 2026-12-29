@@ -785,6 +785,8 @@
                  'swift/short short-closure 'if if-value
                  'str (fn [& parts]
                         (common/string-template #(if (nil? %) "nil" (str "\\(" (expr %) ")")) parts))
+                 'nil? #(str "(" (expr %) " == nil)")
+                 'some? #(str "(" (expr %) " != nil)")
                  '=== (common/binary "===") '!== (common/binary "!==")
                  'is (fn [x t] (str "(" (expr x) " is " (swift-type t) ")"))})
  :statements
