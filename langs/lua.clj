@@ -7,6 +7,54 @@
             [clojure.string :as str]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
+;; Patterns
+;;——————————————————————————————————————————————————————————————————————————————
+
+(def regex-escapes
+  {"\\d" "%d" "\\D" "%D" "\\s" "%s" "\\S" "%S"
+   "\\w" "[%w_]" "\\W" "[^%w_]"
+   "\\n" "\n" "\\r" "\r" "\\t" "\t"})
+
+(defn pattern-atom [token loc]
+  (cond
+    (regex-escapes token) (regex-escapes token)
+    ;; Lua's dot also matches line breaks.
+    (= token ".") "[^\r\n]"
+    (re-matches #"\[\^?(?:[A-Za-z0-9_ ](?:-[A-Za-z0-9])?)++\]" token)
+    (do
+      (doseq [[_ a b] (re-seq #"(.)-(.)" token)]
+        (when (pos? (compare a b)) (reader/fail loc "Descending regex range")))
+      token)
+    (re-matches #"\\[.*+?^$()\[\]-]" token) (str "%" (subs token 1))
+    (re-matches #"\\[\\/\"{}|]" token) (subs token 1)
+    (#{"%" "-"} token) (str "%" token)
+    (re-matches #"[ -~&&[^|(){}\[\]^$\\]]" token) token
+    :else (reader/fail loc (str "Unsupported Lua regex token " token))))
+
+(defn read-regex [_ text loc]
+  (when (str/starts-with? text "(?")
+    (reader/fail loc "Lua patterns do not support regex modifiers or special groups"))
+  ;; A Lua repetition applies to exactly one character class.
+  (loop [[token & more] (re-seq #"(?s)\\.|\[[^\]\\]*\]|." text)
+         out (StringBuilder.)
+         repeatable? false]
+    (cond
+      (nil? token) (reader/->NativeString "" (str out))
+      (or (and (= token "^") (zero? (.length out)))
+          (and (= token "$") (empty? more)))
+      (recur more (.append out token) false)
+      (#{"*" "+" "?"} token)
+      (if repeatable?
+        (recur more (.append out token) false)
+        (reader/fail loc (str "Unexpected Lua regex quantifier " token)))
+      :else (recur more (.append out (pattern-atom token loc)) true))))
+
+(defn literal [x]
+  (if (reader/native-string? x)
+    (expr (:text x))
+    (s/literal "nil" "{" "}" #(str "[" %1 "] = " %2) x)))
+
+;;——————————————————————————————————————————————————————————————————————————————
 ;; Tables and methods
 ;;——————————————————————————————————————————————————————————————————————————————
 
@@ -106,13 +154,13 @@
                              (and global? (= scope :module))))
               "Expected an initialized Lua binding" *form*)
        (bind (if global? "" "local ") (some #{:const} mods) target value)))
-   :readers {"(" read-parens :group-commas {"(" ::reader/comma}}
+   :readers {"#\"" read-regex "(" read-parens :group-commas {"(" ::reader/comma}}
    :reader-errors {'lua/values "Use (x, y) for multiple Lua values"
                    'clothe/values "Use commas between values"}
    :call call
    :comment "--"
    :binding s/names
-   :literal (partial s/literal "nil" "{" "}" #(str "[" %1 "] = " %2))
+   :literal literal
    :expressions expressions
    :module {'defn declaration}
    :statements

@@ -8,6 +8,7 @@ default. Use `| global` for callbacks the host looks up by name.
 ## Table of Contents
 
 - [Tables and methods](#tables-and-methods)
+- [Patterns](#patterns)
 - [Functions and callbacks](#functions-and-callbacks)
 - [Iteration](#iteration)
 
@@ -59,6 +60,42 @@ camera:Apply(camera.pitch)
 -- output
 ((previous == nil) and (current ~= nil))
 ```
+
+## Patterns
+
+Use `#"..."` for the shared pattern grammar. Clothe translates it to a Lua
+string at compile time. Ordinary strings keep Lua's own pattern syntax.
+For example, `"%b()"` matches balanced parentheses. To search for literal
+text, pass `true` as the fourth argument to `string.find`.
+
+```clojure input
+;; input
+(string.match text #"^\w+\s+\d+%$")
+(string.find text #"\r?\n")
+(string.match text #"[a-z]+-\d+\.")
+(string.match text "%b()")
+(string.find text "." 1 true)
+```
+```lua output
+-- output
+string.match(text, "^[%w_]+%s+%d+%%$")
+string.find(text, "\r?\n")
+string.match(text, "[a-z]+%-%d+%.")
+string.match(text, "%b()")
+string.find(text, ".", 1, true)
+```
+
+Use this subset for ASCII text. Lua matches bytes and uses the current
+locale for character classes.
+
+- `\d`, `\s` and `\w` and their uppercase complements map to Lua classes.
+  `\w` includes the underscore. A dot excludes CR and LF.
+- Use `\r`, `\n`, `\t` and backslash escapes for regex punctuation.
+- Bracket sets support letters, digits, underscores, spaces, ranges and
+  leading `^` for negation.
+- Use `^` at the start, `$` at the end and `*`, `+` or `?` on a single atom.
+  Groups, modifiers, alternation and counted or lazy repetitions are
+  unsupported.
 
 ## Functions and callbacks
 

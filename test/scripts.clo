@@ -21,3 +21,12 @@
      (decl [quoted | const = #"^\"a\/b\"$"])
      (when (not (quoted.test "\"a/b\""))
        (throw (new Error "Expected escaped quotes and slash")))])
+
+#?@(:lua
+    [(assert (= (string.match "id_1 42%" #"^\w+\s+\d+%$") "id_1 42%"))
+     (assert (= (string.match "a-1." #"^[a-z]-\d+\.$") "a-1."))
+     (assert (= (string.match "x\r\n" #"\r?\n") "\r\n"))
+     (assert (= (string.match "x\n" #"\r?\n") "\n"))
+     (assert (not (string.match "\n" #".")))
+     (assert (= (string.match "(a(b))" "%b()") "(a(b))"))
+     (assert (= (string.match "%d" #"%d") "%d"))])

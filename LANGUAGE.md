@@ -90,6 +90,25 @@ dialects. The compiler would accept either spelling, with the formatting
 guide calling for `:in` only on typed bindings. Shaun is still weighing
 the change. For now, keep the comma.
 
+### Pattern literals
+
+Clojure's `#"..."` marks a pattern and preserves its backslashes. Like
+`defn`, it gives a familiar grammar to a role that several targets share.
+[JavaScript](langs/javascript.md#regular-expressions) has a regex literal.
+[Lua](langs/lua.md#patterns) takes patterns as ordinary strings, so there
+is no native literal syntax to displace. Even in a Lua-only file, the
+prefix tells the reader which grammar to use.
+
+For example, `#"\d+"` asks Clothe to express a run of digits in the target's
+pattern language. Lua receives `"%d+"`. An ordinary string passes through
+unchanged, so Lua's own `"%b()"` remains available for balanced parentheses.
+The caller still chooses the matching function and how to use its result.
+
+Each target opts in to the patterns it can express directly. Lua rejects
+alternation and inline flags at compile time. It keeps its byte indexing
+and locale rules. Where those differences matter, choose a native pattern
+in a reader conditional. Clothe adds no matching engine.
+
 ### Types and access
 
 [Sqwift’s syntax vectors][sq-types] build on Schema’s `:-`. Shaun proposed

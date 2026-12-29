@@ -289,6 +289,10 @@
     (doseq [source ["#\"open" "#\"a\nb\"" "#\"(?ii)x\"" "#\"(?x)x\"" "#\"*x\""]]
       (assert (try (compiler/read-forms source :js) false
                    (catch clojure.lang.ExceptionInfo _ true)) source))
+    (doseq [pattern ["a|b" "(?m)^a" "(ab)" "a{2}" "\\b" "\\1" "a*?" "?x"
+                     "x^" "$x" "[z-a]" "[a" "[]" "[\\s]" "é+"]]
+      (assert (try (compiler/read-forms (str "#\"" pattern "\"") :lua) false
+                   (catch clojure.lang.ExceptionInfo _ true)) pattern))
     (doseq [kind (keys runtimes)
             bad (cond-> ["(var n 1)"
                          "(defn foo [x] (let [a x] (visit a) a))" "(defn foo [] (doseq [x] (run)))"
@@ -298,7 +302,8 @@
                            :lua "(defn bad [] (await (run)))"
                            :js "(defn bad [] (py/slice a 0 1))"
                            :py "(defn bad [] (lua/call x .read))")]
-                  (not= kind :js) (conj "(defn bad [] (var n 1) n)" "(f #\"abc\")"))]
+                  (not= kind :js) (conj "(defn bad [] (var n 1) n)")
+                  (= kind :py) (conj "(f #\"abc\")"))]
       (assert (try (compiler/compile-source (compiler/dialect kind) bad) false
                    (catch clojure.lang.ExceptionInfo _ true))
               [kind bad]))))
