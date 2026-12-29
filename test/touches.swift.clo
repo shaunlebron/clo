@@ -16,7 +16,7 @@
       self :selector (selector NSTouchesView/onWakeNote [:note])
       :name NSWorkspace.didWakeNotification :object nil))
 
-  @objc (onWakeNote [note: NSNotification]
+  (onWakeNote | @objc [note: NSNotification]
     (DispatchQueue.main.async :execute
       (fn []
         (set! self.allowedTouchTypes [])

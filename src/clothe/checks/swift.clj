@@ -33,8 +33,7 @@
      (repeat (set! n (+ n 1)) :while (< n 3))
      n)
    (decl [names: [Words] = ['(\"one\" \"two\") (:first \"three\", :last \"four\")]])
-   @discardableResult
-   (defn greeting: String [_ key: String]
+   (defn greeting: String | @discardableResult [_ key: String]
      (decl [table: {String Words} | let = {\"pair\" (get names 0)}])
      (decl [(a, b) | let = (get-in table [key ! .self])])
      (+ a b))
@@ -121,12 +120,12 @@
                     (spec/blocks path))]
     (assert cross)
     (let [emit #(compiler/compile-source swift %)
-          source "@(available iOS 17.0 *) @discardableResult (defn ready: Bool [] true)"
+          source "(defn ready: Bool | @(available iOS 17.0 *) @discardableResult [] true)"
           [form] (reader/read-forms {:swift swift} source :swift)]
       (assert (= 'defn (first form)))
-      (assert (= 2 (count (:clothe.swift/attributes (meta form)))))
+      (assert (= 2 (count (filter reader/modifier-annotation? form))))
       (assert (str/starts-with? (emit source) "@available(iOS 17.0, *) @discardableResult func ready() -> Bool"))
-      (assert (str/includes? (emit "(defclass X [] @MainActor (run | final public async throws []))")
+      (assert (str/includes? (emit "(defclass X [] (run | @MainActor final public async throws []))")
                              "@MainActor final public func run() async throws {}"))
       (assert (str/includes? (emit "(defprotocol P (init | async throws []) (run | async throws []))")
                              "init() async throws\n  func run() async throws\n"))
@@ -134,11 +133,11 @@
                                 "nonisolated(unsafe) func f()"))
       (assert (str/includes? (emit "(defprotocol P (run | rethrows [f: (fn: Void [:throws])]))")
                              "func run(f: () throws -> Void) rethrows"))
-      (assert (= (emit "(defclass View [] @objc (draw | override [_ r: NSRect]))")
-                 (emit "(defclass View [] (@objc draw | override [_ r: NSRect]))")))
+      (assert (str/includes? (emit "(defclass View [] (draw | @objc override [_ r: NSRect]))")
+                             "@objc override func draw(_ r: NSRect)"))
       (assert (str/includes? (emit "(defn f [_ cb: @(convention c) (fn: Void [Int32])])")
                              "@convention(c) (Int32) -> Void"))
-      (assert (str/includes? (emit "(defstruct X [@State n: Int | private var = 0])")
+      (assert (str/includes? (emit "(defstruct X [n: Int | @State private var = 0])")
                              "@State private var n: Int = 0"))
       (assert (= "struct Settings {\n  static let n: Int = limit\n  var enabled: Bool = false\n}\n"
                  (emit "(defstruct Settings [n: Int | static = limit, enabled: Bool | var = false])")))
@@ -162,7 +161,7 @@
         (let [declaration (str "(defclass X [n: Int | (" level " set) var])")]
           (assert (str/includes? (emit declaration) (str level "(set) var n: Int")))
           (assert (= (emit declaration) (emit (str/replace declaration ":(" ": ("))))))
-      (assert (str/includes? (emit "(defclass X [@State n: Int | (private set) var = 0])")
+      (assert (str/includes? (emit "(defclass X [n: Int | @State (private set) var = 0])")
                              "@State private(set) var n: Int = 0"))
       (assert (str/includes? (emit "(defclass X [owner: X | (unowned unsafe)])")
                              "unowned(unsafe) let owner: X"))

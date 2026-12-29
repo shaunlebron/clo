@@ -322,8 +322,8 @@ share one translation. Check binding restrictions separately. Clothe
 omits destructuring defaults so every pattern can also construct a value.
 
 Reader forms are local to a language. In Objective-C, `#[obj :draw]` is a
-message. In [C#](langs/csharp.md), `#[Serializable]` attaches an attribute
-to the following declaration. Both can use the same bracket reader because
+message. In [C#](langs/csharp.md), `(defclass Data | #[Serializable])`
+uses brackets for an attribute. Both can use the same bracket reader because
 the active language supplies the interpretation. Within a reader conditional,
 use the language of that branch. A plain vector retains its usual meaning.
 
@@ -336,18 +336,24 @@ dispatch prefix in the dialect’s `:prefixes` map. In C,
 Whitespace before a delimiter should never change the operator’s meaning.
 
 **Use special reader forms to group annotations with their target.**
-Prefer a dedicated reader form that preserves the native marker, such
-as Swift's `@objc` or C# `#[In]`. It consumes the annotation
-and attaches it as metadata to the next target, producing one form.
-When a prefix would be ambiguous, use one enclosing form for
-the annotation and its target. Proximity or indentation alone is ambiguous.
+Preserve the native marker, such as Swift's `@objc` or C# `#[In]`.
+Where a prefix belongs to the next form, attach ordered metadata to
+that form. For example, Swift's `@escaping` belongs to the function type
+in `handler: @escaping (fn: Void [Int])`.
 
-Attach a declaration attribute to the whole declaration and a field or
-parameter attribute to that individual binding. Stack annotations in source
-order and reject dangling prefixes. In [Swift](langs/swift.md#fragment-emission),
-`@objc (draw | override [_ rect: NSRect] ...)` keeps the attribute on the
-method and the modifier inside it. A type attribute such as `@escaping`
-belongs to the following function type.
+In Java, Kotlin, Swift and C#, put declaration annotations after `|`.
+The enclosing declaration identifies the target. In
+`(draw | @objc override [_ rect: NSRect] ...)`, `@objc` applies to
+the method. Attaching it to `override` would lose it if a substitution
+removed that word. Give each annotation its own position in the list
+and store its payload as metadata so substitutions leave it intact.
+Preserve the order of annotations and ordinary modifiers for the native
+compiler to check. Reject declaration prefixes so a misplaced annotation
+cannot silently disappear.
+
+In C and its native dialects, `__declspec` and `__attribute__` already
+look like calls. A list after `|` groups the name and arguments and
+preserves its position among specifiers without a reader prefix.
 
 Add a symbol to the [core vocabulary](langs/_common.md#core-vocabulary)
 only when every language should reserve it. A language can implement a

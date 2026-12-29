@@ -25,17 +25,16 @@
 
 (def access #{:private :protected :internal :public})
 
-(defn modifiers [allowed mods]
-  (check (and (every? allowed mods) (= (count mods) (count (set mods)))
-              (<= (count (filter access mods)) 1)
-              (<= (count (filter #{:final :open :abstract} mods)) 1))
-         "Invalid Kotlin modifiers" *form*)
-  (syntax/modifier-prefix (remove #{:val :var} mods)))
+(defn annotation [a]
+  (str "@" (if (seq? a) (expr a) (common/variable a))))
 
-(defn annotations [x separator]
-  (apply str
-    (for [[_ a] (::common/annotations (meta x))]
-      (str "@" (if (seq? a) (expr a) (common/variable a)) separator))))
+(defn modifiers [allowed entries]
+  (let [mods (syntax/modifier-words entries)]
+    (check (and (every? allowed mods) (= (count mods) (count (set mods)))
+                (<= (count (filter access mods)) 1)
+                (<= (count (filter #{:final :open :abstract} mods)) 1))
+           "Invalid Kotlin modifiers" *form*)
+    (syntax/modifier-prefix entries annotation)))
 
 (defn binding-text [scope {:keys [target type mods init? value]}]
   (let [constructor? (= scope :constructor)
@@ -49,12 +48,12 @@
                   :module #{:private :internal :public :val :var :const}
                   :field (into access [:val :var :override :open :final :const :lateinit]))]
     (check (and (simple-symbol? target) (if (or param? constructor?) type (or type init?))
-                (or (not constructor?) (empty? mods) (not param?))
+                (or (not constructor?) (empty? (syntax/modifier-words mods)) (not param?))
                 (or (not (some #{:lateinit} mods)) (and mutable? type (not init?)))
                 (not (and mutable? (some #{:val :const} mods))))
            "Expected a Kotlin name and type or initializer" target)
-    (str (annotations target " ") (modifiers allowed mods)
-         (when-not param? (if mutable? "var " "val "))
+    (str (modifiers allowed mods)
+         (when-not (or param? (some #{:val :var} mods)) "val ")
          (identifier target) (when type (str ": " (type-name type)))
          (when init? (str " = " (expr value))))))
 
@@ -196,8 +195,7 @@
         decl? (or explicit?
                   (and (= owner 'definterface) (empty? forms)))]
     (check (not (and decl? (seq forms))) "Unexpected body on a Kotlin function declaration" form)
-    (str (annotations form "\n")
-         (syntax/modifier-prefix mods)
+    (str (syntax/modifier-prefix mods annotation)
          "fun " (identifier id) "(" (bindings-text :parameter params) ")"
          (when typed? (str ": " (type-name (second tail))))
          (when-not decl? (str " " (body forms))))))
@@ -230,8 +228,7 @@
            "Expected a class constructor vector" *form*)
     (check (or (not extends?) (and (not= owner 'definterface) (seq? base)))
            "Expected a superclass constructor call" *form*)
-    (str (annotations *form* "\n")
-         (modifiers (if (= owner 'defclass) (into access [:open :abstract :final]) access) mods)
+    (str (modifiers (if (= owner 'defclass) (into access [:open :abstract :final]) access) mods)
          (case owner defclass "class " defobject "object " definterface "interface ")
          (identifier id)
          (when ctor? (str "(" (bindings-text :constructor params) ")"))
@@ -251,7 +248,7 @@
  :reader-errors {'kt/annotation "Write a Kotlin annotation with @"}
  :readers {"(" common/read-case :group-commas {"(" ::reader/comma}
            :token (partial common/annotation-token 'kt/annotation "Kotlin")
-           :items (partial common/attach-annotations 'kt/annotation "Kotlin")
+           :annotations (partial common/declaration-annotations 'kt/annotation "Kotlin")
            :number read-number
            :symbol-pattern #"[?]:" :generic common/read-generic}
  :identifier variable

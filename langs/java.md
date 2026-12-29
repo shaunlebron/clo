@@ -16,9 +16,10 @@ For a fragment without `ns`, run `bb compile java fragment.java.clo`.
 
 ## Annotations and types
 
-Stack annotations before the declaration. Use `@Override` for a marker
-and `@(SuppressWarnings "deprecation")` for arguments. Field and parameter
-annotations precede the name and its modifiers. Use `<Map String [byte]>`
+Use `@Override` for a marker and `@(SuppressWarnings "deprecation")`
+for arguments. Put annotations after the pipe, as in
+`[count: int | private @Deprecated volatile]`.
+Use `<Map String [byte]>`
 for a generic type, `[int]` for an array and `<Class ?>` for a wildcard.
 
 ## Expressions and callbacks
@@ -79,15 +80,13 @@ begins. This replaces the old `:body` marker.
 ```clojure input expression
 ;; input expression
 (new-proxy Runnable []
-  @Override
-  (run: void | public [] (flush)))
+  (run: void | @Override public [] (flush)))
 ```
 
 ```java output
 // output
 new Runnable() {
-  @Override
-  public void run() {
+  @Override public void run() {
     flush();
   }
 }
@@ -193,8 +192,7 @@ Nested types use the same forms as top-level types.
    value: double | private = 0.0]
   (Meter | public [scale: double]
     (set! this.scale scale))
-  @Override
-  (run: void | public []
+  (run: void | @Override public []
     (*= value scale)))
 ```
 
@@ -206,8 +204,7 @@ public final class Meter implements Runnable {
   public Meter(double scale) {
     this.scale = scale;
   }
-  @Override
-  public void run() {
+  @Override public void run() {
     value *= scale;
   }
 }

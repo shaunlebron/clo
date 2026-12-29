@@ -149,7 +149,11 @@ Use `:constructor` for primary parameters. A parameter with `val` or
 list interfaces after the colon. Place initialization statements in
 `(init ...)`. An ordinary field vector still declares body properties.
 
-Put annotations before their targets. Write `(fn: Unit [String])` for
+Use `[ready: Boolean | @Volatile private var = false]` to keep a field
+name first. Kotlin also accepts `private @Volatile var`. Clothe preserves
+the order. Keep declaration annotations after the pipe.
+
+Write `(fn: Unit [String])` for
 a function type, `this::report` for a bound reference and `(fn [s] ...)`
 for a lambda. Its last expression supplies the value. For an anonymous
 object, pass an interface name or a superclass call to `object`.
@@ -158,12 +162,11 @@ object, pass an interface name or a superclass call to `object`.
 ;; input
 (defclass Job :constructor [report: (fn: Unit [String]) | private val]
   :extends (Thread)
-  [@Volatile message: String | private lateinit var]
+  [message: String | @Volatile private lateinit var]
 
   (init (set! message "ready"))
 
-  @Synchronized
-  (run | override []
+  (run | @Synchronized override []
     (try
       (report message)
       (catch Exception e (report (e.toString)))
@@ -184,8 +187,7 @@ class Job(private val report: (String) -> Unit) : Thread() {
     message = "ready"
   }
 
-  @Synchronized
-  override fun run() {
+  @Synchronized override fun run() {
     try {
       report(message)
     } catch (e: Exception) {

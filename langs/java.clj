@@ -21,13 +21,8 @@
 (defn comma [xs] (str/join ", " xs))
 (defn args-text [args] (str "(" (comma (map expr args)) ")"))
 
-(defn annotations [x separator]
-  (apply str
-    (for [[_ a] (::common/annotations (meta x))]
-      (str "@" (if (seq? a)
-                 (str (variable (first a)) (args-text (rest a)))
-                 (variable a))
-           separator))))
+(defn annotation [a]
+  (str "@" (if (seq? a) (str (variable (first a)) (args-text (rest a))) (variable a))))
 
 (defn read-generic [language [base & args :as items] loc]
   (if (and (simple-symbol? base) (empty? args))
@@ -47,11 +42,12 @@
     :else (check false "Expected a Java type" t)))
 
 (def access #{:public :protected :private})
-(defn modifiers [allowed mods]
-  (check (and (every? allowed mods) (= (count mods) (count (set mods)))
-              (<= (count (filter access mods)) 1))
-         "Invalid Java modifiers" mods)
-  (syntax/modifier-prefix mods))
+(defn modifiers [allowed entries]
+  (let [mods (syntax/modifier-words entries)]
+    (check (and (every? allowed mods) (= (count mods) (count (set mods)))
+                (<= (count (filter access mods)) 1))
+           "Invalid Java modifiers" mods)
+    (syntax/modifier-prefix entries annotation)))
 
 (defn bindings-text [items fields?]
   (check (vector? items) "Expected a Java binding vector" items)
@@ -70,9 +66,9 @@
                (conj lines
                  (if fields?
                    (str (syntax/field-spacing items xs (first names))
-                        (annotations (first names) "\n") head (comma (map identifier names))
+                        head (comma (map identifier names))
                         (when init? (str " = " (expr (second tail)))) ";")
-                   (comma (for [n names] (str (annotations n " ") head (identifier n)))))))))))
+                   (comma (for [n names] (str head (identifier n)))))))))))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Expressions and callbacks
@@ -170,7 +166,7 @@
 ;;——————————————————————————————————————————————————————————————————————————————
 
 (defn local [items separator]
-  (let [[mods [n & tail]] (split-with keyword? items)
+  (let [[mods [n & tail]] (split-with #(or (keyword? %) (reader/modifier-annotation? %)) items)
         typed? (= :clothe/type (first tail))
         init (if typed? (drop 2 tail) tail)]
     (check (or (= 1 (count init)) (and typed? (empty? init) (= separator " = ")))
@@ -259,8 +255,7 @@
                 (if constructor? (and (not explicit?) (= n owner)) (= :clothe/type (first tail))))
            "Expected a constructor or method signature" form)
     (check (or (not decl?) (empty? forms)) "Unexpected declaration body" form)
-    (str (annotations form "\n")
-         (syntax/modifier-prefix mods)
+    (str (syntax/modifier-prefix mods annotation)
          (when-not constructor? (str (type-name (second tail)) " "))
          (identifier n) "(" (bindings-text params false) ")"
          (when throws? (str " throws " (type-list (second more))))
@@ -283,7 +278,7 @@
         more (if extends? (drop 2 tail) tail)
         implements? (= :implements (first more))]
     (check (not (and interface? implements?)) "An interface extends other interfaces" *form*)
-    (str (annotations *form* "\n") (modifiers (into access [:abstract :static :final :strictfp]) mods)
+    (str (modifiers (into access [:abstract :static :final :strictfp]) mods)
          kind " " (identifier n)
          (when extends? (str " extends " ((if interface? type-list type-name) (second tail))))
          (when implements? (str " implements " (type-list (second more))))
@@ -311,7 +306,7 @@
  :reader-head-errors {'java/do-while "Use (do ... :while test)"}
  :readers {"(" common/read-case :group-commas {"(" ::reader/comma}
            :token (partial common/annotation-token 'java/annotation "Java")
-           :items (partial common/attach-annotations 'java/annotation "Java")
+           :annotations (partial common/declaration-annotations 'java/annotation "Java")
            :number read-number :generic read-generic}
  :prefixes {"@" 'java/annotation}
  :reader-errors {'java/annotation "Write a Java annotation with @"}

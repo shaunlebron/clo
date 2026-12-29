@@ -251,14 +251,14 @@ with `fnc [self | weak]`.
 
 ## Structs, classes and enums
 
-Place Swift attributes before the declaration. The reader stores them in
-order on the form. Modifiers like `| override` stay inside the declaration.
+Put Swift declaration attributes first after the pipe,
+as in `[count: Int | @MainActor private var = 0]`. Keep type attributes
+such as `@escaping` directly before the function type.
 
 ```clojure input
 ;; input
-@MainActor
-(defclass Canvas: NSView []
-  @objc (draw | override [_ dirtyRect: NSRect]
+(defclass Canvas | @MainActor : NSView []
+  (draw | @objc override [_ dirtyRect: NSRect]
     (super.draw dirtyRect)))
 ```
 
@@ -494,10 +494,9 @@ func verbose() -> Bool {
 
 Top-level Swift code may mix declarations and statements. Compile a file with
 `bb compile langs/swift.clj file.swift.clo` from the Clothe directory.
-Write `@objc (draw | override [_ rect: NSRect] ...)` for an attributed method. Use `@(name args...)`
-for attributes with arguments. The reader attaches consecutive attributes
-to the next form in source order.
-For example, `@(available iOS 17.0 *) @discardableResult (defn start: Bool [] true)`
+Write `(draw | @objc override [_ rect: NSRect] ...)` for an attributed method. Use `@(name args...)`
+for attributes with arguments.
+For example, `(defn start: Bool | @(available iOS 17.0 *) @discardableResult [] true)`
 emits both attributes before the function. The target Swift compiler checks availability, types and overloads.
 
 A simple expression `if` emits a ternary. Conditional queries work in

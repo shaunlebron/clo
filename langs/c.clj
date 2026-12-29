@@ -33,24 +33,6 @@
 ;; Reader forms
 ;;——————————————————————————————————————————————————————————————————————————————
 
-(defn attach-attributes [items]
-  (loop [xs (seq items), attrs [], out []]
-    (let [x (first xs)]
-      (cond
-        (empty? xs)
-        (do (check (empty? attrs) "Missing declaration after attribute" (first attrs)) out)
-        (and (seq? x) (= 'clothe/native-attribute (first x)))
-        (let [attr (second x)]
-          (check (and (seq? attr) (#{'__attribute__ '__declspec} (first attr)) (next attr))
-                 "Expected @(__attribute__ ...) or @(__declspec ...)" x)
-          (recur (next xs) (conj attrs (reader/inherit-spacing attr x)) out))
-        (empty? attrs) (recur (next xs) attrs (conj out x))
-        :else
-        (do (check (and (seq? x) (#{'defn 'decl 'typedef} (first x)))
-                   "Expected a native declaration after attribute" x)
-            (let [target (reader/inherit-spacing x (first attrs))]
-              (recur (next xs) [] (conj out (vary-meta target update :native-attributes #(into attrs %))))))))))
-
 (defn metadata [annotation loc]
   (cond
     (#{:dllimport :constructor} annotation) {annotation true}
@@ -649,7 +631,7 @@
 
 (def module-base
   {:typed? true
-   :specifier-strings? true
+   :specifier? string?
    :declaration (fn [_ b] (second (storage (storage-form ::types/local *form* b))))
    :members vector
    :declared-name #(when (and (seq? %) (= 'defn (first %))) (identifier (second %)))
@@ -678,13 +660,13 @@
        :conditional-directives '#{pp/include pp/import pp/when pp/if}
        :flag-condition flag-condition
        :macro-value macro-value
-       :prefixes {"#*" 'deref "#&" 'addr "@" 'clothe/native-attribute}
-       :reader-errors (assoc (:reader-errors module-base) 'clothe/native-attribute "Use @(...)")
+       :prefixes {"#*" 'deref "#&" 'addr}
+       :specifier? types/native-specifier?
        :reader-head-errors {'asm "Use (__asm__ \"...\") with one assembly string"
                             'deref "Use *p or #*(expression) to dereference a pointer"
                             'addr "Use &x or #&(expression) to take an address"}
        :readers {"(" common/read-case :group-commas {"(" ::reader/comma}
-                 :symbol read-symbol :number read-number :items attach-attributes
+                 :symbol read-symbol :number read-number
                  "##(" common/read-directive
                  "L\"" (fn [_ text _] (reader/->NativeString "L" text))}
        :identifier variable

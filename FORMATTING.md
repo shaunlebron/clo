@@ -196,25 +196,26 @@ when wrapping. See the [header example](DESIGN.md#embedding-functions-in-a-nativ
 
 ## Attributes and modifiers
 
-Place a native prefix attribute immediately before the complete form it
-describes. Keep declaration modifiers inside. If the declaration has no
-enclosing form, as with a field in a vector, prefix the field name and
-its modifiers. Keep the native marker and capitalization.
+In Kotlin, Java, Swift and C#, keep the name first in a declaration
+vector. Put declaration annotations after `|` in native order, as in
+`[socket: Socket? | @Volatile private var = nil]` or
+`[count: int | #[Obsolete] private static]`. Swift and C# require
+declaration attributes before ordinary modifiers.
 
-In Swift, group a modifier with its argument, as in
-`count: Int | (private set) var = 0`. Use one pipe for the whole group.
+When an annotation applies to just one name, give that name its own
+declaration group. In Swift, keep type attributes on their types and
+group a modifier with its argument, as in `count: Int | (private set) var = 0`.
 
 ```clojure
-@MainActor
-(defclass Canvas: NSView []
-  @objc (draw | override [_ rect: NSRect] (super.draw rect)))
+(defclass Canvas | @MainActor : NSView []
+  (draw | @objc override [_ rect: NSRect] (super.draw rect)))
 
-@(available iOS 17.0 *) @discardableResult
-(defn ready: Bool [] true)
+(defn ready: Bool | @(available iOS 17.0 *) @discardableResult [] true)
 ```
 
-In native C-family declarations, put `@(__attribute__ used noinline)` or
-`@(__declspec dllimport)` on its own line before the declaration.
+In native C-family declarations, write attribute calls directly after
+the pipe, as in `(decl size: Count | (__declspec dllimport) [])` or
+`(defn marker: void | (__attribute__ used noinline) static [] ...)`.
 Pass one literal string to `__asm__`. Preserve intentional indentation
 inside multiline strings.
 

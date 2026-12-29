@@ -59,14 +59,20 @@
 ;; A substitution or reader conditional can leave an empty modifier list.
 (defn split-modifiers [items & [extra?]]
   (if (= '| (first items))
-    (let [[mods tail] (split-with #(or (and (simple-symbol? %) (re-matches #"[A-Za-z_][\w-]*" (name %)))
+    (let [[mods tail] (split-with #(or (reader/modifier-annotation? %)
+                                       (and (simple-symbol? %) (re-matches #"[A-Za-z_][\w-]*" (name %)))
                                        (and extra? (extra? %))) (rest items))]
       (check (not= '| (first tail)) "Repeated modifier separator" items)
       [(mapv #(if (symbol? %) (keyword %) %) mods) tail])
     [[] items]))
 
-(defn modifier-prefix [mods]
-  (apply str (map #(str (name %) " ") mods)))
+(defn modifier-words [mods] (remove reader/modifier-annotation? mods))
+
+(defn modifier-prefix
+  ([mods] (modifier-prefix mods nil))
+  ([mods annotation]
+   (apply str (for [m mods]
+                (str (if (reader/modifier-annotation? m) (annotation (::reader/annotation (meta m))) (name m)) " ")))))
 
 (defn named [[id & more]]
   (check (simple-symbol? id) "Expected a declaration name before modifiers" id)
@@ -104,7 +110,7 @@
               typed? (= :clothe/type (first tail))
               t (when typed? (second tail))
               [mods init] (split-modifiers (if typed? (drop 2 tail) tail)
-                                           (when (:specifier-strings? dialect) string?))
+                                           (:specifier? dialect))
               initialized? (boolean (seq init))
               _ (check (and (seq names) (or dialect (empty? mods))
                             (or (not typed?) (and t (not (#{'= '|} t)) (not (keyword? t)))))
@@ -115,7 +121,8 @@
                            (and t (not initialized?) (every? simple-symbol? names)
                                 (apply distinct? names)))
                        "Only uninitialized names can share a type. Separate declarations with commas" items)
-              _ (check (= (count mods) (count (set mods))) "Repeated qualifier" items)]
+              words (modifier-words mods)
+              _ (check (= (count words) (count (set words))) "Repeated qualifier" items)]
         n names]
     {:mods mods :target n :type t :init? initialized? :value (second init)}))
 

@@ -645,8 +645,7 @@ int main() { return copy({limit}) != 7; }"))
     ;; wide literal while the preprocessor chooses the active header.
     (let [forms (read-forms
                   "##(include :<> \"stdint.h\")
-                   @(__declspec dllimport)
-                   (decl loadData: int [name: (* (const uint16_t))])
+                   (decl loadData: int | (__declspec dllimport) [name: (* (const uint16_t))])
                    ##(if SKIP
                        ##(include \"missing.h\")
                        ##(when ACTIVE ##(include \"path.h\")))
@@ -999,8 +998,7 @@ int main() {
           split (emit (str "(objc/interface Counter: NSObject [number: int])
                             (objc/implementation Counter " methods ")"))
           marker (emit "(decl marker: void | static [])
-                        @(__attribute__ used noinline)
-                        (defn marker: void | static []
+                        (defn marker: void | (__attribute__ used noinline) static []
                           (__asm__ :volatile \"\\n\"))")]
       (assert (= split proxy))
       (assert (str/includes? marker "__attribute__((used, noinline))"))
@@ -1095,8 +1093,7 @@ int main(void) {
         (run {} "clang" "-x" lang "-fobjc-arc" "-fsyntax-only" "-Wall" "-Werror" (str client))))
     (let [source "(ns startup.c {:outputs [:c]})
                   (decl [ready: int | static])
-                  @(__attribute__ constructor)
-                  (defn start: void | static [] (set! ready 1))
+                  (defn start: void | (__attribute__ constructor) static [] (set! ready 1))
                   (defn main: int [] (- 1 ready))"
           module (compiler/read-module source)]
       (spit client (:code (first (compiler/compile-module module "startup.c.clo" {:standalone true}))))
@@ -1543,27 +1540,29 @@ int main(void) {
 (defn native-attribute-tests []
   (doseq [kind [:c :cpp :m :mm :h]]
     (let [emit #(compiler/compile-source (compiler/dialect kind) %)
-          source "@(__attribute__ used) @(__attribute__ noinline) (defn f: int | static [] 1)"
+          source "(defn f: int | (__attribute__ used) (__attribute__ noinline) static [] 1)"
           forms (read-forms (str source " (defn g: int [] 2)") kind)]
       (assert (= 2 (count forms)))
       (assert (str/includes? (emit source) "__attribute__((used)) __attribute__((noinline)) static int f("))
       (assert (= (emit "(defn g: int [] 2)") (compiler/emit kind forms {:only #{'g}})))
       (assert (= (emit source) (compiler/emit kind forms {:only #{'f}})))
-      (assert (str/includes? (emit (str "#?@(" kind " [@(__declspec dllimport) (decl f: int [])]"
-                                        " :java [@Deprecated (defclass T)])"))
+      (assert (str/includes? (emit (str "#?@(" kind " [(decl f: int | (__declspec dllimport) [])]"
+                                        " :java [(defclass T | @Deprecated)])"))
                              "__declspec(dllimport) int f("))
-      (assert (str/includes? (emit "@(__attribute__ used) (decl [x: int | static = 1])")
-                             "__attribute__((used)) static int x = 1;"))
-      (assert (str/includes? (emit "@(__attribute__ (aligned 16)) (typedef A: int)")
+      (assert (str/includes? (emit "(decl [x: int | static (__attribute__ used) = 1])")
+                             "static __attribute__((used)) int x = 1;"))
+      (assert (str/includes? (emit "(typedef A: int | (__attribute__ (aligned 16)))")
                              "__attribute__((aligned(16))) typedef int A;"))
-      (assert (str/includes? (emit "(defn f: void [] @(__attribute__ unused) (decl [x: int = 1]))")
+      (assert (str/includes? (emit "(defn f: void [] (decl [x: int | (__attribute__ unused) = 1]))")
                              "__attribute__((unused)) int x = 1;"))
-      (doseq [bad ["@(__attribute__ used)" "@(__attribute__) (decl [x: int])"
+      (doseq [bad ["@(__attribute__ used) (decl [x: int])" "(decl [x: int | (__attribute__)])"
+                   "(decl f: int | (__declspec) [])"
                    "@(__declspec) (decl f: int [])" "@(other x) (decl [x: int])"
                    "@(__attribute__ used) (run)" "(defn f: void [] (__declspec dllimport))"
                    "(defn f: void [] (__attribute__ used))"]]
         (assert (fails? #(emit bad)) [kind bad]))))
   (doseq [kind [:metal :glsl]]
+    (assert (fails? #(compiler/compile-source (compiler/dialect kind) "(defn f: void | (__attribute__ used) [] (return))")))
     (assert (fails? #(read-forms "@(__attribute__ used) [x: float = 0.0]" kind)))))
 
 (defn reader-tests []
@@ -2243,7 +2242,7 @@ int main(void) {
       (doseq [decl ["(decl [x: int])" "(decl [x: int = 1])" "(decl [x: int | final])"]]
         (assert (str/starts-with? (java "statement" (str "(try " decl " (finally (close)))"))
                                   "try {\n") decl)))
-    (assert (= "@MainActor private var x = 1\n" (emit :swift "@MainActor (decl [x | private var = 1])")))
+    (assert (= "@MainActor private var x = 1\n" (emit :swift "(decl [x | @MainActor private var = 1])")))
     (assert (= "const int x;\n" (emit :c "(decl [x: int | const])")))
     (assert (= "API int x = 1;\nAPI y = 1;\nAPI int z = 1;\n"
                (emit :c "(decl [x | API = 1, y: API = 1, z: int | API = 1])")))
@@ -3077,6 +3076,51 @@ int main(void) {
       (assert (str/includes? (ex-message error) "(str ...)"))
       (assert (= [1 1] ((juxt :row :col) (ex-data error)))))))
 
+(defn annotation-modifier-tests []
+  (doseq [[kind old] [[:kt "(defclass X [@Volatile a: Int | private var = 0])"]
+                      [:java "(defclass X @Override (run: void []))"]
+                      [:cs "#[Obsolete] (defclass X)"]
+                      [:swift "@MainActor (defclass X [])"]
+                      [:swift "(defclass X [@State n: Int | var = 0])"]]]
+    (let [error (try (compiler/compile-source (compiler/dialect kind) old) nil
+                     (catch Exception e e))]
+      (assert (and error (str/includes? (ex-message error) "after |")) old)))
+  ;; A conditional can supply an annotation and a substitution can omit the next word.
+  (let [source "#clothe {:langs [:kt :swift]
+                         :subs {access [private ,]
+                                Volatile [Other Other]}}
+                (defclass X
+                  [a: Int | #?(:kt @Volatile :swift @MainActor) access var = 0,
+                   b: Int | #?@(:kt [private @Volatile] :swift [@MainActor private]) var = 1])"
+        [kt swift] (compiler/compile-module (compiler/read-module source) "X.clo" {:standalone true})]
+    (assert (str/includes? (:code kt) "@Volatile private var a: Int = 0\n  private @Volatile var b: Int = 1"))
+    (assert (str/includes? (:code swift) "@MainActor var a: Int = 0\n  @MainActor private var b: Int = 1")))
+  (doseq [[kind input expected]
+          [[:kt "(defclass X [a: Int | @Volatile private var = 0, b: Int | @Volatile private var = 0])"
+            "@Volatile private var a: Int = 0\n  @Volatile private var b: Int = 0"]
+           [:kt "(defn f | @(Suppress \"unused\") private @Synchronized [])"
+            "@Suppress(\"unused\") private @Synchronized fun f()"]
+           [:java "(defclass X [a: int | private @Deprecated volatile])"
+            "private @Deprecated volatile int a;"]
+           [:java "(defclass X (f: void | @Deprecated [n: int | @Deprecated final]))"
+            "@Deprecated void f(@Deprecated final int n)"]
+           [:cs "(defclass X [a: int | #?(:cs #[Obsolete]) private static])"
+            "[Obsolete] private static int a;"]
+           [:cs "(defclass X (F: void | #[(Obsolete \"old\")] public [n: int | #[In]]))"
+            "[Obsolete(\"old\")]\n  public void F([In] int n)"]
+           [:swift "(defclass X [n: Int | @MainActor (private set) var = 0])"
+            "@MainActor private(set) var n: Int = 0"]
+           [:swift "(defn f | @MainActor private async throws [_ cb: @escaping (fn: Void [])])"
+            "@MainActor private func f(_ cb: @escaping () -> Void) async throws"]
+           [:swift "(decl [n: Int | @MainActor private var = 0])"
+            "@MainActor private var n: Int = 0"]
+           ;; Leave invalid ordering visible to the target compiler.
+           [:swift "(defclass X [n: Int | private @MainActor var = 0])"
+            "private @MainActor var n: Int = 0"]
+           [:cs "(defclass X [a: int | private #[A] static])" "private [A] static int a;"]]]
+    (let [code (compiler/compile-source (compiler/dialect kind) input)]
+      (assert (str/includes? code expected) [kind code]))))
+
 (defn function-modifier-tests []
   (doseq [[kinds form expected]
           [[[:c :cpp :m] "(defn reset: void [])" "void reset(void) {\n}\n"]
@@ -3118,10 +3162,9 @@ int main(void) {
                     (when (= s \"yes\") (list/add items s))))
                 #?(:kt (defclass Relay :constructor [report: (fn: Unit [String]) | private val]
                          :extends (Thread)
-                         [@Volatile line: String | private lateinit var]
+                         [line: String | @Volatile private lateinit var]
                          (init (set! line \"ready\"))
-                         @Synchronized
-                         (run | override []
+                         (run | @Synchronized override []
                            (try
                              (report line)
                              (catch Exception e (throw e))
@@ -3155,22 +3198,21 @@ int main(void) {
         (run {} "kotlinc" file "-Werror" "-include-runtime" "-d" jar)
         (assert (= "21$\n" (:out (run {} "java" "-jar" jar)))))))
   (let [src "#clothe {:langs [:java :kt]}
-             #?(:java (defclass A [@Deprecated n: int])
+             #?(:java (defclass A [n: int | @Deprecated])
                 :kt (defclass A :constructor [n: Int | private val]
-                      [@Volatile ready | var = false]
+                      [ready | @Volatile var = false]
                       (init (set! ready (> n 0)))
-                      @Synchronized @(Suppress \"unused\")
-                      (read: Int [] (return n))))"
+                      (read: Int | @Synchronized @(Suppress \"unused\") [] (return n))))"
         [java kt] (compiler/compile-module (compiler/read-module src) "A.clo" {:standalone true})]
     (assert (str/includes? (:code java) "@Deprecated"))
     (assert (str/includes? (:code kt) "@Volatile var ready = false"))
-    (assert (str/includes? (:code kt) "@Synchronized\n  @Suppress(\"unused\")\n  fun read")))
+    (assert (str/includes? (:code kt) "@Synchronized @Suppress(\"unused\") fun read")))
   (let [emit #(compiler/compile-source (compiler/dialect :kt) %)]
     (doseq [bad ["0ul" "1Lu" "2uu" "3.0u" "4e2U" "0b2u" "0x_FFu" "1_u" "01u"]]
       (assert (fails? #(emit (str "(decl [n = " bad "])"))) bad))
     (assert (str/includes? (emit "(defclass C (init [] (print this::init)))") "fun init()"))
     (assert (= "public external fun read(): Int\n" (emit "(decl read: Int | public external [])")))
-    (assert (= "@Test\ncustom fun reset()\n" (emit "@Test (decl reset | custom [])")))
+    (assert (= "@Test custom fun reset()\n" (emit "(decl reset | @Test custom [])")))
     ;; The Kotlin compiler diagnoses an expect implementation. Clothe preserves the body.
     (assert (= "expect fun reset() {}\n" (emit "(defn reset | expect [])")))
     (assert (= "actual fun reset() {}\n" (emit "(defn reset | actual [])")))
@@ -3227,11 +3269,11 @@ int main(void) {
 
 (defn csharp-tests []
   (let [emit #(compiler/compile-source (compiler/dialect :cs) %)
-        text (emit "#[A] #[B C] (defclass X
+        text (emit "(defclass X | #[A] #[B C]
                       [a b: int | readonly]
-                      (F: void | static [#[Out] x: [byte], y: (ref Y) | scoped]
+                      (F: void | static [x: [byte] | #[Out], y: (ref Y) | scoped]
                         (yield :break)))")
-        mixed "#?@(:cs [#[A] (defclass X [])] :m [#[obj :draw]] :py [(get a #[: 1:4])])"]
+        mixed "#?@(:cs [(defclass X | #[A] [])] :m [#[obj :draw]] :py [(get a #[: 1:4])])"]
     (assert (str/includes? text "[A]\n[B, C]\nclass X"))
     (let [code (emit "#?(:cs (defclass T [p: [float,], q: [float , ,], r: [[int]], s: [[int,]]])
                          :js (decl [a | let = [1, , 3]]))")]
@@ -3267,7 +3309,7 @@ int main(void) {
                         (cs/for [(decl [y: long = 0]) (< y rows) (cs/inc y)]
                           (cs/for [(decl [x: int = 0]) (< x data.Length) (cs/inc x)]
                             (Visit x y)))))")))
-    (assert (= (emit "#[A] (defclass X [])") (emit mixed)))
+    (assert (= (emit "(defclass X | #[A] [])") (emit mixed)))
     (assert (= '((objc/send obj :draw)) (read-forms mixed :m)))
     (assert (= "a[:, 1:4]\n" (compiler/compile-source (compiler/dialect :py) mixed)))
     (let [code (emit "(defclass Hooks | abstract partial
@@ -3420,6 +3462,7 @@ int main(void) {
   (spec-tests dir)
   (post-test-loop-tests)
   (iteration-tests)
+  (annotation-modifier-tests)
   (function-modifier-tests)
   (method-call-tests)
   (css-tests)

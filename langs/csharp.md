@@ -17,8 +17,9 @@ The return type follows the method name.
 
 ## Attributes and numbers
 
-`#[...]` attaches one C# attribute group to the following declaration or
-parameter. Stacked groups retain their order. Attributes describe metadata
+Put C# attribute groups first after the pipe, as in
+`[count: int | #[Obsolete] private static]`. Stacked groups retain their
+order. Attributes describe metadata
 for any consumer, including Unity, analyzers and native interop. `#[Out]`
 describes marshaling. Only the parameter mode `(out T)` requires `out` at
 the call site.
@@ -35,8 +36,7 @@ In array types, each comma adds a dimension. Nest vectors for jagged arrays.
 ;; input
 (defclass Sample
   [width height: int | readonly, pixels: [float,,]]
-  #[(DllImport "Camera")]
-  (decl Read: void | static extern [#[In] data: [byte], frame: (out Frame)]))
+  (decl Read: void | #[(DllImport "Camera")] static extern [data: [byte] | #[In], frame: (out Frame)]))
 ```
 ```csharp output
 // output

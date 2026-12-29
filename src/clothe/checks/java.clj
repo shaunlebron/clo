@@ -15,9 +15,7 @@
      (decl next: int | abstract [n: int]))
    (defclass Callbacks | public final :extends Base
      (Callbacks | private [] (super 1))
-     @Override
-     @(SuppressWarnings \"unused\")
-     (next: int [n: int | final] (return (+ offset (abs n))))
+     (next: int | @Override @(SuppressWarnings \"unused\") [n: int | final] (return (+ offset (abs n))))
      (main: void | public static [args: [String]]
        (decl [n: int = 1])
        (when (not (call (str (java/inc n) (java/inc n) \":\" n) .equals \"12:3\"))
@@ -26,13 +24,11 @@
        (decl [base: Base =
          (new-proxy Base [(+ 1 2)]
            [step: int | private final = 2]
-           @Override
-           (next: int | public [n: int] (return (+ offset step n))))])
+           (next: int | @Override public [n: int] (return (+ offset step n))))])
        (when (not= (base.next 4) 9) (throw (new AssertionError)))
        (decl [listener: Runnable =
          (new-proxy Runnable []
-           @Override
-           (run: void | public []
+           (run: void | @Override public []
              (synchronized values
                (dotimes [i values.length]
                  (set! values i (call (new Callbacks) .next i))))))])
@@ -55,23 +51,23 @@
         swift (compiler/load-language "swift")
         dialects (assoc compiler/dialects :swift swift)
         emit #(compiler/compile-source java %)
-        source "#?@(:java [@Deprecated (defclass A)] :swift [@MainActor (defclass B [])])"
+        source "#?@(:java [(defclass A | @Deprecated)] :swift [(defclass B | @MainActor [])])"
         forms #(reader/read-forms dialects source %)
         code (emit callbacks)]
     (assert (= 1 (count (forms :java))))
     (assert (= (emit "(defclass X (f: void [] (case n [1 2] (break))))")
                (emit "#?(:java (defclass X (f: void [] (case n 1, 2 (break)))) :js (decl [a | let = [1,,2]]))")))
-    (assert (= "@Deprecated\nclass A {}\n" (compiler/compile-forms java (forms :java))))
+    (assert (= "@Deprecated class A {}\n" (compiler/compile-forms java (forms :java))))
     (assert (= "@MainActor class B {}\n" (compiler/compile-forms swift (forms :swift))))
-    (assert (str/includes? code "@Override\n  @SuppressWarnings(\"unused\")\n  int next(final int n)"))
+    (assert (str/includes? code "@Override @SuppressWarnings(\"unused\") int next(final int n)"))
     (assert (str/includes?
-              (emit "(defclass Data [@Deprecated items: <Map String <List [byte]>> | private volatile]
-                       (accept: void [@Deprecated t: <Class ?>]))")
-              "@Deprecated\n  private volatile Map<String, List<byte[]>> items;\n  void accept(@Deprecated Class<?> t)"))
+              (emit "(defclass Data [items: <Map String <List [byte]>> | @Deprecated private volatile]
+                       (accept: void [t: <Class ?> | @Deprecated]))")
+              "@Deprecated private volatile Map<String, List<byte[]>> items;\n  void accept(@Deprecated Class<?> t)"))
     (assert (str/includes? (emit "(defclass X
                                      ;; callback
-                                     @Override (run: void [] (send (char \"/\") 10_000 0.35f)))")
-                           "class X {\n  @Override\n  void run() {\n    send('/', 10_000, 0.35f);"))
+                                     (run: void | @Override [] (send (char \"/\") 10_000 0.35f)))")
+                           "class X {\n  @Override void run() {\n    send('/', 10_000, 0.35f);"))
     (assert (= "interface Hooks {\n  void run();\n  default void reset() {}\n  static void init() {}\n  private void log() {}\n}\n"
                (emit "(definterface Hooks
                         (run: void [])

@@ -9,17 +9,6 @@
 ;; Attributes and numbers
 ;;——————————————————————————————————————————————————————————————————————————————
 
-(defn attach-attributes [items]
-  (loop [xs (seq items), groups [], out []]
-    (let [x (first xs)]
-      (cond
-        (not xs) (do (check (empty? groups) "Missing attribute target" groups) out)
-        (::group x) (recur (next xs) (conj groups (reader/inherit-spacing (::group x) x)) out)
-        (or (empty? groups) (keyword? x)) (recur (next xs) groups (conj out x))
-        :else
-        (do (check (or (seq? x) (symbol? x)) "Invalid attribute target" x)
-            (recur (next xs) [] (conj out (vary-meta (reader/inherit-spacing x (first groups)) assoc ::attrs groups))))))))
-
 (defn read-number [_ text loc]
   (or (reader/number-value text loc)
       (when (re-matches #"(?i)[+-]?(?:(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?[fdm]?|(?:0x[\da-f]+|\d+)(?:ul?|lu?))" text)
@@ -39,7 +28,7 @@
           (when (empty? items) (reader/fail loc "Empty attribute group"))
           {::group items})
    "##(" (fn [_ items _] (cons 'cs/directive items))
-   :items attach-attributes
+   :annotations (partial reader/declaration-annotations ::group)
    :number read-number})
 
 (defn path [x]
@@ -63,24 +52,29 @@
 
 (defn args-text [args] (str "(" (comma (map expr args)) ")"))
 
-(defn attributes [x separator]
-  (apply str
-    (for [group (::attrs (meta x))]
-      (str "[" (comma (for [a group]
-                        (if (seq? a) (str (path (first a)) (args-text (rest a))) (path a))))
-           "]" separator))))
+(defn attribute [group]
+  (str "[" (comma (for [a group]
+                    (if (seq? a) (str (path (first a)) (args-text (rest a))) (path a)))) "]"))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Fields and parameters
 ;;——————————————————————————————————————————————————————————————————————————————
 
-(defn modifiers [xs]
-  (doseq [x xs]
+(defn check-modifiers [xs]
+  (doseq [x (syntax/modifier-words xs)]
     (check (#{:public :private :protected :internal :abstract :async :const
               :extern :new :override :partial :readonly :sealed :static
               :unsafe :virtual :volatile :this :scoped :params} x)
-           "Unknown C# modifier" x))
-  (syntax/modifier-prefix xs))
+           "Unknown C# modifier" x)))
+
+(defn modifiers [xs]
+  (check-modifiers xs)
+  (syntax/modifier-prefix xs attribute))
+
+(defn declaration-prefix [mods]
+  (let [[attrs tail] (split-with reader/modifier-annotation? mods)]
+    (str (apply str (for [a attrs] (str (attribute (::reader/annotation (meta a))) "\n")))
+         (syntax/modifier-prefix tail attribute))))
 
 (defn parameter-type [t]
   (if (seq? t)
@@ -101,17 +95,17 @@
         (check (and (seq names) (= marker :clothe/type) t) "Expected name: Type" xs)
         (if field?
           (check (not-any? #{:this :scoped :params} mods) "Invalid field modifier" mods)
-          (check (every? #{:this :scoped :params} mods) "Invalid parameter modifier" mods))
-        (when (or init? (some #(::attrs (meta %)) names))
-          (check (= 1 (count names)) "Use one name with attributes or initializer" names))
+          (check (every? #{:this :scoped :params} (syntax/modifier-words mods)) "Invalid parameter modifier" mods))
+        (when init?
+          (check (= 1 (count names)) "Use one name with an initializer" names))
         (when init? (check (next more) "Missing initializer" more))
         (let [suffix (when init? (str " = " (expr (second more))))
               text (if field?
                      (str (syntax/field-spacing items xs (first names))
-                          (attributes (first names) "\n") prefix (type-name t) " "
+                          prefix (type-name t) " "
                           (comma (map identifier names)) suffix ";")
                      (comma (for [n names]
-                              (str (attributes n " ") prefix (parameter-type t) " "
+                              (str prefix (parameter-type t) " "
                                    (identifier n) suffix))))]
           (syntax/end-declaration items (if init? (drop 2 more) more))
           (recur groups (conj result text)))))))
@@ -129,7 +123,7 @@
 (defn query-declarations [items]
   (check (and (vector? items) (seq items)) "Expected a nonempty vector after :decl" *form*)
   (for [{:keys [target type init? value]} (syntax/bindings items)]
-    (do (check (and (simple-symbol? target) (not (::attrs (meta target))) (nil? type) init?)
+    (do (check (and (simple-symbol? target) (nil? type) init?)
                "Expected an untyped name and initializer for a LINQ let clause" items)
         (str "let " (identifier target) " = " (expr value)))))
 
@@ -315,7 +309,7 @@
 
 (defn method-text [form]
   (let [decl? (syntax/decl-form? form)
-        [head [params & stmts]] (signature syntax/modifier-prefix (if decl? (rest form) form))]
+        [head [params & stmts]] (signature declaration-prefix (if decl? (rest form) form))]
     (check (vector? params) "Expected parameter vector" form)
     (check (or (not decl?) (empty? stmts)) "Unexpected declaration body" form)
     (str head "(" (bindings-text params false) ")" (if decl? ";" (str " " (body stmts))))))
@@ -326,8 +320,8 @@
     (do (check (seq? x) "Expected class member" x)
         (case (first x)
           (defclass defstruct cs/directive) (definition x)
-          prop (str (attributes x "\n") (property (rest x)))
-          (str (attributes x "\n") (method-text x))))))
+          prop (property (rest x))
+          (method-text x)))))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Modules
@@ -336,7 +330,8 @@
 (defn aggregate [kind & xs]
   (let [[n mods tail] (syntax/named xs)
         base? (= :clothe/type (first tail))]
-    (str (attributes *form* "\n") (modifiers mods) kind " " (identifier n)
+    (check-modifiers mods)
+    (str (declaration-prefix mods) kind " " (identifier n)
          (when base? (str " : " (type-name (second tail)))) " "
          (block member-text (if base? (drop 2 tail) tail)))))
 

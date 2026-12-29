@@ -6,8 +6,7 @@
    "java" "Java", "js" "JavaScript", "lua" "Lua", "py" "Python", "swift" "Swift"
    "metal" "Metal", "glsl" "GLSL"}])
 
-@(objc PreviewViewController)
-(defclass PreviewViewController | final : NSViewController QLPreviewingController
+(defclass PreviewViewController | @(objc PreviewViewController) final : NSViewController QLPreviewingController
   [titleLabel: NSTextField = (NSTextField :labelWithString ""),
    editor: NSTextView = (NSTextView)]
 

@@ -112,8 +112,33 @@
     (with-meta (handler language value loc) loc)
     (fail loc (str "Reader form " open " is unavailable in " (:id language)))))
 
-(defn read-items [language items]
-  (if-let [finish (get-in language [:readers :items])] (finish items) items))
+;; Keep an annotation's place even when a substitution removes the next modifier.
+;; Its payload is metadata, outside substitution walks.
+(defrecord ModifierAnnotation [])
+(defn modifier-annotation [x]
+  (with-meta (->ModifierAnnotation) (assoc (meta x) ::annotation x)))
+(defn modifier-annotation? [x] (instance? ModifierAnnotation x))
+
+(defn after-pipe? [items & [grouped?]]
+  (loop [[x & more] (rseq items)]
+    (cond
+      (= '| x) true
+      (or (modifier-annotation? x)
+          (and (simple-symbol? x) (not= '= x))
+          (and grouped? (grouped? x))) (recur more)
+      :else false)))
+
+(defn declaration-annotations [payload items]
+  (reduce (fn [out x]
+            (if-let [a (payload x)]
+              (do (when-not (after-pipe? out)
+                    (fail (meta x) "Put declaration annotations after |"))
+                  (conj out (modifier-annotation a)))
+              (conj out x)))
+          [] items))
+
+(defn read-items [{:keys [readers]} items]
+  (if-let [finish (:annotations readers)] (finish items) items))
 
 ;; Only the first separator selects a tuple. Later commas in calls are whitespace.
 (defn tuple-or-call [items loc first-size]
@@ -251,7 +276,7 @@
                     (into (append-item items (first selected) blanks) (rest selected))
                     items))
                 :else (append-item items (form kind token read-atom) blanks)))
-            (group [kind open start]
+            (group [kind open start & [splice?]]
               (let [close (closing open)
                     read-atom (get-in (language kind) [:readers :group-atoms open])
                     comma (or (get-in (language kind) [:readers :group-commas open])
@@ -266,9 +291,16 @@
                     (cond
                       (nil? token) (fail start (str "Unclosed " (if (= open :generic) "<" open) ", expected " close))
                       (= text ",") (recur (conj items comma))
-                      (= text close) (collection-value (language kind) open
-                                                       (read-items (language kind) items)
-                                                       (merge (span start loc) (meta items)))
+                      (= text close)
+                      ;; Attach annotations in the enclosing declaration after branch selection.
+                      (let [dialect (language kind)
+                            defer? (and (get-in dialect [:readers :annotations])
+                                        (or splice? (and (= open "#?(") (even? (count items))
+                                                         (every? keyword? (take-nth 2 items)))))]
+                        (collection-value dialect open (if defer? items (read-items dialect items))
+                                          (merge (span start loc) (meta items))))
+                      (and branch? (= open "#?@(") (= text "["))
+                      (recur (conj items (group child text loc true)))
                       (#{")" "]" "}"} text) (fail loc (str "Expected " close ", got " text))
                       :else
                       (let [target (or (when child-language (child-language open items text)) child)]

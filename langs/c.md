@@ -31,15 +31,13 @@ directive and the remaining forms supply its arguments. Shaders use the
 same spelling with their own allowed declarations and directives.
 See [Includes and macros](#includes-and-macros) for the emitted text.
 
-Place `@(__attribute__ ...)` or `@(__declspec ...)` before a native
-declaration. The prefix stays with the declaration when selecting functions
-for output. The compiler preserves the order of stacked prefixes and leaves
-the meaning of each attribute to the native compiler.
+Place `(__attribute__ ...)` and `(__declspec ...)` after the modifier pipe
+on functions, prototypes, variables and typedefs. Clothe emits these
+specifiers in order and leaves their meaning to the native compiler.
 
 ```clojure input
 ;; input
-@(__attribute__ used noinline)
-(defn marker: void | static []
+(defn marker: void | (__attribute__ used noinline) static []
   (__asm__ :volatile ""))
 ```
 
@@ -448,8 +446,7 @@ Use `defn` for a function with a body.
 ```clojure input
 ;; input
 (typedef Count: unsigned)
-@(__declspec dllimport)
-(decl size: Count [])
+(decl size: Count | (__declspec dllimport) [])
 ```
 
 ```c output

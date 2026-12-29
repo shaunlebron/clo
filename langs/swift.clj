@@ -54,19 +54,25 @@
   (or (and (symbol? x) (str/starts-with? (str x) "@"))
       (and (seq? x) (= 'swift/attribute (first x)))))
 
-;; Attach attributes in source order. Declaration keywords stay in the
-;; sequence because Swift also uses keywords as external argument labels.
+(defn grouped-modifier? [x]
+  (and (seq? x) (#{'private 'fileprivate 'internal 'package 'public 'unowned 'nonisolated} (first x))))
+
+;; Only function types take prefix attributes. Declarations use the pipe.
 (defn read-items [items]
   (loop [[x & more :as xs] (seq items), attrs [], out []]
     (cond
       (empty? xs)
-      (do (require-form (empty? attrs) "Expected a target after Swift attribute" (first attrs))
+      (do (require-form (empty? attrs) "Put declaration annotations after |" (first attrs))
           out)
-      (attribute? x) (recur more (conj attrs x) out)
-      (or (empty? attrs) (keyword? x)) (recur more attrs (conj out x))
+      (attribute? x)
+      (if (reader/after-pipe? out grouped-modifier?)
+        (recur more attrs (conj out (reader/modifier-annotation x)))
+        (recur more (conj attrs x) out))
+      (empty? attrs) (recur more attrs (conj out x))
       :else
-      (do (require-form (or (simple-symbol? x) (seq? x) (vector? x))
-                        "Expected a Swift declaration or type after attribute" x)
+      (do (require-form (or (and (seq? x) (= 'fn (first x)) (= :clothe/type (second x)))
+                            (and (vector? x) (= 'fn (first out))))
+                        "Put declaration annotations after |" (first attrs))
           (recur more [] (conj out (vary-meta (reader/inherit-spacing x (first attrs)) assoc ::attributes attrs)))))))
 
 (defn attribute [x]
@@ -178,7 +184,7 @@
         (require-form (not (and (seq? x) (= '_ value))) "Tuple binding requires a source" x)
         (recur (next values)
                (conj lines
-                     (str (if variable? "var " "let ")
+                     (str (when-not (= mode ::explicit) (if variable? "var " "let "))
                           (binding-name x)
                           (when typed? (str ": " (swift-type (second more))))
                           (when-not (= '_ value) (str " = " (expr value))))))))))
@@ -296,6 +302,8 @@
       args
       (let [prefix (cond (= x '_) "_ " (keyword? x) (str (label x) " "))
             [names t tail] (common/typed-group (if prefix more xs))
+            [mods tail] (syntax/split-modifiers tail)
+            _ (require-form (every? reader/modifier-annotation? mods) "Expected parameter attributes" xs)
             default? (= '= (first tail))]
         (require-form (not (and prefix (or (= context :closure) (next names))))
                       "Labels require an individual function parameter" params)
@@ -312,7 +320,7 @@
                                                 (and (not *auto-arg-labels?*) (= prefix (str id " "))) nil
                                                 prefix prefix
                                                 (not *auto-arg-labels?*) "_ ")]]
-                            (str external id ": " (parameter-type t)
+                            (str (syntax/modifier-prefix mods attribute) external id ": " (parameter-type t)
                                  (when default? (str " = " (expr (second tail))))))))))))
 
 (defn function [protocol? f & items]
@@ -413,26 +421,24 @@
       (= '(nonisolated unsafe) form) ::isolation
       :else (require-form false "Unknown Swift modifier or argument" form))))
 
+(defn ordered-prefix [mods]
+  (syntax/modifier-prefix
+    (map #(if (seq? %) (str (first %) "(" (second %) ")") %) mods) attribute))
+
 (defn split-modifiers [items]
-  (let [[mods tail] (syntax/split-modifiers items
-                      #(and (seq? %) (#{'private 'fileprivate 'internal 'package 'public 'unowned 'nonisolated}
-                                        (first %))))
+  (let [[mods tail] (syntax/split-modifiers items grouped-modifier?)
         flags (reduce (fn [flags x]
                         (let [k (if (seq? x) (modifier-argument x) x)]
                           (require-form (or (#{:let :var} k) (some #{k} modifier-order)) "Unknown Swift modifier" x)
                           (require-form (not (contains? flags k)) "Duplicate Swift modifier" x)
-                          (cond-> (assoc flags k (if (seq? x) x true))
-                            (::attributes (meta x))
-                            (update ::attributes concat (::attributes (meta x))))))
-                      {} mods)]
-    [flags tail]))
+                          (assoc flags k true)))
+                      {} (syntax/modifier-words mods))]
+    [(assoc flags ::prefix (ordered-prefix mods)) tail]))
 
 (defn function-modifiers [items]
   (let [[mods tail] (syntax/split-modifiers items #(= '(nonisolated unsafe) %))
-        effect? #{:async :throws :rethrows}
-        prefix (for [m mods :when (not (effect? m))]
-                 (if (seq? m) "nonisolated(unsafe)" m))]
-    [{::prefix (syntax/modifier-prefix prefix)
+        effect? #{:async :throws :rethrows}]
+    [{::prefix (ordered-prefix (remove effect? mods))
       ::effects (apply str (for [m mods :when (effect? m)] (str " " (name m))))}
      tail]))
 
@@ -444,13 +450,11 @@
     (require-form (not (and typed? (= :clothe/type (first tail)))) "Place modifiers after the type" items)
     (require-form (simple-symbol? id) "Expected a Swift declaration name" items)
     (require-form (not (or (:let flags) (:weak flags) (::ownership flags))) "Expected a stored field" items)
-    (cons (vary-meta id merge flags) (concat annotation tail))))
+    (cons (vary-meta id merge (select-keys flags [::prefix ::effects ::setter :var])) (concat annotation tail))))
 
 (defn modifiers [form id]
   (let [attrs (merge (meta form) (meta id))]
-    (str (apply str (for [x (concat (::attributes (meta form)) (::attributes (meta id)))]
-                      (str (attribute x) " ")))
-         (apply str (map #(str % " ") (:swift-attributes attrs)))
+    (str (apply str (map #(str % " ") (:swift-attributes attrs)))
          (when (:objc attrs) "@objc ")
          (when-let [attr (:attribute attrs)] (str attr " "))
          (apply str (for [k modifier-order :let [value (attrs k)] :when value]
@@ -475,11 +479,12 @@
         (recur groups
                (into lines
                  (for [x names]
-                   (let [id (vary-meta x merge flags)]
+                   (let [id (vary-meta x assoc ::prefix (::prefix flags))]
                      (require-form (not (:static (meta x))) "Use | static after the field type" x)
                      (str (when (= x (first names)) (syntax/field-spacing fields xs x))
                           (modifiers nil id)
-                          (if (:var (meta id)) "var " "let ")
+                          (when-not (or (:var flags) (:let flags))
+                            (if (:var (meta id)) "var " "let "))
                           (identifier id) ": " (swift-type t)
                           (when init? (str " = " (expr (second tail))))))))))
       lines)))
@@ -729,18 +734,19 @@
  :typed? true
  :declaration
  (fn [scope {:keys [mods target type init?] :as b}]
-   (let [access (when (= scope :module) (#{:private :fileprivate :internal :package :public} (first mods)))
-         [mode & more] (if access (next mods) mods)]
+   (let [words (syntax/modifier-words mods)
+         access (when (= scope :module) (#{:private :fileprivate :internal :package :public} (first words)))
+         [mode & more] (if access (next words) words)]
      (require-form (and (or type init?) (empty? more) (or (nil? mode) (#{:let :var} mode)))
                    "Expected a let or var binding" *form*)
      (str (modifiers *form* target)
-          (when access (str (name access) " "))
-          (apply single-binding (or mode :let)
+          (ordered-prefix mods)
+          (apply single-binding (if mode ::explicit :let)
                  (cond-> (syntax/binding-items b) (not init?) (conj '_))))))
  :identifier variable
  :literal literal
  :generic-type swift-type
- :readers {:items read-items :generic common/read-generic :token read-token
+ :readers {:annotations read-items :generic common/read-generic :token read-token
            "(" read-parens :group-commas {"(" ::reader/comma}
            "#(" read-short "##(" common/read-directive}
  :reader-errors {"pp" "Write a build condition as ##(...)" 'swift/interpolate "Use (str ...)"}

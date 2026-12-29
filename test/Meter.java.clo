@@ -19,8 +19,7 @@
   (Meter | public [weight: double]
     (set! this.weight weight))
 
-  @Override
-  (value: double | public []
+  (value: double | @Override public []
     (return average))
 
   (accept: void | private [sample: int]
@@ -38,8 +37,7 @@
 
   (defclass Total | private static final :implements [IntConsumer]
     [sum: int | private]
-    @Override
-    (accept: void | public synchronized [n: int]
+    (accept: void | @Override public synchronized [n: int]
       (+= sum n)))
 
   (main: void | public static [args: [String]] :throws [IOException]

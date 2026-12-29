@@ -43,13 +43,12 @@
 (defclass Backdrop: NSView
   [drawContent: (fn: Void [CGContext]) | var = (fn [_] (return))]
 
-  @objc (draw | override [_ dirtyRect: NSRect]
+  (draw | @objc override [_ dirtyRect: NSRect]
     (guard :let [ctx NSGraphicsContext.current?.cgContext] :else (return))
     (drawContent ctx)))
 
-@MainActor
-(defclass StatusTarget: NSObject []
-  @objc (choosePrayer [_ sender: NSMenuItem] (print sender.title)))
+(defclass StatusTarget | @MainActor : NSObject []
+  (choosePrayer | @objc [_ sender: NSMenuItem] (print sender.title)))
 
 (decl [action = (selector StatusTarget/choosePrayer [_])])
 (precondition (= (NSStringFromSelector action) "choosePrayer:"))

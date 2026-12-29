@@ -181,8 +181,8 @@
         [(vary-meta x assoc :qualifier q) (second t)])
     [x t]))
 
-(defn- split-specifiers [items]
-  (syntax/split-modifiers items string?))
+(defn native-specifier? [x]
+  (or (string? x) (and (seq? x) (#{'__attribute__ '__declspec} (first x)))))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Bindings and literal types
@@ -233,13 +233,13 @@
 ;; Only a parameter vector after the result type and modifiers marks a
 ;; prototype. Array types and vector initializers stay in storage declarations.
 (defn declaration-form [form]
-  (if (and (seq? form) (#{'defn 'decl} (first form))
+  (if (and (seq? form) (#{'defn 'decl 'typedef} (first form))
            (simple-symbol? (second form))
            (= :clothe/type (nth form 2 nil)))
     (let [[op id marker t & more] form
-          [specs args] (split-specifiers more)
-          head (if (= op 'defn) op ::prototype)]
-      (if (or (= op 'defn) (vector? (first args)))
+          [specs args] (syntax/split-modifiers more (:specifier? *dialect*))
+          head (if (= op 'decl) ::prototype op)]
+      (if (or (not= op 'decl) (vector? (first args)))
         (with-meta (list* head id marker t args) (assoc (meta form) :specifiers specs))
         form))
     form))
@@ -249,15 +249,18 @@
     (str (identifier (first x)) "(" (str/join ", " (map expr (rest x))) ")")
     (identifier x)))
 
-(defn native-attribute [[op & items]]
+(defn native-attribute [[op & items :as attr]]
+  (check (seq items) "Expected a native attribute" attr)
   (case op
     __attribute__ (str "__attribute__((" (str/join ", " (map attribute-item items)) ")) ")
     __declspec (str "__declspec(" (str/join " " (map attribute-item items)) ") ")))
 
 (defn specifiers [form]
-  (str (apply str (map native-attribute (:native-attributes (meta form))))
-       (apply str (for [x (:specifiers (meta form))]
-                    (str (if (keyword? x) (name x) (pr-str x)) " ")))))
+  (apply str (for [x (:specifiers (meta form))]
+               (cond
+                 (seq? x) (native-attribute x)
+                 (keyword? x) (str (name x) " ")
+                 :else (str (pr-str x) " ")))))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Function signatures
