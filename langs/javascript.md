@@ -9,6 +9,7 @@ the function name. The compiler adds no runtime imports.
 
 - [Modules and callbacks](#modules-and-callbacks)
 - [Objects and destructuring](#objects-and-destructuring)
+- [Regular expressions](#regular-expressions)
 - [Browser interop](#browser-interop)
 - [Loops and statements](#loops-and-statements)
 
@@ -85,6 +86,29 @@ function unpack({ x, y }, data, key) {
   const { [key]: value } = data;
   return { x, y, left, a, b, c: d, items: [head, ...tail], id, ...others, [key]: value };
 }
+```
+
+## Regular expressions
+
+Write `#"..."` for a JavaScript regex. Backslashes pass through to the
+pattern, so `\d` matches a digit. Clothe escapes bare slashes for the
+JavaScript delimiter. Use `\"` for a quote inside the pattern.
+
+Put any combination of `i`, `m` and `s` in one leading modifier group.
+JavaScript checks the rest of the pattern. Use `new RegExp` for dynamic
+patterns or other JavaScript flags.
+
+```clojure input
+;; input
+(decl [heading | const = #"(?m)^# "])
+(decl [path | const = #"(?im)^item/\d+$"])
+(decl [empty | const = #""])
+```
+```javascript output
+// output
+const heading = /^# /m;
+const path = /^item\/\d+$/im;
+const empty = /(?:)/;
 ```
 
 ## Browser interop

@@ -18,7 +18,7 @@
 ;; Only an attached name opens a generic. Leave <, <= and << as operators.
 ;; The last alternative catches stray characters at their origin.
 (defn token-pattern [atom-pattern]
-  (re-pattern (str #"\s+|,|;[^\r\n]*|[@L]?\"(?:[^\"\\]++|\\.)*+\"|[@L]?\""
+  (re-pattern (str #"\s+|,|;[^\r\n]*|[@L#]?\"(?:[^\"\\]++|\\.)*+\"|[@L#]?\""
                    #"|#\?@?\(|##?\(|#\*\*?|#&|#\[|(?<generic><)(?=[A-Za-z_])|[()\[\]{}^]|" atom-pattern "|.")))
 
 ;; Split adjacent closers in <A <B C>>. Inside ordinary lists, > remains
@@ -250,6 +250,11 @@
                         (fail loc "Keep repeated prefixes together on the name")))
                     (with-meta (list op value)
                       (span loc (or (meta value) (second token))))))
+                (str/starts-with? text "#\"")
+                (do
+                  (when (= text "#\"") (fail loc "Unclosed regex literal"))
+                  ;; The target owns regex escapes, including backslashes before quotes.
+                  (read-extension (language kind) "#\"" (subs text 2 (dec (count text))) loc))
                 (re-find #"^[@L]\"" text)
                 (read-extension (language kind) (subs text 0 2) (string-value (subs text 1) loc) loc)
                 (= text "^")

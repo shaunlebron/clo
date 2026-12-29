@@ -78,10 +78,28 @@
   (check-pattern x)
   (if (or (vector? x) (::fields x)) (expr x) (s/id x)))
 
+(defn read-regex [_ text loc]
+  (let [[prefix flags] (re-find #"^\(\?([A-Za-z-]+)\)" text)
+        pattern (subs text (count prefix))]
+    (when (and flags (not (and (re-matches #"[ims]+" flags) (apply distinct? flags))))
+      (reader/fail loc "Use each of i, m and s at most once in a leading regex modifier"))
+    (when (re-find #"[\r\n\u2028\u2029]" pattern)
+      (reader/fail loc "Escape line breaks in a JavaScript regex literal"))
+    (when (str/starts-with? pattern "*")
+      (reader/fail loc "A JavaScript regex cannot start with an unescaped *"))
+    {::regex pattern ::flags flags}))
+
+(defn regex-text [pattern flags]
+  ;; Consume escaped pairs together so only bare slashes need a backslash.
+  (let [body (if (empty? pattern) "(?:)"
+                 (str/replace pattern #"\\.|/" #(if (= % "/") "\\/" %)))]
+    (str "/" body "/" flags)))
+
 (defn literal [x]
   (cond
     (vector? x) (str "[" (s/comma (map #(if (= ::hole %) "" (element %)) x))
                      (when (= ::hole (peek x)) ",") "]")
+    (::regex x) (regex-text (::regex x) (::flags x))
     (::fields x) (object-text (::fields x))
     (nil? x) "null"
     (keyword? x) (pr-str (name x))
@@ -166,7 +184,7 @@
               "Expected a JavaScript declaration with a valid scope and initializer" *form*)
        (str (when export? "export ") (name kind) " " (binding-name target)
             (when init? (str " = " (expr value))) ";")))
-   :readers {"(" common/read-do "{" read-object
+   :readers {"#\"" read-regex "(" common/read-do "{" read-object
              "[" read-vector :group-commas {"[" ::reader/comma}}
    :literal literal
    :expressions expressions

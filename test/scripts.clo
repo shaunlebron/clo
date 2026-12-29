@@ -13,3 +13,11 @@
 #?(:js (console.log (score samples))
    :py (print (score samples))
    :lua (print (score samples)))
+
+#?@(:js
+    [(decl [entry | const = #"(?ims)^item/\d+;.+done$"])
+     (when (not (entry.test "skip\nITEM/42;\ndone"))
+       (throw (new Error "Expected a multiline match")))
+     (decl [quoted | const = #"^\"a\/b\"$"])
+     (when (not (quoted.test "\"a/b\""))
+       (throw (new Error "Expected escaped quotes and slash")))])
