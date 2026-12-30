@@ -148,6 +148,7 @@
                         (sqrt (#?(:c fmax :swift max) x 0.0)))
                       (defn native-remainder: #?(:swift Int :c int) [] (% -5 2))
                       (defn typed-division: #?(:swift Double :c double) [] (/ 5.0 2.0))
+                      (defn native-xor: #?(:swift Int :c int) [] (^ 5 3))
 " (str/replace choose ": int" ": #?(:swift Int :c int)")))
     (let [sample (:out (p/shell {:out :string :shutdown p/destroy}
                                 "bb" "--config" (str (file "bb.edn")) "compile" (str config) (str input)))]
@@ -173,7 +174,7 @@
      #define max fmax
      double mix(double a, double b, double t) { return a + (b-a)*t; }"
     "int main(void) {
-         return native_remainder() != -1 || typed_division() != 2.5 ||
+         return native_xor() != 6 || native_remainder() != -1 || typed_division() != 2.5 ||
                 width() != 7 || calls != 1 || choose(2) != 4 || choose(-2) != 2 || sum_squares(4) != 14 ||
                 loop_total() != 17 || sum_squares(-1) != 0 || positive_root(-1) != 0 ||
                 fabs(blend_latitude(1, 0.5) - (atan(sinh(1.0)) + 1)/2) > 1e-12;
@@ -188,7 +189,7 @@
      func next_index() -> Int { calls += 1; return 0 }
      typealias real = Double
      func mix(_ a: real, _ b: real, _ t: real) -> real { a + (b-a)*t }"
-    "precondition(native_remainder() == -1 && typed_division() == 2.5)
+    "precondition(native_xor() == 6 && native_remainder() == -1 && typed_division() == 2.5)
      precondition(width() == 7 && calls == 1)
      precondition(choose(x: 2) == 4 && choose(x: -2) == 2)
      precondition(loop_total() == 17)
@@ -1305,20 +1306,20 @@ int main(void) {
     (doseq [bad [":exports [missing]" ":exports [f f]" ":exports f"]]
       (assert (try (emit bad "(defn f: int [] 1)") false
                    (catch clojure.lang.ExceptionInfo _ true)) bad))
-    (doseq [bad ["(ns f.c {:outputs [:c]}) (defn ^:dllimport f: int [] 0)"
+    (doseq [bad ["(ns f.c {:outputs [:c]}) (defn f: int | (__declspec dllimport) [] 0)"
                  "(ns f.h {:outputs [:h]}) (decl [^:dllimport x: int])"
                  "(ns f.c {:outputs [:c]}) (defn ^:extern-c f: int [] 0)"
                  "(ns f.h {:outputs [:h]}) (defn f: int [^:extern-c x: int] x)"
-                 "(ns f.h {:outputs [:h]}) (defn ^:constructor f: void [] (start))"
-                 "(ns f.c {:outputs [:c]}) (defn ^:constructor f: int [] 0)"
-                 "(ns f.c {:outputs [:c]}) (defn ^:constructor f: void [x: int] (run x))"
+                 "(ns f.h {:outputs [:h]}) (defn f: void | (__attribute__ constructor) [] (start))"
+                 "(ns f.c {:outputs [:c]}) (defn f: int | (__attribute__ constructor) [] 0)"
+                 "(ns f.c {:outputs [:c]}) (defn f: void | (__attribute__ constructor) [x: int] (run x))"
                  "(ns f.c {:outputs [:c]}) (decl [^:constructor x: int | static])"
                  "(ns f.h {:outputs [:h]}) (defn f: int [^:export x: int] x)"
                  "(ns f.h {:outputs [:h]}) (defn ^:private f: int [] 1)"
                  "(ns f.h {:outputs [:h]}) (decl | extern ^:export f: int [])"
                  "(ns f.c {:outputs [:c]}) (defn ^:export f: int [] 1)"
                  "(ns f {:outputs [:h :glsl]}) (defn ^:export f: double [] 1.0)"]]
-      (assert (try (compiler/read-module bad) false
+      (assert (try (compiler/compile-module (compiler/read-module bad) "f.clo" {}) false
                    (catch clojure.lang.ExceptionInfo _ true)) bad))
     ;; A pointer to const data can be rebound without allowing stores through it.
     (spit source (str (emit "" "(decl [saved: (* (const float)) | static])
@@ -1659,7 +1660,7 @@ int main(void) {
     (assert (= '[(objc/send window :width)] (read-forms source :m))))
   (assert (= '[(objc/selector :width) (objc/send window :width)]
              (read-forms "#?@(:m [#[:width] #?(:m #[window :width] :c fallback)])" :m)))
-  (doseq [[kind source] [[:c "^{:metal \"position\"} x"]
+  (doseq [[kind source] [[:c "#[position]"]
                          [:metal "#?(:c ^{:metal \"position\"} x :metal y)"]
                          [:c "#[window :width]"] [:cpp "#[:width]"] [:c "@\"name\""]
                          [:swift "##(include \"x.h\")"] [:glsl "L\"x\""]
@@ -1698,8 +1699,8 @@ int main(void) {
     (assert (= '(objc/send (objc/send a :device) :bind (get xs i)) message))
     (assert (= {:row 2 :col 3} (select-keys (meta message) [:row :col])))
     (assert (= 5 (:col (meta (second message))))))
-  (let [[name arg data] (read-forms "^:constructor run, cam->view.x {:values [0x1f +1 -2 1e3 true false 012 -0x20]}")]
-    (assert (and (= name 'run) (:constructor (meta name)) (= 1 (:col (meta name)))))
+  (let [[name arg data] (read-forms "(^ flags 1), cam->view.x {:values [0x1f +1 -2 1e3 true false 012 -0x20]}")]
+    (assert (and (= (symbol "^") (first name)) (not (:constructor (meta name))) (= 1 (:col (meta name)))))
     (assert (= 'cam->view.x arg))
     (assert (= ["0x1f" "+1" "-2" "1e3" "true" "false" "012" "-0x20"]
                (mapv #(or (:text %) (str %)) (:values data)))))
@@ -1712,7 +1713,7 @@ int main(void) {
                         ["(objc/selector count)" 2] ["[x)" 3] ["{:x}" 1] ["{:a 1 :a 2}" 1]
                         ["\"open" 1] ["\"\\z\"" 1] ["##()" 1] ["##(foo 2)" 1]
                         ["#(include \"a.h\")" 1] ["#()" 1] ["#(foo 2)" 1]
-                        ["#pp (when A (draw))" 1] ["#=(eval 1)" 1] ["^:export" 1]
+                        ["#pp (when A (draw))" 1] ["#=(eval 1)" 1]
                         ["0x10000000000000000ULL" 1] ["18446744073709551616ULL" 1]
                         ["09ULL" 1] ["1.0ULL" 1] ["0x" 1] ["09" 1] ["-1e" 1] ["1.0ff" 1] ["1e999" 1] ["1/2" 1]]]
     (assert (try (read-forms (str "; comment\r\n" source)) false
@@ -2104,8 +2105,8 @@ int main(void) {
     (assert (str/includes? (emit metal "(defn f: void [p: \"device Pair *\"] (return))")
                            "device Pair * p"))
     (doseq [kind [:glsl :metal :h]]
-      (assert (fails? #(emit (compiler/dialect kind) "(defn ^:constructor f: void [] (return))"))))
-    (assert (str/includes? (emit c "(defn ^:constructor f: void [] (return))")
+      (assert (fails? #(emit (compiler/dialect kind) "(defn f: void | (__attribute__ constructor) [] (return))"))))
+    (assert (str/includes? (emit c "(defn f: void | (__attribute__ constructor) [] (return))")
                            "__attribute__((constructor))"))))
 
 (defn shader-target-tests []
@@ -2146,8 +2147,6 @@ int main(void) {
           source "#?(:metal (defstruct V [p: float4 #[position] #[invariant]])
                      :m (defn draw: void [] #[obj :draw]) :py (get a #[:, 2]))"]
       (assert (str/includes? (emit source) "float4 p [[position]] [[invariant]];"))
-      (assert (= (emit "(defstruct V [p: float4 #[position]])")
-                 (emit "(defstruct V [^{:metal \"position\"} p: float4])")))
       (doseq [fields ["#[position] p: float4" "p #[position] : float4" "p: float4 #[]"
                       "p: float4 #[(texture -1)]" "p: float4 #[(texture 1 2)]"
                       "p q: float4 #[position]" "p: float4 #[\"position\"]"]]
@@ -2165,7 +2164,7 @@ int main(void) {
                     "(ns shader {:outputs [:glsl]}) ##(_include \"guide.metal\") (defn f: float [] 0.0)"
                     "(ns host {:outputs [:c]}) ##(_include \"shader.glsl\") (defn f: int [] 0)"
                     (str metal "(defstruct V [^{:metal \"texture(0)]]\"} pos: float4])")
-                    "(ns shader {:outputs [:glsl]}) (defn f: float [^{:metal \"position\"} x: float] x)"
+                    "(ns shader {:outputs [:glsl]}) (defn f: float [x: float #[position]] x)"
                     "(ns shader {:outputs [:metal :glsl]}) (defn f: float [] (discard))"]]
       (assert (try (compile-one source) false (catch clojure.lang.ExceptionInfo _ true))))))
 
@@ -2700,6 +2699,11 @@ int main(void) {
 
 (defn native-operator-tests []
   (let [emit #(example-output (compiler/dialect %1) {:context "expression" :text %2})]
+    (doseq [kind [:c :cpp :h :m :mm :swift :glsl :metal :java :cs :js :py]]
+      (assert (= "(5 ^ 3)" (emit kind "(^ 5 3)")) kind))
+    (assert (= "(5 xor 3)" (emit :kt "(bit-xor 5 3)")))
+    (doseq [kind [:kt :lua]]
+      (assert (fails? #(emit kind "(^ 5 3)")) kind))
     (doseq [kind [:c :cpp :h :m :mm :swift :glsl :metal :java :js :py]]
       (assert (= "(7 & (12 >> 1))"
                  (emit kind "(& 7 (>> 12 1))")) kind))
@@ -2717,19 +2721,54 @@ int main(void) {
   (let [module (compiler/read-module
                  "#clo {:langs [:java :kt]
                         :subs {number [int Int]
-                               (bits/and a b) [(& a b) (bit-and a b)]}}
+                               (bits/and a b) [(& a b) (bit-and a b)]
+                               (bits/xor a b) [(^ a b) (bit-xor a b)]}}
                   (defclass Mask [n: number | private =
                     #?(:java (bits/and (left) (right))
-                       :kt (-> (left) (bits/and (right))))])")
+                       :kt (-> (left) (bits/and (right)))),
+                    x: number | private = (bits/xor (left) (right))])")
         [java kt] (map :code (compiler/compile-module module "Mask.clo" {}))]
     (assert (str/includes? java "private int n = (left() & right());"))
-    (assert (str/includes? kt "private val n: Int = (left() and right())"))))
+    (assert (str/includes? kt "private val n: Int = (left() and right())"))
+    (assert (str/includes? java "private int x = (left() ^ right());"))
+    (assert (str/includes? kt "private val x: Int = (left() xor right())"))))
+
+(defn native-attribute-tests []
+  (doseq [[kind language] compiler/dialects]
+    (assert (not (:metadata language)) kind)
+    (assert (not (:metadata-target? language)) kind))
+  (let [emit #(compiler/compile-source (compiler/dialect %1) %2)]
+    (assert (= "__declspec(dllimport) int external(void);\n"
+               (emit :h "(decl external: int | (__declspec dllimport) [])")))
+    (assert (str/starts-with?
+              (emit :h "(defn init: void | (__attribute__ constructor) static inline [] (return))")
+              "__attribute__((constructor)) static inline void init(void)"))
+    (doseq [[kind source]
+            [[:c "(decl init: void | (__attribute__ constructor) [])"]
+             [:c "(decl [n: int | (__attribute__ constructor)])"]
+             [:c "(defn init: int | (__attribute__ constructor) [] 0)"]
+             [:c "(defn init: void | (__attribute__ constructor) [n: int] (return))"]
+             [:c "(defn init: void [n: int | (__attribute__ constructor)] (return))"]
+             [:h "(defn init: void | (__attribute__ constructor) inline [] (return))"]
+             [:h "(defn init: void | (__attribute__ constructor) static [] (return))"]
+             [:h "(decl [n: int | (__declspec dllimport)])"]
+             [:c "(defn external: int | (__declspec dllimport) [] 0)"]
+             [:c "(defn init: void [n: int | (__declspec dllimport)] (return))"]
+             [:swift "(defclass Counter [^:var n: Int = 0])"]
+             [:metal "(defstruct V [^{:metal \"position\"} p: float4])"]]]
+      (assert (fails? #(emit kind source)) [kind source])))
+  (doseq [[kind source] [[:c "(defn init: void | (__attribute__ constructor) static [] (return))"]
+                         [:h "(decl external: int | (__declspec dllimport) [])"]
+                         [:h "(defn init: void | (__attribute__ constructor) static inline [] (return))"]]]
+    (let [module (compiler/read-module (str "#clo {:langs [" kind "]}\n" source))]
+      (assert (seq (compiler/compile-module module "attributes.clo" {})))
+      (assert (seq (get-in module [:forms kind]))))))
 
 (defn conversion-tests [dir]
   (let [emit #(example-output (compiler/dialect :c) {:context "expression" :text %})]
     (assert (= "(-x)" (emit "(- x)")))
     (assert (= "(a - b - c)" (emit "(- a b c)")))
-    (assert (= "(x ^ (y / z))" (emit "(bit-xor x (/ y z))")))
+    (assert (= "(x ^ (y / z))" (emit "(^ x (/ y z))")))
     (doseq [bad ["(-)" "(+ x)" "(~ x y)" "(/ x)" "(% x y z)"]]
       (assert (fails? #(emit bad)) bad)))
   (doseq [id [:c :cpp :m :mm :h]
@@ -3015,7 +3054,7 @@ int main(void) {
     (equivalent :m "(objc/interface Pair: NSObject [a b: int])"
                    "(objc/interface Pair: NSObject [a: int, b: int])")
     (equivalent :swift "(defstruct Pair [x y: Int | var, a b: Float])"
-                       "(defstruct Pair [^:var x: Int, ^:var y: Int, a: Float, b: Float])")
+                       "(defstruct Pair [x: Int | var, y: Int | var, a: Float, b: Float])")
     (equivalent :swift "(defn f: Int [x y: Int, :by z: Int] (+ x y z))"
                        "(defn f: Int [x: Int, y: Int, :by z: Int] (+ x y z))")
     (equivalent :swift "(defn f [] (decl [a b: Int | var]))"
@@ -3628,6 +3667,7 @@ int main(void) {
 
 (defn check! [dir]
   (native-operator-tests)
+  (native-attribute-tests)
   (spec-tests dir)
   (post-test-loop-tests)
   (iteration-tests)

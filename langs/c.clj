@@ -30,21 +30,6 @@
 (defn invoke [callee args] (str callee "(" (arguments args) ")"))
 
 ;;——————————————————————————————————————————————————————————————————————————————
-;; Reader forms
-;;——————————————————————————————————————————————————————————————————————————————
-
-(defn metadata [annotation loc]
-  (cond
-    (#{:dllimport :constructor} annotation) {annotation true}
-    (map? annotation)
-    (let [names (:attributes annotation)]
-      (when-not (and (= #{:attributes} (set (keys annotation))) (vector? names) (seq names)
-                     (every? simple-symbol? names))
-        (reader/fail loc "Expected ^{:attributes [name ...]}"))
-      annotation)
-    :else (reader/fail loc "Expected declaration metadata")))
-
-;;——————————————————————————————————————————————————————————————————————————————
 ;; Pointer shorthand
 ;;——————————————————————————————————————————————————————————————————————————————
 
@@ -183,8 +168,7 @@
          'cond (fn [& _] (expr (s/expand-cond *form* true)))))
 
 (def native-operators
-  (assoc '{addr {:prefix "&"}  deref {:prefix "*"}
-           bit-xor {:binary "^"}}
+  (assoc '{addr {:prefix "&"}  deref {:prefix "*"}}
          (symbol "~") {:prefix "~"}))
 
 (def native-expressions
@@ -426,7 +410,6 @@
   (let [[id args code] (callable f result params forms common/indent-unit *file-path*)]
     {:function f :arity (count args)
      :code (str (line-directive *file-path* *form*)
-                (when (:constructor (meta id)) "__attribute__((constructor)) ")
                 (specifiers *form*) (types/prototype id args) " {\n" code "}\n")}))
 
 (defn check-call [[op :as form]]
@@ -512,7 +495,7 @@
   (check (and (= :clo/type sep) (vector? params)) "Expected (decl name: type [parameters])" *form*)
   (let [[f params] (types/callable-signature arg type params)]
     (check (= (count params) (count (set (map identifier params)))) "Duplicate parameter" *form*)
-    (str (specifiers *form*) (when (:dllimport (meta arg)) "__declspec(dllimport) ")
+    (str (specifiers *form*)
          (types/prototype f params) ";\n")))
 
 (defn assertion [test & args]
@@ -577,27 +560,35 @@
 ;; Module rules
 ;;——————————————————————————————————————————————————————————————————————————————
 
-(defn check-metadata [{:keys [members constructors? native?]} forms]
+(defn check-attributes [{:keys [members constructors? native?] :as language} forms]
   (doseq [raw (mapcat members forms)
-          :let [form (types/declaration-form raw)]
-          x (tree-seq coll? seq form)
-          :when (or (:dllimport (meta x)) (:constructor (meta x)))]
-    (if (:dllimport (meta x))
-      (check (and native? (seq? form) (= ::types/prototype (first form)) (identical? x (second form))
+          :let [form (binding [*dialect* language] (types/declaration-form raw))
+                specs (:specifiers (meta form))]
+          attr (tree-seq coll? seq raw)
+          :when (and (seq? attr) (#{'__attribute__ '__declspec} (first attr)))
+          item (rest attr)
+          :let [id (if (seq? item) (first item) item)
+                declaration? (some #(identical? attr %) specs)]
+          :when (#{'dllimport 'constructor} id)]
+    (if (= 'dllimport id)
+      (check (and declaration? native? (= ::types/prototype (first form))
                   (vector? (nth form 4 nil)))
-             "Use ^:dllimport on an external native function" x)
-      (check (and constructors? (seq? form) (= 'defn (first form)) (identical? x (second form))
+             "Use dllimport on an external native function" attr)
+      (check (and declaration? (or constructors?
+                                  (and (= :h (:id language))
+                                       (some #{:static} specs) (some #{:inline} specs)))
+                  (= 'defn (first form))
                   (= 'void (nth form 3 nil)) (= [] (nth form 4 nil)))
-             "Use ^:constructor on a native source function with signature: void []" x))))
+             "Use constructor on a native source or static inline header function with signature: void []" attr))))
 
 (defn check-module [language decl forms]
-  (check-metadata language [decl])
+  (check-attributes language [decl])
   (if (and (:native? language) (= 1 (count forms)) (seq? (first forms)) (= 'pp/if (ffirst forms)))
     (let [[_ test yes no :as form] (first forms)]
       (check (= 4 (count form)) "Expected a single ##(if flag then else) around the module body" form)
       (flag-condition test)
-      (check-metadata language (concat (branch-forms yes) (branch-forms no))))
-    (check-metadata language forms)))
+      (check-attributes language (concat (branch-forms yes) (branch-forms no))))
+    (check-attributes language forms)))
 
 (defn prepare [forms options]
   (check (not (contains? options :native-types)) "Use Name* for a native pointer or (> Name struct *) for a struct tag" :native-types)
@@ -648,7 +639,6 @@
        :previous-section #(str (fs/strip-ext (fs/strip-ext %)) ".h.clo")
        :constructors? true
        :array-initializers? true
-       :metadata metadata
        :valid-module? native-module?
        :include-pattern #"(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+(?:\.(?:h|inc))?"
        :conditional-directives '#{pp/include pp/import pp/when pp/if}

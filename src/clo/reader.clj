@@ -88,7 +88,7 @@
         (with-meta value loc))
       (re-matches #":[A-Za-z_>-][\w>-]*\??" text) (keyword (subs text 1))
       ;; Punctuation operators are available only in dialects with a handler.
-      (and (#{"%" "~"} text) (get-in language [:expressions (symbol text)]))
+      (and (#{"%" "~" "^"} text) (get-in language [:expressions (symbol text)]))
       (with-meta (symbol text) loc)
       ;; A leading colon marks a keyword. Internal colons belong to the symbol.
       (or (re-matches #"[A-Za-z_.*+!<>=&?-][\w.*+!<>=&?-]*(?::{1,2}[A-Za-z_][\w.?!-]*)*(?:/[A-Za-z_][\w-]*)?" text)
@@ -218,7 +218,7 @@
         ;; Internal symbols can only be introduced by their reader forms.
         reserved (into {} (mapcat :reader-errors (vals languages)))]
     (letfn [(language [kind] (or (languages kind) {:id kind}))
-            ;; Split name: where type markers are legal, even on a metadata target.
+            ;; Split name: where type markers are legal.
             ;; Keep the name and the colon's source spans disjoint.
             (next-token [kind & [mode read-atom]]
               (if-let [token @pending]
@@ -257,19 +257,6 @@
                   (read-extension (language kind) "#\"" (subs text 2 (dec (count text))) loc))
                 (re-find #"^[@L]\"" text)
                 (read-extension (language kind) (subs text 0 2) (string-value (subs text 1) loc) loc)
-                (= text "^")
-                (let [token (next-token kind)
-                      annotation (when token (form kind token))
-                      validate (:metadata (language kind))
-                      attrs (if validate (validate annotation loc)
-                                (fail loc (str "Metadata is unavailable in " kind)))
-                      [name end :as target] (next-token kind)
-                      accepts? (:metadata-target? (language kind))
-                      x (when target
-                          (if accepts? (form kind target)
-                            (atom-value (language kind) reserved name end)))]
-                  (when-not ((or accepts? simple-symbol?) x) (fail loc "Expected a name after metadata"))
-                  (with-meta x (merge (meta x) (span loc (or (meta x) end)) attrs)))
                 read-atom (read-atom text loc #(atom-value (language kind) reserved %1 %2))
                 :else (atom-value (language kind) reserved text loc)))
             (append-form [kind items [text loc blanks :as token] read-atom]

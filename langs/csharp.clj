@@ -187,7 +187,8 @@
                [op (partial binary token)]))
     (into {} (for [[op token] '{set! "=" += "+=" -= "-=" *= "*=" div! "/=" bit-and! "&="}]
                [op (partial infix token)]))
-    {'for query
+    {(symbol "^") (partial binary "^")
+     'for query
      'str (fn [& parts]
             (if (seq parts) (str "string.Concat(new object[] { " (comma (map expr parts)) " })") "\"\""))
      '-> (common/expressions '->)

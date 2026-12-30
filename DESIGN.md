@@ -303,8 +303,10 @@ Metal reuses the numeric handler. GLSL limits the suffixes it accepts.
 Without a symbol handler, `*p` stays a
 symbol and the language's identifier rules decide whether it is valid.
 
-The active language validates `^` annotations with `:metadata`. Languages
-reserve internal reader symbols and namespaces through `:reader-errors`
+Declarations use native modifiers after `|` and language-specific
+annotation forms such as `@...` and `#[...]`. The caret is an ordinary
+operator in dialects that provide XOR; it no longer attaches metadata.
+Languages reserve internal reader symbols and namespaces through `:reader-errors`
 so source code cannot bypass the reader by spelling them directly.
 Use `:reader-head-errors` to reject a form only in the current language
 when its name is still a valid variable, as with `addr` in C.
@@ -512,10 +514,10 @@ helper filenames with `_` and load them before their users.
 For a document dialect, see [HTML](langs/html.md) for `:fragment` and
 module handlers. For a programming language, start with `:module`,
 `:expressions` and `:statements`. Reuse the common maps with
-`assoc` or `merge`. For example, a dialect can add XOR with one entry.
+`assoc` or `merge`. For example, a dialect can add null coalescing with one entry.
 
 ```clojure
-:expressions (assoc common/expressions 'xor (common/binary "^"))
+:expressions (assoc common/expressions '?? (common/binary "??"))
 ```
 
 Ordinary calls need no entry. The author chooses library names in source,

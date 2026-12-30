@@ -58,7 +58,7 @@ uses native forms directly rather than adding rows to preserve every alias.
 | `bit-and`, `bit-or`, shifts | Use `&`, `|`, `<<`, `>>` where the corresponding handlers already existed. |
 | Java `unsigned-bit-shift-right` | Use native `>>>`. |
 | `bit-not` | Use `~` in C/C++/Objective-C, headers, Java and C#. |
-| `bit-xor` | Keep the named form. The caret is already the reader's metadata prefix. |
+| `bit-xor` | Initially kept because the caret introduced reader metadata; the annotation migration below frees native `^`. |
 | Kotlin bitwise forms | Keep the related `bit-and`, `bit-or`, `bit-xor`, `bit-shift-left`, `bit-shift-right` vocabulary. Native `and`/`or` conflict with Clo's logical forms. |
 | Mutation forms such as `bit-and!`, `rem!`, `div!` | Retain assignment handlers; they describe mutation of a target rather than pure value aliases. |
 
@@ -84,3 +84,41 @@ The remaining review is `str` plus a final inventory for overlooked aliases.
 Keep declaration, binding, branch, loop, assignment, access, cast,
 annotation and lifetime constructs built in: they parse or validate target
 grammar and provide primitives for the rows.
+
+## Declaration annotations and XOR
+
+The remaining caret metadata syntax is removed. Declarations use existing
+native modifiers and annotation forms:
+
+```clojure
+(defclass Counter [count: Int | var = 0])
+(defn startup: void | (__attribute__ constructor) [] (initialize))
+(decl read-value: int | (__declspec dllimport) [])
+(defstruct Vertex [position: float4 #[position]])
+```
+
+This removes an extra way to express modifiers and frees `^` for native
+XOR in C/C++/Objective-C and headers, GLSL/Metal, Swift, Java, C#,
+JavaScript and Python. Kotlin retains `bit-xor`, which emits native
+`xor`; Lua does not opt into XOR through `^`. Former `bit-xor` calls in
+the affected dialects use the native operator directly or an explicit row.
+Internal source locations and annotation payloads still use metadata;
+only the general reader prefix is removed.
+
+Constructor/import validation now inspects the native attribute forms.
+Constructors require an implementation with signature `void []`; they
+cannot annotate variables, parameters, prototypes or shader functions.
+The repo audit found an existing valid native constructor on a `static
+inline` header function. That explicit case remains accepted, while other
+header constructors remain rejected. Imports remain restricted to native
+function prototypes. Tests exercise both fragment and module validation,
+so attributes cannot silently lose those checks when read from a header.
+
+Eight Metal source files use post-type `#[...]` annotations instead of
+caret maps. Four additional Flex FOV files replace named XOR calls with
+`^`. Gambit and Parinfer require no source changes for this step.
+All 1,395 generated project outputs again match their baselines byte for
+byte, with comparison artifacts under `/tmp/clo-builtin-audit-3`.
+Compiler tests cover rejected caret annotations, native annotation placement,
+constructor/import restrictions, XOR inside reader conditionals and
+substitution rows, and native XOR execution in C, Swift, JS and Python.

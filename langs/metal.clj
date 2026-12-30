@@ -22,11 +22,6 @@
 ;; Binding attributes
 ;;——————————————————————————————————————————————————————————————————————————————
 
-(defn metadata [annotation loc]
-  (if (and (map? annotation) (= #{:metal} (set (keys annotation))))
-    annotation
-    (c/metadata annotation loc)))
-
 (defn read-attributes [_ items loc]
   (when (empty? items) (reader/fail loc "Expected a Metal attribute"))
   {::group items})
@@ -53,17 +48,10 @@
           (str id "(" (:text n) ")"))
       (str id))))
 
-(defn legacy-binding [x]
-  (when (contains? (meta x) :metal)
-    (let [attr (:metal (meta x))]
-      (check (and (string? attr) (re-matches #"[A-Za-z_]\w*(?:\(\d+\))?" attr))
-             "Expected a Metal binding such as texture(0)" x)
-      (str " [[" attr "]]"))))
-
 (defn binding-suffix [x]
-  (apply str (legacy-binding x)
-         (for [group (::bindings (meta x))]
-           (str " [[" (str/join ", " (map attribute-text group)) "]]"))))
+  (apply str
+    (for [group (::bindings (meta x))]
+      (str " [[" (str/join ", " (map attribute-text group)) "]]"))))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Namespaces and calls
@@ -82,7 +70,6 @@
            :array-initializers? true
            :unsigned-type 'unsigned
            :macro-value c/macro-value
-           :metadata metadata
            :binding-suffix binding-suffix
            :valid-module? (fn [forms] (some #(and (seq? %) (#{'defn 'do} (first %))) forms))
            :include-pattern #"(?:metal_stdlib|[a-zA-Z0-9_-]+\.metal)")

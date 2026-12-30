@@ -76,9 +76,10 @@ The [first audit batch](BUILTINS.md) moved script conveniences, JavaScript
 equality and Swift type aliases into explicit rows. JavaScript equality
 uses call patterns such as `(= a b)`; a bare `=` row would also rewrite
 the initializer marker in `(decl [x | const = 1])`. The second batch
-prefers native remainder, division and bitwise punctuation. Kotlin's
-bitwise vocabulary and the reader-safe `bit-xor` form remain explicit
-exceptions. See the [audit record](BUILTINS.md) for the decisions and tests.
+prefers native remainder, division and bitwise punctuation. Declaration
+annotations now use native forms, freeing `^` for XOR. Kotlin's bitwise
+vocabulary remains an explicit exception. See the [audit record](BUILTINS.md)
+for the decisions and tests.
 
 ## Where the syntax comes from
 

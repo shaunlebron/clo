@@ -397,18 +397,6 @@
 ;; Structs, classes and enums
 ;;——————————————————————————————————————————————————————————————————————————————
 
-(defn metadata [annotation loc]
-  (cond
-    (#{:static :var :override :required :convenience :mutating} annotation) {annotation true}
-    (and (symbol? annotation) (str/starts-with? (str annotation) "@")) {:attribute (str annotation)}
-    (and (map? annotation) (contains? annotation :captures))
-    (reader/fail loc "Use (fnc [...] [params] body)")
-    (and (map? annotation) (every? #{:swift-attributes :objc :static :override :var} (keys annotation))
-         (or (not (contains? annotation :swift-attributes))
-             (and (vector? (:swift-attributes annotation))
-                  (every? string? (:swift-attributes annotation))))) (syntax/settings annotation)
-    :else (reader/fail loc "Expected Swift modifiers or an attribute")))
-
 (def modifier-order
   [:private :fileprivate :internal :package :public :open ::setter :final :override
    :required :convenience :static :mutating ::isolation :weak ::ownership])
@@ -457,15 +445,7 @@
           (concat annotation tail body))))
 
 (defn modifiers [form id]
-  (let [attrs (merge (meta form) (meta id))]
-    (str (apply str (map #(str % " ") (:swift-attributes attrs)))
-         (when (:objc attrs) "@objc ")
-         (when-let [attr (:attribute attrs)] (str attr " "))
-         (apply str (for [k modifier-order :let [value (attrs k)] :when value]
-                      (if (seq? value)
-                        (str (first value) "(" (second value) ") ")
-                        (str (name k) " "))))
-         (::prefix attrs))))
+  (::prefix (merge (meta form) (meta id))))
 
 (defn stored-fields [fields]
   (loop [[xs & groups] (syntax/declaration-groups fields), lines []]
@@ -755,11 +735,9 @@
            "#(" read-short "##(" common/read-directive}
  :reader-errors {"pp" "Write a build condition as ##(...)" 'swift/interpolate "Use (str ...)"}
  :prefixes {"'" 'quote "@" 'swift/attribute}
- :metadata-target? #(or (simple-symbol? %) (seq? %) (vector? %))
  :call call
  :end ""
  :scope "do "
- :metadata metadata
  :fragment fragment
  :check-options (fn [opts]
                   (require-form (or (empty? opts)

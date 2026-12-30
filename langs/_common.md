@@ -116,8 +116,9 @@ camera.faces[i].width
 
 Use native `%`, `&`, `|`, `<<` and `>>` where the dialect supports them.
 Java also supports `>>>`. C-family native code, Java and C# use `~` for
-bitwise complement. `bit-xor` stays a named form because `^` introduces
-metadata in the reader. Kotlin keeps its named bitwise forms because
+bitwise complement. Use `^` for XOR in C-family dialects, Swift, Java,
+C#, JavaScript and Python. It no longer introduces reader metadata.
+Kotlin keeps its named bitwise forms because
 `and` and `or` already express logical operations in Clo.
 
 `%` retains the target's sign and numeric rules. For example, `(% -5 2)`

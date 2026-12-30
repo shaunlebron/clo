@@ -160,11 +160,11 @@ void f(int *src) {
 The native expression rules translate each operand once. For example,
 `/` uses C division, so the operand types determine the result. Use native
 `%`, `&`, `|`, `<<`, `>>` and `~` for remainder and bit operations.
-Keep `bit-xor` for exclusive-or; `^` is the reader's metadata prefix.
+Use `^` for exclusive-or. Native declaration attributes follow `|`.
 
 ```clojure input expression
 ;; input expression
-(bit-xor (~ *p) (/ (next-value) 2))
+(^ (~ *p) (/ (next-value) 2))
 ```
 
 ```c output

@@ -189,14 +189,15 @@
                 :else (or unary chain))]))))
 
 (def operators
-  '{not {:prefix "!"}
-    - {:prefix "-" :infix "-"}
-    + {:infix "+"}  * {:infix "*"}  / {:infix "/"}
-    and {:infix "&&"}  or {:infix "||"}
-    = {:binary "=="}  not= {:binary "!="}  % {:binary "%"}
-    < {:binary "<"}  > {:binary ">"}  <= {:binary "<="}  >= {:binary ">="}
-    & {:binary "&"}  | {:binary "|"}
-    << {:binary "<<"}  >> {:binary ">>"}})
+  (assoc '{not {:prefix "!"}
+           - {:prefix "-" :infix "-"}
+           + {:infix "+"}  * {:infix "*"}  / {:infix "/"}
+           and {:infix "&&"}  or {:infix "||"}
+           = {:binary "=="}  not= {:binary "!="}  % {:binary "%"}
+           < {:binary "<"}  > {:binary ">"}  <= {:binary "<="}  >= {:binary ">="}
+           & {:binary "&"}  | {:binary "|"}
+           << {:binary "<<"}  >> {:binary ">>"}}
+         (symbol "^") {:binary "^"}))
 
 (def expressions
   (assoc (operator-handlers operators)

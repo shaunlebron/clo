@@ -198,6 +198,9 @@ when wrapping. See the [header example](DESIGN.md#embedding-functions-in-a-nativ
 
 ## Attributes and modifiers
 
+Use native declaration modifiers and annotations. The caret is an
+operator where supported, not a metadata prefix.
+
 In Kotlin, Java, Swift and C#, keep the name first in a declaration
 vector. Put declaration annotations after `|` in native order, as in
 `[socket: Socket? | @Volatile private var = null]` or

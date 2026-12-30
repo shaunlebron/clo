@@ -351,20 +351,14 @@
 
 (defn type-name [t] (declarator t ""))
 
-(defn attributes [x]
-  (when-let [names (:attributes (meta x))]
-    (check (:native? *dialect*) "Attributes require native declarations" x)
-    (str "__attribute__((" (str/join ", " (map identifier names)) ")) ")))
-
 (defn declaration [x]
-  (str (attributes x)
-       (when-let [q (:qualifier (meta x))] (str q " "))
+  (str (when-let [q (:qualifier (meta x))] (str q " "))
        (declarator (tag x) (identifier x))
        (when-let [suffix (:binding-suffix *dialect*)] (suffix x))))
 
 (defn prototype [name params]
   (let [args (if (and (:native? *dialect*) (empty? params)) "void" (str/join ", " (map declaration params)))]
-    (str (attributes name) (declarator (tag name) (str (identifier name) "(" args ")")))))
+    (declarator (tag name) (str (identifier name) "(" args ")"))))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Type handlers

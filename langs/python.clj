@@ -218,7 +218,7 @@
     (select-keys common/expressions '[& | >>])
     {'py/floor-div (common/binary "//")
      'py/is-not (common/binary "is not")
-     'bit-xor (common/binary "^")
+     (symbol "^") (common/binary "^")
      'py/bind #(str "(" (s/id %1) " := " (expr %2) ")")
      'and (common/infix "and") 'or (common/infix "or")
      'not #(str "(not " (expr %) ")")

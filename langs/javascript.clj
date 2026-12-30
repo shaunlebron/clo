@@ -140,7 +140,8 @@
 (def expressions
   (merge (dissoc s/expressions '= 'not=)
     (select-keys common/expressions '[and or not if & | << >>])
-    {'=== (common/binary "===") '!== (common/binary "!==")
+    {(symbol "^") (common/binary "^")
+     '=== (common/binary "===") '!== (common/binary "!==")
      '== (common/binary "==") '!= (common/binary "!=")
      'fn arrow
      'set! (fn [& args] (str "(" (apply assignment args) ")"))

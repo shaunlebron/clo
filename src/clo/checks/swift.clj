@@ -125,9 +125,9 @@
       (assert (= 'defn (first form)))
       (assert (= 2 (count (filter reader/modifier-annotation? form))))
       (assert (str/starts-with? (emit source) "@available(iOS 17.0, *) @discardableResult func ready() -> Bool"))
-      (assert (= (emit "(defn ready: Bool [] false)")
-                 (emit "(defn ^{:objc false :static false} ready: Bool [] false)")))
-      (assert (str/starts-with? (emit "(defn ^{:objc true} ready: Bool [] true)") "@objc func ready"))
+      (assert (try (emit "(defn ^{:objc true} ready: Bool [] true)") false
+                   (catch clojure.lang.ExceptionInfo _ true)))
+      (assert (str/starts-with? (emit "(defn ready: Bool | @objc [] true)") "@objc func ready"))
       (doseq [[type value] [["Bool" "true"] ["Bool" "false"] ["String?" "nil"]]]
         (let [code (emit (str "(defclass A [] (swift/prop value: " type " | override " value "))"))]
           (assert (str/includes? code (str "override var value: " type " {\n    return " value)))))

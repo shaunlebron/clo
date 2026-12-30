@@ -48,6 +48,7 @@
 
    :py
    "(assert (= (% -5 2) 1))
+    (assert (= (^ 5 3) 6))
     (import math :as m)
     (defn pair [x, y] (return x, y))
     (assert (= (pair 1 2) (1, 2)))
@@ -114,7 +115,7 @@
     (assert (= obj.more [6 7]))
     (assert (= (Scale.twice first) (py/floor-div last 2)))
     (assert (= (py/list [x tail y tail :when (< x y)] (+ x y)) [5]))
-    (assert (py/is-not (py/bind n (bit-xor 4 2)) None))
+    (assert (py/is-not (py/bind n (^ 4 2)) None))
     (assert (= (>> (| n 1) 1) 3))
     (decl [nums = (py/list [x (positive [-1 single 3])] (scale x :by 2))])
     (decl [[a b] = ((get nums 0), (get nums 1))])
@@ -124,6 +125,7 @@
 
    :js
    "(when (!== (% -5 2) -1) (throw (new Error \"remainder sign\")))
+    (when (!== (^ 5 3) 6) (throw (new Error \"xor\")))
     (defn positive | export generator [items]
       (doseq [x items :when (> x 0)] (yield x)))
     (defn run | export async []
