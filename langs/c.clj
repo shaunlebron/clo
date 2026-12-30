@@ -123,6 +123,8 @@
 
 (defn call [op args]
   (check (symbol? op) "Expected a function name" *form*)
+  (when ('#{int unsigned double float} op)
+    (check false (str "Use (cast x : " op ") instead of (" op " x)") *form*))
   (if (re-find #"->|\.|::" (name op))
     (invoke (variable op) args)
     (do (check (valid-call? *ctx* op (count args))
@@ -191,9 +193,7 @@
          {'init aggregate
           'call-in indirect
           'call indirect
-          'cast (partial cast "")}
-         (into {} (for [t '[int unsigned double float]]
-                    [t (fn [x] (str "(" t ")" (expr x)))]))))
+          'cast (partial cast "")}))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Local storage

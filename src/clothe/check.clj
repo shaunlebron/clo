@@ -751,7 +751,7 @@ static int argument(void) { ++arguments; return 16; }")
   (decl [distance: float = (sqrtf 9f)])
   (decl [first: int = (next-value)])
   (when (and (active) (= first 1)) (update-camera (+ first OFFSET)))
-  (increment (int distance))
+  (increment (cast distance : int))
   (set! results 0 (get-in sample-table [0 1]))
   (+ (current) (get results 0)))
 (defn callbacks: int [options: (struct options), cam: (> callbacks struct *)]
@@ -1326,14 +1326,14 @@ int main(void) {
                    (decl [result: unsigned = n])
                    ##(if (and ENABLE (not SKIP))
                        (set! result (+ n 1))
-                       (set! result (- n (unsigned 1))))
+                       (set! result (- n (cast 1 : unsigned))))
                    ##(when (or EXTRA MORE) (set! result (* 2 n)))
                    (decl [copy: Count])
                    (set! copy (cast result : Count))
                    (cast copy : unsigned))
                  (defn negate: Pair [v: Pair] (- v))
                  (defn phase: unsigned [n: unsigned]
-                   (+ (quot n (unsigned 60)) (rem n 60)))"]
+                   (+ (quot n (cast 60 : unsigned)) (rem n 60)))"]
       (spit source (str "typedef unsigned Count; typedef float Pair __attribute__((ext_vector_type(2)));\n" (emit "" flags)
                         "int main(void) { return negate((Pair){1,2})[1] != -2 || choose(5) != EXPECT || phase(90) != 31; }"))
       (doseq [[expect defs] [[4 []] [4 ["-DENABLE=0"]] [6 ["-DENABLE"]] [4 ["-DENABLE" "-DSKIP"]] [10 ["-DMORE"]]]]
@@ -2580,6 +2580,16 @@ int main(void) {
     (assert (= "(x ^ (y / z))" (emit "(bit-xor x (quot y z))")))
     (doseq [bad ["(-)" "(+ x)" "(bit-not x y)" "(quot x)" "(quot x y z)"]]
       (assert (fails? #(emit bad)) bad)))
+  (doseq [id [:c :cpp :m :mm :h]
+          t '[int unsigned double float]]
+    (let [emit #(example-output (compiler/dialect id) {:context "expression" :text %})
+          explicit (str "(cast x : " t ")")
+          error (try (emit (str "(" t " x)")) nil
+                     (catch clojure.lang.ExceptionInfo e e))]
+      (assert (= (str "((" t ")x)") (emit explicit)))
+      (assert (and error (str/includes? (ex-message error) explicit)) [id t])))
+  (doseq [id [:glsl :metal]]
+    (assert (= "float(x)" (example-output (compiler/dialect id) {:context "expression" :text "(float x)"}))))
   ;; A host may define these names itself. The compiler never chooses a vector helper.
   (let [forms (read-forms "(defn f: vec2 [p: vec2, x: double] (mix (* p x) p x))")]
     (doseq [target [:c :glsl]]
@@ -2605,7 +2615,7 @@ int main(void) {
                 (defn g: void [x: [(const float) 3]] (f x))"
                 "(defn f: int [a: [int 3]] (get a 0))
                 (defn g: int [x: [int 2]] (f x))"
-                "(defn f: int [] (bit-not (unsigned 1)))"
+                "(defn f: int [] (bit-not (cast 1 : unsigned)))"
                 "(defn f: void [] (log-value 1)) (defn g: int [] (f))"
                 "(defn f: int [] (get-in table [0 1.0]))"
                 "(defn f: void [n: size_t] (dotimes [i: int, n] (break)))"

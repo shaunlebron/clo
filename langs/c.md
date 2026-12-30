@@ -138,7 +138,8 @@ The native expression rules translate each operand once. For example,
 
 ## Casts and aggregates
 
-A compound literal includes its type when used as a value.
+Use `(cast value : type)` for all casts, including conversions to
+`int`, `unsigned`, `double` and `float`.
 
 ```clojure input expression
 ;; input expression
