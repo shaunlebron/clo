@@ -1,10 +1,10 @@
-(ns clothe.objc
-  (:require [clothe.c :as c :refer [block callable arguments]]
-            [clothe.compile :refer [*form* expr]]
-            [clothe.common :as common]
-            [clothe.reader :as reader]
-            [clothe.syntax :as syntax :refer [check identifier]]
-            [clothe.c-types :as types :refer [declaration tag type-name typed-names]]
+(ns clo.objc
+  (:require [clo.c :as c :refer [block callable arguments]]
+            [clo.compile :refer [*form* expr]]
+            [clo.common :as common]
+            [clo.reader :as reader]
+            [clo.syntax :as syntax :refer [check identifier]]
+            [clo.c-types :as types :refer [declaration tag type-name typed-names]]
             [clojure.string :as str]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
@@ -50,7 +50,7 @@
   (and (simple-keyword? label) (re-matches #"[A-Za-z_]\w*" (name label))))
 
 (defn check-method [[label sep result args & _ :as form]]
-  (check (and (simple-symbol? label) (objc-label? (keyword label)) (= :clothe/type sep) (vector? args)
+  (check (and (simple-symbol? label) (objc-label? (keyword label)) (= :clo/type sep) (vector? args)
               (#{0 3} (count args)))
          "Expected (selector: result [optional argument] ...)" form))
 
@@ -95,7 +95,7 @@
 
 (defn interface [class sep base fields]
   (check (and (simple-symbol? class)
-              (= :clothe/type sep) (simple-symbol? base) (vector? fields) (seq fields))
+              (= :clo/type sep) (simple-symbol? base) (vector? fields) (seq fields))
          "Expected (objc/interface Name: Base [public fields])" *form*)
   (let [members (typed-names fields)]
     (check (apply distinct? (map identifier members)) "Duplicate instance variable" *form*)

@@ -1,5 +1,5 @@
-(ns clothe.reader
-  "Read Clothe source as data. No evaluation or user-defined reader macros."
+(ns clo.reader
+  "Read Clo source as data. No evaluation or user-defined reader macros."
   (:require [clojure.string :as str]))
 
 (defrecord NativeString [prefix text])
@@ -73,7 +73,7 @@
 
 (defn atom-value [language reserved text loc]
   (case text
-    ":" (if (:typed? language) :clothe/type (fail loc "Unexpected standalone colon"))
+    ":" (if (:typed? language) :clo/type (fail loc "Unexpected standalone colon"))
     "|" (with-meta '| loc)
     ":-" (fail loc "Use : before a type")
     ":=" (fail loc "Use = before an initializer or default")

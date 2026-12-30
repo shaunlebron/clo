@@ -1,8 +1,8 @@
-(ns clothe.common
+(ns clo.common
   "Translations shared by the C and Swift examples."
-  (:require [clothe.reader :as reader]
-            [clothe.syntax :as syntax]
-            [clothe.compile :refer [*dialect* *form* expr statement require-form]]
+  (:require [clo.reader :as reader]
+            [clo.syntax :as syntax]
+            [clo.compile :refer [*dialect* *form* expr statement require-form]]
             [clojure.string :as str]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
@@ -47,7 +47,7 @@
 (defn typed-group
   ([items] (apply typed-group (split-with simple-symbol? items)))
   ([names [marker t & tail :as items]]
-   (require-form (and (seq names) (= marker :clothe/type) t) "Expected name: type" items)
+   (require-form (and (seq names) (= marker :clo/type) t) "Expected name: type" items)
    (when (next names)
      (doseq [x names]
        (require-form (empty? (dissoc (meta x) :row :col :end-row :end-col ::reader/blank-lines ::reader/after))
@@ -239,7 +239,7 @@
                   :else [(statement tail)]))))))
 
 (defn function [f sep result params & forms]
-  (require-form (and (= :clothe/type sep) (vector? params))
+  (require-form (and (= :clo/type sep) (vector? params))
                 "Expected defn name: type [parameters] body" f)
   (let [args (for [[x t] (typed-pairs params)]
                ((:parameter *dialect*) (identifier x) (type-name t)))]
@@ -253,7 +253,7 @@
 ;; Distinguish loops before branches and implicit returns unwrap ordinary do blocks.
 (defn read-do [_ items _]
   (if (and (= 'do (first items)) (some #{:while} (rest items)))
-    (apply list 'clothe/do-while (rest items))
+    (apply list 'clo/do-while (rest items))
     (apply list items)))
 
 (defn read-case [language items loc]
@@ -327,7 +327,7 @@
   (fn [pairs & forms]
     (require-form (and (vector? pairs) (<= 2 (count pairs))) "Expected an index and bound" pairs)
     (let [[i marker t n] pairs
-          typed? (= marker :clothe/type)
+          typed? (= marker :clo/type)
           bound (if typed? n marker)
           more (vec (drop (if typed? 4 2) pairs))]
       (require-form (some? bound) "Expected a loop bound" pairs)

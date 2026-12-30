@@ -1,11 +1,11 @@
-(ns clothe.c
+(ns clo.c
   "Direct C-family translations. Each block carries its own scope and indentation."
   (:require [babashka.fs :as fs]
-            [clothe.reader :as reader]
-            [clothe.syntax :as s :refer [check check-fresh identifier]]
-            [clothe.c-types :as types :refer [declaration specifiers tag type-name]]
-            [clothe.common :as common]
-            [clothe.compile :as clothe :refer [*dialect* *form* expr statement]]
+            [clo.reader :as reader]
+            [clo.syntax :as s :refer [check check-fresh identifier]]
+            [clo.c-types :as types :refer [declaration specifiers tag type-name]]
+            [clo.common :as common]
+            [clo.compile :as clo :refer [*dialect* *form* expr statement]]
             [clojure.string :as str]))
 
 (def ^:dynamic *ctx* nil)
@@ -136,13 +136,13 @@
 
 (defn cast [prefix x sep raw]
   (let [t (types/parse-type raw)]
-    (check (and (= :clothe/type sep) t (not (:struct t)) (not (:element t)))
+    (check (and (= :clo/type sep) t (not (:struct t)) (not (:element t)))
            "Invalid cast type" *form*)
     (str "((" prefix (type-name t) ")" (expr x) ")")))
 
 (defn aggregate [fields sep raw]
   (let [t (types/parse-type raw)]
-    (check (and (vector? fields) (= :clothe/type sep)
+    (check (and (vector? fields) (= :clo/type sep)
                 (or (types/host-name? t) (:struct t) (:spelling t)))
            "Expected (init [fields] : Type)" *form*)
     (str (cond
@@ -170,7 +170,7 @@
 
 (defn closure [signature]
   (fn [sep result params & forms]
-    (check (and (= :clothe/type sep) (vector? params) (seq forms)) "Expected a closure signature and body" *form*)
+    (check (and (= :clo/type sep) (vector? params) (seq forms)) "Expected a closure signature and body" *form*)
     (let [[f args code] (callable (first *form*) result params forms (deeper) nil)]
       (str (signature (type-name (tag f)) (str/join ", " (map #(declaration %) args)))
            " {\n" code *pad* "}"))))
@@ -218,14 +218,14 @@
 
 (defn storage [form]
   (let [[_ x sep raw values] form
-        spec (when (= :clothe/type sep) (types/expand-type raw))]
+        spec (when (= :clo/type sep) (types/expand-type raw))]
     (cond
       (and (= 5 (count form)) (vector? spec))
       (let [t (types/array-type spec)]
         (check (and (:array-initializers? *dialect*) (simple-symbol? x) (not (tag x))) "Expected native array" form)
         [x (local form (vary-meta x assoc :tag t) values t)])
 
-      (and (= 4 (count form)) (= :clothe/type sep))
+      (and (= 4 (count form)) (= :clo/type sep))
       (let [[x spec] (types/storage-type x spec)
             t (types/binding-type spec true)]
         (check (and (simple-symbol? x) t (not= 'void t) (not (tag x))) "Expected a storage declaration" form)
@@ -261,7 +261,7 @@
         _ (check (and (vector? items) (seq forms)) "Expected loop bindings and body" *form*)
         [x spec bound more] (if range?
                               (let [[x sep spec bound & more] items]
-                                (check (and (native?) (= sep :clothe/type) bound)
+                                (check (and (native?) (= sep :clo/type) bound)
                                        "Expected [item: type, collection]" *form*)
                                 [x spec bound more])
                               (types/take-binding items *form*))
@@ -346,7 +346,7 @@
    'while (fn [test & forms]
             (str "while " (condition test) " "
                  (binding [*ctx* (assoc *ctx* :in-loop true)] (block forms))))
-   'clothe/do-while
+   'clo/do-while
    (common/post-test :while
      (fn [forms test]
        (str "do " (binding [*ctx* (assoc *ctx* :in-loop true)] (block forms))
@@ -419,7 +419,7 @@
         (recur (if x (conj env x) env) more (conj lines (when previous (s/spacing previous form)) code) form)))))
 
 (defn function [f sep result params & forms]
-  (check (and (simple-symbol? f) (= :clothe/type sep) (vector? params))
+  (check (and (simple-symbol? f) (= :clo/type sep) (vector? params))
          "Expected defn name: type [parameters]" *form*)
   (check (not (#{'call 'call-in} f)) "Reserved call form" f)
   (let [[id args code] (callable f result params forms common/indent-unit *file-path*)]
@@ -480,7 +480,7 @@
         branch (fn [form]
                  (check (and (seq? form) ((:conditional-directives *dialect*) (first form)))
                         "Expected a conditional header directive" form)
-                 (clothe/definition form))]
+                 (clo/definition form))]
     (check (if two? (= 2 (count branches)) (seq branches)) "Expected conditional header branches" *form*)
     (str "#if " ((:flag-condition *dialect*) test) "\n"
          (if two?
@@ -504,11 +504,11 @@
 ;;——————————————————————————————————————————————————————————————————————————————
 
 (defn type-alias [id sep raw]
-  (check (and (simple-symbol? id) (= :clothe/type sep)) "Expected (typedef Name: type)" *form*)
+  (check (and (simple-symbol? id) (= :clo/type sep)) "Expected (typedef Name: type)" *form*)
   (str (specifiers *form*) "typedef " (declaration (first (types/typed-names [id sep raw]))) ";\n"))
 
 (defn forward [arg sep type params]
-  (check (and (= :clothe/type sep) (vector? params)) "Expected (decl name: type [parameters])" *form*)
+  (check (and (= :clo/type sep) (vector? params)) "Expected (decl name: type [parameters])" *form*)
   (let [[f params] (types/callable-signature arg type params)]
     (check (= (count params) (count (set (map identifier params)))) "Duplicate parameter" *form*)
     (str (specifiers *form*) (when (:dllimport (meta arg)) "__declspec(dllimport) ")
@@ -527,7 +527,7 @@
 
 (defn global-variable [arg & more]
   (let [initialized? (not= 2 (count more))
-        table? (and (:array-initializers? *dialect*) (= 3 (count more)) (= :clothe/type (first more))
+        table? (and (:array-initializers? *dialect*) (= 3 (count more)) (= :clo/type (first more))
                     (vector? (types/expand-type (second more))))
         [x value] (cond
                     table? [(first (types/typed-names (take 3 (rest *form*)))) (last more)]
@@ -612,7 +612,7 @@
     (binding [*ctx* (assoc ctx :target target :native? native? :gnu89? (get-in ctx [:options :gnu89?]))
               *env* (:globals ctx)
               *file-path* (when (and native? function?) (get-in ctx [:options :debug-file]))]
-      (clothe/definition form))))
+      (clo/definition form))))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Dialect
@@ -630,7 +630,7 @@
    :declared-name #(when (and (seq? %) (= 'defn (first %))) (identifier (second %)))
    :prepare prepare
    :check-module check-module
-   :reader-errors {'clothe/do-while "Use (do ... :while test)"
+   :reader-errors {'clo/do-while "Use (do ... :while test)"
                    "pp" "Write a preprocessor directive as ##(...)"}
    :fragment fragment
    :end ";"

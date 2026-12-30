@@ -9,7 +9,7 @@ let b:undo_indent = 'setlocal autoindent< indentexpr< indentkeys<'
 function! s:ThreadIndent() abort
   " Start before this line's first form, even when reindenting existing text.
   call cursor(v:lnum, 1)
-  let skip = 'synIDattr(synID(line("."), col("."), 1), "name") =~# "^clothe\\%(String\\|Escape\\|Comment\\)$"'
+  let skip = 'synIDattr(synID(line("."), col("."), 1), "name") =~# "^clo\\%(String\\|Escape\\|Comment\\)$"'
   let [lnum, col] = searchpairpos('[[({]', '', '[])}]', 'bnW', skip, max([1, v:lnum - 200]))
   if !lnum
     return -1

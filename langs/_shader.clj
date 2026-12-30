@@ -1,10 +1,10 @@
-(ns clothe.shader
+(ns clo.shader
   (:require [babashka.fs :as fs]
-            [clothe.c :as c]
-            [clothe.c-types :as types]
-            [clothe.common :as common]
-            [clothe.compile :refer [*form*]]
-            [clothe.syntax :refer [check]]))
+            [clo.c :as c]
+            [clo.c-types :as types]
+            [clo.common :as common]
+            [clo.compile :refer [*form*]]
+            [clo.syntax :refer [check]]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Shader declarations
@@ -17,7 +17,7 @@
   (str "#_include \"" path "\"\n"))
 
 (defn shader-variable [arg & more]
-  (check (and (#{2 3} (count more)) (= :clothe/type (first more))) "Expected a shader variable" *form*)
+  (check (and (#{2 3} (count more)) (= :clo/type (first more))) "Expected a shader variable" *form*)
   (apply c/global-variable arg more))
 
 ;;——————————————————————————————————————————————————————————————————————————————
@@ -31,7 +31,7 @@
           :identifier c/variable
           :expressions c/expressions
           :statements (select-keys c/statements
-                        '[set! set-in! if cond when while clothe/do-while dotimes break continue return])
+                        '[set! set-in! if cond when while clo/do-while dotimes break continue return])
           :module {'defn c/function ::types/global shader-variable 'pp/include c/include-file
                    'pp/_include shader-include 'pp/define c/define 'pp/undef c/undefine}
           :readers {"(" common/read-do "##(" common/read-directive}

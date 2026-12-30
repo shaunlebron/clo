@@ -1,10 +1,10 @@
-(ns clothe.syntax
+(ns clo.syntax
   "Shared name checks, control flow and module assembly."
   (:require [babashka.fs :as fs]
             [clojure.string :as str]
             [clojure.walk :as walk]
-            [clothe.reader :as reader]
-            [clothe.substitutions :as substitutions]))
+            [clo.reader :as reader]
+            [clo.substitutions :as substitutions]))
 
 (defn check [ok message form]
   (when-not ok (throw (ex-info (str message " in " (pr-str form)) {:form form}))))
@@ -17,7 +17,7 @@
 (defn check-fresh [env x]
   (check (not (some #{(identifier x)} (map identifier env))) "Duplicate variable" x))
 
-;; Expand to ordinary Clothe branches so each test runs at most once.
+;; Expand to ordinary Clo branches so each test runs at most once.
 (defn expand-cond [[_ & clauses :as form] value?]
   (check (and (seq clauses) (even? (count clauses))) "Expected cond test/branch pairs" form)
   (let [pairs (partition 2 clauses)
@@ -37,7 +37,7 @@
   (and (seq? form) (= 'decl (first form))))
 
 (defn decl-vec? [x]
-  (and (vector? x) (some #{:clothe/type '| '=} x)))
+  (and (vector? x) (some #{:clo/type '| '=} x)))
 
 ;; Keep the start index for field spacing and diagnostics.
 (defn declaration-groups [items]
@@ -95,20 +95,20 @@
 
 (defn typed-name [[id & more]]
   (check (simple-symbol? id) "Expected a declaration name before modifiers" id)
-  (let [typed? (= :clothe/type (first more))
+  (let [typed? (= :clo/type (first more))
         [annotation more] (split-at (if typed? 2 0) more)
         [mods tail] (split-modifiers more)]
     (check (or (not typed?) (and (second annotation) (not (keyword? (second annotation)))
                                  (not= '| (second annotation))))
            "Expected a type after :" annotation)
-    (check (not= :clothe/type (first tail)) "Place modifiers after the type" tail)
+    (check (not= :clo/type (first tail)) "Place modifiers after the type" tail)
     [id mods (concat annotation tail)]))
 
 (defn bindings [items & [dialect]]
   (for [group (declaration-groups items)
         :let [_ (check (seq group) "Expected a declaration between commas" items)
               [names tail] (split-with #(not (or (keyword? %) (#{'= '|} %))) group)
-              typed? (= :clothe/type (first tail))
+              typed? (= :clo/type (first tail))
               t (when typed? (second tail))
               [mods init] (split-modifiers (if typed? (drop 2 tail) tail)
                                            (:specifier? dialect))
@@ -133,7 +133,7 @@
   (bindings items dialect))
 
 (defn binding-items [{:keys [target type init? value]}]
-  (cond-> [target] type (conj :clothe/type type) init? (conj value)))
+  (cond-> [target] type (conj :clo/type type) init? (conj value)))
 
 (defn name-vector? [names]
   (and (vector? names) (every? simple-symbol? names)))
@@ -199,7 +199,7 @@
 (defn module-stem [formats {:keys [namespace outputs]} filename]
   (let [stem (fs/strip-ext (fs/file-name filename))
         suffix (when (= 1 (count outputs)) (suffix (first outputs)))
-        target-suffix (fn [s] (some #(when (str/ends-with? s %) %) (map clothe.syntax/suffix formats)))]
+        target-suffix (fn [s] (some #(when (str/ends-with? s %) %) (map clo.syntax/suffix formats)))]
     (doseq [[label s] [["filename" stem] ["namespace" (some-> namespace str)]] :when s]
       (check (= suffix (target-suffix s))
              (if suffix

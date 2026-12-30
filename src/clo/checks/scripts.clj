@@ -1,8 +1,8 @@
-(ns clothe.checks.scripts
+(ns clo.checks.scripts
   (:require [babashka.fs :as fs]
             [babashka.process :as p]
-            [clothe.compile :as compiler]
-            [clothe.spec :as spec]))
+            [clo.compile :as compiler]
+            [clo.spec :as spec]))
 
 (def runtimes {:js "node" :lua "lua" :py "python3"})
 

@@ -1,10 +1,10 @@
-(ns clothe.checks.java
+(ns clo.checks.java
   (:require [babashka.fs :as fs]
             [babashka.process :as p]
             [clojure.string :as str]
-            [clothe.compile :as compiler]
-            [clothe.reader :as reader]
-            [clothe.spec :as spec]))
+            [clo.compile :as compiler]
+            [clo.reader :as reader]
+            [clo.spec :as spec]))
 
 (def callbacks
   "(package example)

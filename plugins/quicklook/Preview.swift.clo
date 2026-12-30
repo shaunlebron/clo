@@ -51,7 +51,7 @@
            language | let = (?? (get languages ext) ext),
            suffix | let = (if language.isEmpty "" (+ " / " language)),
            note | let = (if (> data.count limit) "    ·    First 256 KiB" "")])
-    (set! titleLabel.stringValue (+ "Clothe" suffix "    ·    " url.lastPathComponent note))
+    (set! titleLabel.stringValue (+ "Clo" suffix "    ·    " url.lastPathComponent note))
     (guard :let [path (Bundle.main.url :forResource "words" :withExtension "txt")]
            [words (try? (String :contentsOf path :encoding .utf8))]
            :else (handler (CocoaError .fileNoSuchFile)) (return))

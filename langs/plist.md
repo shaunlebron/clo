@@ -31,7 +31,7 @@ values and no null value. Omit an optional key and its value together.
 
 Use symbols for the XML declaration, Apple public DOCTYPE and versioned
 root. Keep attribute names as keywords.
-Clothe checks these against the form emitted by `plutil -convert xml1`.
+Clo checks these against the form emitted by `plutil -convert xml1`.
 The root holds one value.
 
 ```clojure input

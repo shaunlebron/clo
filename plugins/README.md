@@ -1,4 +1,4 @@
-# Clothe syntax highlighting
+# Clo syntax highlighting
 
 Vim and Quick Look share [words.txt](words.txt). Both scan the source directly,
 so incomplete forms work and previewing a file never runs it.
@@ -8,8 +8,8 @@ so incomplete forms work and previewing a file never runs it.
 From the repository root, install the package once and restart Vim.
 
 ```sh
-mkdir -p ~/.vim/pack/clothe/start
-ln -s "$PWD/plugins/vim" ~/.vim/pack/clothe/start/clothe
+mkdir -p ~/.vim/pack/clo/start
+ln -s "$PWD/plugins/vim" ~/.vim/pack/clo/start/clo
 ```
 
 Enable `syntax on` and `filetype plugin indent on` in Vim. The plugin sets two-space
@@ -18,7 +18,7 @@ align with the first expression after the arrow.
 
 Vim also uses `.clo` for LaTeX class options.
 For single-extension files starting with a TeX comment or command, keep the
-TeX filetype. Use `:setlocal filetype=clothe` to override detection.
+TeX filetype. Use `:setlocal filetype=clo` to override detection.
 
 Run `vim -Nu NONE -i NONE -n -es -V1 -S plugins/vim/test.vim` to test.
 To uninstall, unlink the package symlink.
@@ -41,4 +41,4 @@ before `.clo` for the language label. macOS registers the final extension
 system-wide for this user, so Quick Look also handles LaTeX `.clo` files.
 Previews show up to 256 KiB of UTF-8 source and indicate truncation.
 
-To uninstall, move `~/Applications/Clothe.app` to the Trash.
+To uninstall, move `~/Applications/Clo.app` to the Trash.

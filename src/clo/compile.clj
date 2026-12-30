@@ -1,10 +1,10 @@
-(ns clothe.compile
+(ns clo.compile
   (:require [babashka.fs :as fs]
             [clojure.string :as str]
-            [clothe.output :as output]
-            [clothe.reader :as reader]
-            [clothe.spec :as spec]
-            [clothe.syntax :as syntax]))
+            [clo.output :as output]
+            [clo.reader :as reader]
+            [clo.spec :as spec]
+            [clo.syntax :as syntax]))
 
 (def ^:dynamic *dialect* nil)
 (def ^:dynamic *form* nil)
@@ -97,7 +97,7 @@
 
 ;; Only qualified extensions reserve a name outside their own language.
 (def reserved
-  (into clothe.common/core-forms
+  (into clo.common/core-forms
         (for [d (vals dialects), context [:statements :module :expressions]
               op (keys (context d))
               :when (qualified-symbol? op)]

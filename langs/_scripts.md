@@ -1,7 +1,7 @@
 # Script forms
 
 [Lua](lua.md), [Python](python.md) and [JavaScript](javascript.md) select
-these helpers explicitly. Clothe emits native calls and collections. No
+these helpers explicitly. Clo emits native calls and collections. No
 runtime library, macro expansion environment or package manager is required.
 
 ## Table of Contents
@@ -14,18 +14,18 @@ runtime library, macro expansion environment or package manager is required.
 
 ## Running the example
 
-From the Clothe checkout, compile [one source](../test/scripts.clo) and
+From the Clo checkout, compile [one source](../test/scripts.clo) and
 run the three outputs. Each prints `8`. The compiler checks the examples
 even when a native interpreter is missing.
 
 ```sh
-bb compile test/scripts.clo /tmp/clothe-demo
-lua /tmp/clothe-demo/scripts.lua
-python3 /tmp/clothe-demo/scripts.py
-node /tmp/clothe-demo/scripts.js
+bb compile test/scripts.clo /tmp/clo-demo
+lua /tmp/clo-demo/scripts.lua
+python3 /tmp/clo-demo/scripts.py
+node /tmp/clo-demo/scripts.js
 ```
 
-Port Fennel, Hy or Squint source by translating forms to Clothe and checking
+Port Fennel, Hy or Squint source by translating forms to Clo and checking
 the native result. Macros and library calls need individual review. Native
 truthiness, equality, index bases and module loading still apply.
 

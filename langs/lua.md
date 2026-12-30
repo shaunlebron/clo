@@ -1,7 +1,7 @@
 # Lua
 
 Use `:lua` for Lua scripts. Like Fennel, a function can close over locals
-and return several values. Prefer Clothe's `defn`, `set!`, `get`
+and return several values. Prefer Clo's `defn`, `set!`, `get`
 and `doseq`. A file-level binding or `defn` is local to the chunk by
 default. Use `| global` for callbacks the host looks up by name.
 
@@ -102,7 +102,7 @@ Compare a field with `nil` to distinguish a missing field from one set to `false
 
 ## Patterns
 
-Use `#"..."` for the shared pattern grammar. Clothe translates it to a Lua
+Use `#"..."` for the shared pattern grammar. Clo translates it to a Lua
 string at compile time. Ordinary strings keep Lua's own pattern syntax.
 For example, `"%b()"` matches balanced parentheses. To search for literal
 text, pass `true` as the fourth argument to `string.find`.

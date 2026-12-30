@@ -1,8 +1,8 @@
 # Language design
 
-Clothe gives several languages a familiar way to read source. Each
+Clo gives several languages a familiar way to read source. Each
 [dialect](langs/) shows the translation beside the code that implements it.
-See [Using and extending Clothe](DESIGN.md) for the compiler and build
+See [Using and extending Clo](DESIGN.md) for the compiler and build
 commands, and [Formatting](FORMATTING.md) for layout conventions.
 
 ## Philosophy
@@ -49,7 +49,7 @@ The first three principles come from the questions in
 **Proposed amendment for review — Share grammar where the roles match.**
 A reader moving between dialects should know where to find a name, its
 type and its initial value. A dialect can put those parts in familiar
-Clothe positions even when the target writes them in a different order.
+Clo positions even when the target writes them in a different order.
 Keep the target's choices visible whenever they affect what the program
 can do. For example, Swift and JavaScript can both read
 `(decl [x | let = 1])`. Only JavaScript allows a later reassignment to `x`.
@@ -79,13 +79,13 @@ A bare `=` row also rewrites the `=` in `(decl [x | const = 1])`.
 
 ## Where the syntax comes from
 
-Record the source of a new convention and the choice Clothe makes.
+Record the source of a new convention and the choice Clo makes.
 Put usage examples in the dialect that implements them.
 
 ### Names and control flow
 
 Clojure supplies `ns`, `defn`, `if`, `when`, `set!` and the shape of calls.
-These names describe operations the target already supports. Clothe ships
+These names describe operations the target already supports. Clo ships
 no runtime library. A call to `sqrt` still needs a definition or import
 in the target environment.
 
@@ -93,9 +93,9 @@ in the target environment.
   Hy informed native loop control and evaluation order. Jank inspired
   source diagnostics. Jolt influenced how we thought about compiler passes.
 - Clojure’s `cond` pairs tests with results. In a value position every
-  path must supply a result, so Clothe requires a final `:else`.
+  path must supply a result, so Clo requires a final `:else`.
   A statement can fall through.
-- Clothe extends `dotimes` with the repeated bindings familiar from
+- Clo extends `dotimes` with the repeated bindings familiar from
   `doseq`. In `[i 3 j 4]`, the first index varies slowest. Each
   `:when` or `:while` belongs to the loop immediately before it.
 - A `dotimes` bound can be an expression. The target determines when
@@ -104,7 +104,7 @@ in the target environment.
   Bind a computed bound before a shared loop if it must run once.
 - A comprehension produces a result. [Python](langs/python.md) chooses
   a collection or generator. [C#](langs/csharp.md) uses LINQ. This is
-  why Clothe distinguishes `for` from a loop run for its effects.
+  why Clo distinguishes `for` from a loop run for its effects.
 
 **Open question.** Shaun found the comma in `[n: int, values]` awkward
 and considered `[n: int :in values]` for `doseq` and comprehensions across
@@ -121,7 +121,7 @@ Clojure's `#"..."` marks a pattern and preserves its backslashes. Like
 is no native literal syntax to displace. Even in a Lua-only file, the
 prefix tells the reader which grammar to use.
 
-For example, `#"\d+"` asks Clothe to express a run of digits in the target's
+For example, `#"\d+"` asks Clo to express a run of digits in the target's
 pattern language. Lua receives `"%d+"`. An ordinary string passes through
 unchanged, so Lua's own `"%b()"` remains available for balanced parentheses.
 The caller still chooses the matching function and how to use its result.
@@ -129,14 +129,14 @@ The caller still chooses the matching function and how to use its result.
 Each target opts in to the patterns it can express directly. Lua rejects
 alternation and inline flags at compile time. It keeps its byte indexing
 and locale rules. Where those differences matter, choose a native pattern
-in a reader conditional. Clothe adds no matching engine.
+in a reader conditional. Clo adds no matching engine.
 
 ### Types and access
 
 [Sqwift’s syntax vectors][sq-types] build on Schema’s `:-`. Shaun proposed
 attaching `:` to the declared name and writing a function’s result after
 its name. This puts the return type in the same place as the type of a
-variable. A pipe introduces modifiers after that type. Clothe uses `=` for a parameter
+variable. A pipe introduces modifiers after that type. Clo uses `=` for a parameter
 default or field initializer.
 
 The pipe separates function modifiers from the name and type, so the
@@ -152,18 +152,18 @@ Kotlin uses `(decl reset | expect [])` and `(defn reset | actual [])`.
 Class methods omit `defn` and keep `decl` for signatures. Interfaces and
 protocols retain their shorthand for requirements.
 
-The [Sqwift selectors][sq-paths] credit js-interop. Clothe extends this
+The [Sqwift selectors][sq-paths] credit js-interop. Clo extends this
 pattern to paths like `(get-in camera [->faces i .width])`. Read the path
 left to right. The generated access is `camera->faces[i].width`. A write
 uses the same path, so a computed index occurs once on the left of an
 assignment.
 
 We borrowed jank’s rule that a type constructor wraps another type.
-For example, jank’s `(:* (:* char))` becomes `(* (* char))` in Clothe.
-Shaun suggested combining adjacent stars as in C. Clothe accepts `(** char)`
+For example, jank’s `(:* (:* char))` becomes `(* (* char))` in Clo.
+Shaun suggested combining adjacent stars as in C. Clo accepts `(** char)`
 for the same type. We tried keyword constructors and preferred the lighter
 symbol spelling in signatures with several nested types.
-Clothe implements a subset of [jank’s DSL][jank-types]. For function pointers,
+Clo implements a subset of [jank’s DSL][jank-types]. For function pointers,
 `(* (fn: int [int]))` follows jank’s pointer around a function type.
 
 Shaun proposed threading types from the inside out, inspired by Clojure’s
@@ -277,7 +277,7 @@ change the API to return a pointer. Keep that choice with the author.
 The emitter handles where the name goes, even when a callback or array
 requires parentheses around part of the declaration.
 
-Shaun’s rule is to show `:` when switching from ordinary Clothe to the type
+Shaun’s rule is to show `:` when switching from ordinary Clo to the type
 DSL. Apply it to names, aliases, casts, bridges and initializers. In
 `(init [lo, hi] : (struct Range))`, the vector holds expressions and the
 marker introduces one type. Nested constructors and template arguments
@@ -307,7 +307,7 @@ them made the emitted order hard to predict. Preserve the native order in
 one string. Array dimensions still wrap the type as in `["uniform vec4" 8]`.
 The same escape hatch works for C-family declarations.
 
-A string is an opaque declaration prefix. Clothe keeps the name and bounds
+A string is an opaque declaration prefix. Clo keeps the name and bounds
 structural and leaves type compatibility and qualifier legality to the
 target compiler. When a type spelling varies by target, select it
 with a reader conditional.
@@ -334,9 +334,9 @@ For example, `(discard)` emits `discard;` in GLSL and calls `discard()`
 in C. The host compiler resolves ordinary calls.
 
 Use the native spelling `__asm__` for basic assembly. The author supplies
-one string with the exact instruction separators. Clothe emits a statement
+one string with the exact instruction separators. Clo emits a statement
 even in return position. Other names such as `__builtin_sqrtf` remain ordinary
-calls. Reserve `/` for Clothe extensions and use `::` for native C++ scopes.
+calls. Reserve `/` for Clo extensions and use `::` for native C++ scopes.
 
 ## Where translation stops
 
@@ -351,7 +351,7 @@ Keep details that affect behavior visible in the source.
 | Choice | Why it matters |
 | --- | --- |
 | `0.5f` or `0.5` | Changing precision can change an overload or a rounded result. |
-| `(decl [distance: float = (sqrtf squared)])` | The native compiler knows the return type of a library call. Clothe can infer a C declaration from a direct literal. |
+| `(decl [distance: float = (sqrtf squared)])` | The native compiler knows the return type of a library call. Clo can infer a C declaration from a direct literal. |
 | `(1-t)*a + t*b` or `a + t*(b-a)` | Algebraically equivalent expressions can round differently. Keep the original operation order. |
 | `static`, `inline`, `extern` | A header may appear in several translation units. The author controls storage and linkage. |
 | `:outputs` and `:globals` | One selects generated files. The other records which host files own external state. |
@@ -362,7 +362,7 @@ is requested alone or alongside others. See the [module example](DESIGN.md#compi
 
 ## How a proposal becomes a decision
 
-- Show a real source example, the proposed Clothe spelling and the desired
+- Show a real source example, the proposed Clo spelling and the desired
   native output. Include one case where the spelling could mislead.
 - Check the smaller alternative first. A local declaration or native helper
   may solve the problem without a new language feature.

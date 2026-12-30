@@ -1,10 +1,10 @@
-(ns clothe.html
-  (:require [clothe.common :as common]
-            [clothe.compile :as compiler]
-            [clothe.css :as css]
-            [clothe.markup :as markup]
-            [clothe.reader :as reader]
-            [clothe.syntax :as syntax :refer [check]]
+(ns clo.html
+  (:require [clo.common :as common]
+            [clo.compile :as compiler]
+            [clo.css :as css]
+            [clo.markup :as markup]
+            [clo.reader :as reader]
+            [clo.syntax :as syntax :refer [check]]
             [clojure.string :as str]))
 
 ;;——————————————————————————————————————————————————————————————————————————————

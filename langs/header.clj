@@ -1,6 +1,6 @@
-(ns clothe.header
-  (:require [clothe.objcpp :as objcpp]
-            [clothe.output :as output]
+(ns clo.header
+  (:require [clo.objcpp :as objcpp]
+            [clo.output :as output]
             [clojure.string :as str]))
 
 (defn standalone [code {:keys [guard source]}]

@@ -1,7 +1,7 @@
 # What should a declaration tell the reader?
 
-**Current trial.** Use [`decl`](FORMATTING.md#clothe-syntax-vectors)
-for module storage, locals and forward declarations. Clothe shares punctuation and grouping.
+**Current trial.** Use [`decl`](FORMATTING.md#clo-syntax-vectors)
+for module storage, locals and forward declarations. Clo shares punctuation and grouping.
 Qualifiers keep their native meaning. Each file can define its own
 equivalences with `:subs`. See [Language boundaries](DESIGN.md#language-boundaries).
 
@@ -99,7 +99,7 @@ A colon introduces one type, a pipe starts the native modifiers and
 `=` starts the value. Each marker can be left out independently.
 An inheritance list still follows the class modifiers. A C macro can
 supply a type in `(decl [x: MACRO = 1])` or modify the declaration in
-`(decl [x | MACRO = 1])`. Clothe can distinguish the roles without a
+`(decl [x | MACRO = 1])`. Clo can distinguish the roles without a
 dictionary of project macros.
 
 Unlike joining the words into one token, separate symbols keep each
@@ -151,7 +151,7 @@ examples, including spellings superseded by this trial.
 ## Could the vector itself introduce a declaration?
 
 Clojure readers already look inside a `defn` vector for parameters and a
-`let` vector for local bindings. Clothe uses the same visual cue for
+`let` vector for local bindings. Clo uses the same visual cue for
 `defclass` fields. In each case the enclosing form tells us what the
 vector means. Could a type colon give us enough context to recognize a
 declaration on its own?
@@ -200,7 +200,7 @@ Suppose a connection records its current attempt ID before closing a socket.
 The ID on the connection can change. The local copy should keep its original
 value so a late callback can tell which attempt it belongs to.
 
-| Target | Clothe today | Native declaration |
+| Target | Clo today | Native declaration |
 | --- | --- | --- |
 | Swift | `(let was: int id)` | `let was: Int = id` |
 | Java | `(var :final was: int id)` | `final int was = id;` |
@@ -213,15 +213,15 @@ the declaration.
 
 ## Two reasons to choose a spelling
 
-Clothe’s [design philosophy](LANGUAGE.md#philosophy) values both native
+Clo’s [design philosophy](LANGUAGE.md#philosophy) values both native
 fluency and a familiar vocabulary across languages. Here those goals pull
 in different directions.
 
-Clothe already has a precedent in C. Inside a function, `(var x: int)`
-emits `int x;`. The type introduces the variable in C. Clothe supplies
+Clo already has a precedent in C. Inside a function, `(var x: int)`
+emits `int x;`. The type introduces the variable in C. Clo supplies
 `var` to make the declaration easy to recognize before the reader reaches
 the type. A thin translation can preserve the native declaration even
-when the introductory word exists only in Clothe.
+when the introductory word exists only in Clo.
 
 By the same reasoning, `const` could tell the reader that the local cannot
 be reassigned after initialization. Each target would have to enforce
@@ -251,7 +251,7 @@ operations.
   which operations compile even if the local declaration stays the same.
 - C can qualify the pointer and its target independently.
 
-| Clothe local today | Emitted C | Assign to `p`? | Assign through `*p`? |
+| Clo local today | Emitted C | Assign to `p`? | Assign through `*p`? |
 | --- | --- | --- | --- |
 | `(var p: int* src)` | `int *p = src;` | Yes | Yes |
 | `(const p: int* src)` | `int *const p = src;` | No | Yes |
@@ -289,9 +289,9 @@ Keep `(var p: (> int const *) src)` valid because only the integer is
 qualified. A second outer `const` on a `const` declaration is redundant
 and can be normalized to one qualifier.
 
-Limit this check to information Clothe has. A typedef from a native
+Limit this check to information Clo has. A typedef from a native
 header can hide a qualifier. Arrays also need their own explanation.
-C arrays cannot be assigned as a whole, and Clothe applies `const` to
+C arrays cannot be assigned as a whole, and Clo applies `const` to
 their elements. For arrays, `var` cannot promise whole-array assignment.
 
 ### Local and module const qualify different layers
@@ -344,7 +344,7 @@ matters. Fields have separate rules for ownership and visibility.
 ## Choosing between const and final
 
 For a shared Swift and Java local, **`const` is the stronger candidate**.
-It pairs naturally with `var`, and Clothe already uses it for declarations
+It pairs naturally with `var`, and Clo already uses it for declarations
 in several dialects. The proposed `(const was: int id)` would produce the
 two native declarations above. Its narrow promise would be that after
 initialization the local cannot be reassigned.
@@ -361,17 +361,17 @@ scope rules. A single mutability switch cannot express all those choices.
 
 ## Proposed JavaScript mapping
 
-If Clothe adopts the shared local forms, use block-scoped JavaScript
+If Clo adopts the shared local forms, use block-scoped JavaScript
 declarations for both. Stop emitting JavaScript `var` for locals.
 
-| Clothe | JavaScript today | Proposed JavaScript |
+| Clo | JavaScript today | Proposed JavaScript |
 | --- | --- | --- |
 | `(var x 1)` | `var x = 1;` | `let x = 1;` |
 | `(const x 1)` | `const x = 1;` | `const x = 1;` |
 
 Before migrating existing files, check for reads before declaration,
 repeated declarations, uses outside the declaring block and closures
-that capture loop variables. Decide separately whether to retain Clothe
+that capture loop variables. Decide separately whether to retain Clo
 `let` as an alias for a mutable JavaScript local.
 
 ## Where to draw the boundary

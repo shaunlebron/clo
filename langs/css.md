@@ -114,7 +114,7 @@ block emits declarations.
 }
 ```
 
-After a media type, Clothe inserts `and` before a condition.
+After a media type, Clo inserts `and` before a condition.
 For media and container queries, use `(color)` to test a feature without
 a value. Put the operator first in comparisons. A three-operand comparison
 uses the same operator on both sides of the feature.

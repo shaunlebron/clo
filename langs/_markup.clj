@@ -1,4 +1,4 @@
-(ns clothe.markup
+(ns clo.markup
   (:require [clojure.string :as str]))
 
 (defn escape-text [text]

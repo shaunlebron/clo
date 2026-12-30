@@ -1,9 +1,9 @@
-(ns clothe.java
+(ns clo.java
   (:require [clojure.string :as str]
-            [clothe.common :as common :refer [identifier variable]]
-            [clothe.compile :as compiler :refer [*form* definition expr statement]]
-            [clothe.reader :as reader]
-            [clothe.syntax :as syntax :refer [check]]))
+            [clo.common :as common :refer [identifier variable]]
+            [clo.compile :as compiler :refer [*form* definition expr statement]]
+            [clo.reader :as reader]
+            [clo.syntax :as syntax :refer [check]]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Annotations and types
@@ -93,7 +93,7 @@
 
 (defn lambda [params & forms]
   (check (vector? params) "Expected lambda parameters" params)
-  (str "(" (if (some #{:clothe/type} params) (bindings-text params false) (comma (map identifier (syntax/untyped-parameters params)))) ") -> "
+  (str "(" (if (some #{:clo/type} params) (bindings-text params false) (comma (map identifier (syntax/untyped-parameters params)))) ") -> "
        (let [x (first forms)]
          (cond
            (or (not= 1 (count forms)) (syntax/decl-form? x)) (body forms)
@@ -150,7 +150,7 @@
                       (check (vector? xs) "Expected array elements" xs)
                       (str "new " (type-name t) "[] {" (comma (map expr xs)) "}"))
      'cast (fn [x marker t]
-             (check (= marker :clothe/type) "Expected cast value : Type" *form*)
+             (check (= marker :clo/type) "Expected cast value : Type" *form*)
              (str "((" (type-name t) ") " (expr x) ")"))
      'instanceof (fn [x t] (str "(" (expr x) " instanceof " (type-name t) ")"))
      'bit-xor (common/binary "^")
@@ -165,7 +165,7 @@
 
 (defn local [items separator]
   (let [[mods [n & tail]] (split-with #(or (keyword? %) (reader/modifier-annotation? %)) items)
-        typed? (= :clothe/type (first tail))
+        typed? (= :clo/type (first tail))
         init (if typed? (drop 2 tail) tail)]
     (check (or (= 1 (count init)) (and typed? (empty? init) (= separator " = ")))
            "Expected one local variable" items)
@@ -174,7 +174,7 @@
 
 (defn iteration [items & forms]
   (check (vector? items) "Expected doseq bindings" *form*)
-  (let [size (if (= :clothe/type (second items)) 4 2)
+  (let [size (if (= :clo/type (second items)) 4 2)
         [pair more] (split-at size items)]
     (check (and (simple-symbol? (first items)) (= size (count pair))) "Missing loop binding" items)
     (str "for (" (local pair " : ") ") " (body (common/iteration-body more forms)))))
@@ -201,7 +201,7 @@
   ;; declaration can also be the first statement of a try block.
   (let [head (first forms)
         resource (when (and (vector? head) (= 4 (count head))
-                            (= :clothe/type (second head)) (not= '= (peek head))) head)
+                            (= :clo/type (second head)) (not= '= (peek head))) head)
         [main clauses] (split-with #(not (and (seq? %) (#{'catch 'finally} (first %))))
                                    (if resource (rest forms) forms))
         [catches tail] (split-with #(and (seq? %) (= 'catch (first %))) clauses)]
@@ -223,7 +223,7 @@
      'when (fn [test & forms] (str "if (" (expr test) ") " (body forms)))
      'if #(str "if (" (expr %1) ") " (branch %2) " else " (branch %3))
      'while (fn [test & forms] (str "while (" (expr test) ") " (body forms)))
-     'clothe/do-while (common/do-while body)
+     'clo/do-while (common/do-while body)
      'java/for for-loop
      'dotimes (common/counted-loop
                 (fn [i t n] (str "for (" t " " i " = 0; " i " < " n "; " i "++)")))
@@ -250,7 +250,7 @@
         throws? (= :throws (first more))
         forms (if throws? (drop 2 more) more)]
     (check (and (simple-symbol? n) (vector? params)
-                (if constructor? (and (not explicit?) (= n owner)) (= :clothe/type (first tail))))
+                (if constructor? (and (not explicit?) (= n owner)) (= :clo/type (first tail))))
            "Expected a constructor or method signature" form)
     (check (or (not decl?) (empty? forms)) "Unexpected declaration body" form)
     (str (syntax/modifier-prefix mods annotation)

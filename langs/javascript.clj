@@ -1,10 +1,10 @@
-(ns clothe.javascript
+(ns clo.javascript
   (:require [clojure.string :as str]
-            [clothe.common :as common]
-            [clothe.compile :refer [*form* expr statement]]
-            [clothe.reader :as reader]
-            [clothe.scripts :as s]
-            [clothe.syntax :as syntax :refer [check]]))
+            [clo.common :as common]
+            [clo.compile :refer [*form* expr statement]]
+            [clo.reader :as reader]
+            [clo.scripts :as s]
+            [clo.syntax :as syntax :refer [check]]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Modules and callbacks
@@ -195,7 +195,7 @@
       'defn function-text
       'if conditional
       'when (fn [test & xs] (str "if (" (expr test) ") " (common/block xs)))
-      'clothe/do-while (common/do-while common/block)
+      'clo/do-while (common/do-while common/block)
       'while (fn [test & xs] (str "while (" (expr test) ") " (common/block xs)))
       'try try-block
       'yield #(str "yield " (expr %) ";")

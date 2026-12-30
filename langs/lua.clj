@@ -1,9 +1,9 @@
-(ns clothe.lua
-  (:require [clothe.common :as common]
-            [clothe.compile :refer [*form* expr statement]]
-            [clothe.reader :as reader]
-            [clothe.scripts :as s]
-            [clothe.syntax :as syntax :refer [check]]
+(ns clo.lua
+  (:require [clo.common :as common]
+            [clo.compile :refer [*form* expr statement]]
+            [clo.reader :as reader]
+            [clo.scripts :as s]
+            [clo.syntax :as syntax :refer [check]]
             [clojure.string :as str]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
@@ -78,7 +78,7 @@
   (str (s/receiver receiver) ":" (s/id method) (s/args args)))
 
 (defn call [op args]
-  (check (not= op 'clothe/values) "Use multiple values in a return or multiple assignment" *form*)
+  (check (not= op 'clo/values) "Use multiple values in a return or multiple assignment" *form*)
   (if-let [[_ owner method] (and (simple-symbol? op) (re-matches #"([^:]+):([^:]+)" (name op)))]
     (colon-call (symbol owner) (symbol method) args)
     (s/call op args)))
@@ -154,7 +154,7 @@
        (bind (if global? "" "local ") (some #{:const} mods) target value)))
    :readers {"#\"" read-regex "(" read-parens :group-commas {"(" ::reader/comma}}
    :reader-errors {'lua/values "Use (x, y) for multiple Lua values"
-                   'clothe/values "Use commas between values"}
+                   'clo/values "Use commas between values"}
    :call call
    :comment "--"
    :binding s/names

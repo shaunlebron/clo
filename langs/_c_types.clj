@@ -1,8 +1,8 @@
-(ns clothe.c-types
-  (:require [clothe.compile :refer [*dialect* expr]]
-            [clothe.common :as common]
-            [clothe.reader :as reader]
-            [clothe.syntax :as syntax :refer [check check-fresh identifier]]
+(ns clo.c-types
+  (:require [clo.compile :refer [*dialect* expr]]
+            [clo.common :as common]
+            [clo.reader :as reader]
+            [clo.syntax :as syntax :refer [check check-fresh identifier]]
             [clojure.string :as str]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
@@ -102,7 +102,7 @@
 (defn type-symbol [t]
   (if (symbol? t) t (:named t)))
 
-;; One opaque declaration prefix. Clothe still places the name and dimensions.
+;; One opaque declaration prefix. Clo still places the name and dimensions.
 (defn checked-spelling [t]
   (when (string? t)
     (check (and (re-matches #"[A-Za-z_][A-Za-z_0-9 (),=.:*<>&+-]*" t)
@@ -210,7 +210,7 @@
 
 (defn take-binding [args form]
   (let [[x sep t init & more] args]
-    (if (= sep :clothe/type)
+    (if (= sep :clo/type)
       (do (check (seq (drop 3 args)) "Expected name: type value" form)
           [x t init more])
       (let [type (if (and (= 'dotimes (first form)) (or (symbol? sep) (seq? sep)))
@@ -235,7 +235,7 @@
 (defn declaration-form [form]
   (if (and (seq? form) (#{'defn 'decl 'typedef} (first form))
            (simple-symbol? (second form))
-           (= :clothe/type (nth form 2 nil)))
+           (= :clo/type (nth form 2 nil)))
     (let [[op id marker t & more] form
           [specs args] (syntax/split-modifiers more (:specifier? *dialect*))
           head (if (= op 'decl) ::prototype op)]
@@ -275,7 +275,7 @@
 (defn callback-declarator [[op spec]]
   (when (and (seq? spec) (= 'fn (first spec)))
     (let [[_ marker result params & extra] spec]
-      (check (and (= marker :clothe/type) (vector? params) (empty? extra))
+      (check (and (= marker :clo/type) (vector? params) (empty? extra))
              "Expected (fn: result [parameter-types]) with [] for no arguments" spec)
       (let [ret (result-type result)
             args (mapv binding-type params)]

@@ -1,8 +1,8 @@
-(ns clothe.scripts
-  (:require [clothe.common :as common]
-            [clothe.compile :as compiler :refer [*dialect* *form* expr statement]]
-            [clothe.reader :as reader]
-            [clothe.syntax :as syntax :refer [check]]
+(ns clo.scripts
+  (:require [clo.common :as common]
+            [clo.compile :as compiler :refer [*dialect* *form* expr statement]]
+            [clo.reader :as reader]
+            [clo.syntax :as syntax :refer [check]]
             [clojure.string :as str]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
@@ -103,10 +103,10 @@
                  (every? #{::reader/comma} (take-nth 2 (rest items)))
                  (not-any? #{::reader/comma} (take-nth 2 items)))
     (reader/fail loc "Expected values separated by commas"))
-  (apply list 'clothe/values (take-nth 2 items)))
+  (apply list 'clo/values (take-nth 2 items)))
 
 (defn results? [x]
-  (and (seq? x) (= 'clothe/values (first x))))
+  (and (seq? x) (= 'clo/values (first x))))
 
 (defn result-text [x]
   (if (results? x) (comma (map expr (rest x))) (expr x)))
@@ -156,7 +156,7 @@
 
 (defn iteration [emit]
   (fn [items & forms]
-    (check (and (vector? items) (<= 2 (count items)) (not= :clothe/type (second items)))
+    (check (and (vector? items) (<= 2 (count items)) (not= :clo/type (second items)))
            "Expected untyped loop bindings" *form*)
     (let [[x source & tail] items]
       (emit x (expr source) (body (common/iteration-body tail forms))))))

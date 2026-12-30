@@ -1,11 +1,11 @@
-(ns clothe.cpp
-  (:require [clothe.c :as c]
-            [clothe.common :as common]
-            [clothe.reader :as reader]
+(ns clo.cpp
+  (:require [clo.c :as c]
+            [clo.common :as common]
+            [clo.reader :as reader]
             [clojure.string :as str]
-            [clothe.compile :refer [*dialect* *form* expr]]
-            [clothe.c-types :as types]
-            [clothe.syntax :as s :refer [check identifier]]))
+            [clo.compile :refer [*dialect* *form* expr]]
+            [clo.c-types :as types]
+            [clo.syntax :as s :refer [check identifier]]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Namespaces
@@ -72,7 +72,7 @@
 
 (defn using [& names]
   (let [[id sep raw] names]
-    (if (= :clothe/type sep)
+    (if (= :clo/type sep)
       (do (check (= 3 (count names)) "Expected (using Name: type)" *form*)
           (str "using " (identifier id) " = " (cpp-type-id raw) ";\n"))
       (do (check (and (seq names) (every? #(and (simple-symbol? %) (str/includes? (name %) "::")) names))

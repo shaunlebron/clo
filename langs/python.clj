@@ -1,9 +1,9 @@
-(ns clothe.python
-  (:require [clothe.common :as common]
-            [clothe.compile :refer [*form* expr statement]]
-            [clothe.reader :as reader]
-            [clothe.scripts :as s]
-            [clothe.syntax :as syntax :refer [check]]
+(ns clo.python
+  (:require [clo.common :as common]
+            [clo.compile :refer [*form* expr statement]]
+            [clo.reader :as reader]
+            [clo.scripts :as s]
+            [clo.syntax :as syntax :refer [check]]
             [clojure.string :as str]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
@@ -80,7 +80,7 @@
 
 (defn function-text [& items]
   (let [[n mods tail] (syntax/typed-name items)
-        typed? (= :clothe/type (first tail))
+        typed? (= :clo/type (first tail))
         [params & forms] (if typed? (drop 2 tail) tail)]
     (check (and (every? #{:async :classmethod} mods) (= (count mods) (count (set mods))))
            "Invalid function modifiers" *form*)
@@ -231,7 +231,7 @@
               "\"\""))
      'tuple (fn [& xs] (str "(" (s/comma (map expr xs)) (when (= 1 (count xs)) ",") ")"))
      'fn (fn [params x]
-           (check (not-any? #{:clothe/type} params) "Python lambdas cannot have annotations" *form*)
+           (check (not-any? #{:clo/type} params) "Python lambdas cannot have annotations" *form*)
            (str "(lambda " (parameters params) ": " (expr x) ")"))
      'await #(str "(await " (expr %) ")")
      'py/slice slice-text

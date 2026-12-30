@@ -66,7 +66,7 @@ same spelling with their own allowed declarations and directives.
 See [Includes and macros](#includes-and-macros) for the emitted text.
 
 Place `(__attribute__ ...)` and `(__declspec ...)` after the modifier pipe
-on functions, prototypes, variables and typedefs. Clothe emits these
+on functions, prototypes, variables and typedefs. Clo emits these
 specifiers in order and leaves their meaning to the native compiler.
 
 ```clojure input

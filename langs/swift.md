@@ -1,6 +1,6 @@
 # Swift
 
-Swift uses [shared expressions](_common.md) with Sqwift syntax for calls, signatures and structs. Use `#clothe {:langs [:swift]}` for a module or run `bb compile swift example.swift.clo` for a fragment.
+Swift uses [shared expressions](_common.md) with Sqwift syntax for calls, signatures and structs. Use `#clo {:langs [:swift]}` for a module or run `bb compile swift example.swift.clo` for a fragment.
 
 ## Table of Contents
 
@@ -249,7 +249,7 @@ public nonisolated func load() async throws -> Int {
 ```
 
 To omit argument labels by default, start a module with
-`#clothe {:langs [:swift] :opts {:swift {:auto-arg-labels? false}}}`.
+`#clo {:langs [:swift] :opts {:swift {:auto-arg-labels? false}}}`.
 This applies to functions, methods, initializers and protocol requirements.
 Explicit labels take precedence. Write `:x x: Int` to keep the label `x`.
 Closures and calls are unchanged.
@@ -545,7 +545,7 @@ func verbose() -> Bool {
 ## Fragment emission
 
 Top-level Swift code may mix declarations and statements. Compile a file with
-`bb compile langs/swift.clj file.swift.clo` from the Clothe directory.
+`bb compile langs/swift.clj file.swift.clo` from the Clo directory.
 Write `(draw | @objc override [_ rect: NSRect] ...)` for an attributed method. Use `@(name args...)`
 for attributes with arguments.
 For example, `(defn start: Bool | @(available iOS 17.0 *) @discardableResult [] true)`

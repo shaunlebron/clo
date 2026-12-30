@@ -1,6 +1,6 @@
-(ns clothe.substitutions
-  "Inline substitution tables for #clothe modules."
-  (:require [clothe.reader :as reader]
+(ns clo.substitutions
+  "Inline substitution tables for #clo modules."
+  (:require [clo.reader :as reader]
             [clojure.edn :as edn]
             [clojure.string :as str]
             [clojure.walk :as walk]))
@@ -29,17 +29,17 @@
             :else (recur depth (and (= depth 1) (= token ":subs")) start)))))))
 
 (defn header [source]
-  (when-let [prefix (re-find #"\A(?:[\s,]++|;[^\r\n]*+)*+#clothe(?=[\s{]|$)" source)]
+  (when-let [prefix (re-find #"\A(?:[\s,]++|;[^\r\n]*+)*+#clo(?=[\s{]|$)" source)]
     (let [text (subs source (count prefix))
           [start end] (substitution-span text)
           settings (if start (str (subs text 0 start) "{}" (subs text end)) text)
           input (java.io.PushbackReader. (java.io.StringReader. settings))
           config (try (edn/read input)
                       (catch Exception e
-                        (throw (ex-info (str "Invalid #clothe header: " (ex-message e)) {} e))))
+                        (throw (ex-info (str "Invalid #clo header: " (ex-message e)) {} e))))
           body (slurp input)]
       (check (and (map? config) (every? #{:langs :subs :globals :opts} (keys config)))
-             "Expected #clothe with :langs and optional :subs, :globals and :opts" config)
+             "Expected #clo with :langs and optional :subs, :globals and :opts" config)
       (check (map? (:subs config {})) "Expected a :subs map" config)
       [(cond-> (dissoc config :subs)
          start (assoc :subs (str (blank prefix) (blank (subs text 0 start)) (subs text start end))))

@@ -1,5 +1,5 @@
 " Vim normally assigns .clo to LaTeX class options.
-function! s:DetectClothe() abort
+function! s:DetectClo() abort
   if &l:filetype !=# '' && &l:filetype !=# 'tex' && &l:filetype !=# 'plaintex'
     return
   endif
@@ -12,7 +12,7 @@ function! s:DetectClothe() abort
       endif
     endfor
   endif
-  setlocal filetype=clothe
+  setlocal filetype=clo
 endfunction
 
-autocmd BufRead,BufNewFile *.clo call s:DetectClothe()
+autocmd BufRead,BufNewFile *.clo call s:DetectClo()

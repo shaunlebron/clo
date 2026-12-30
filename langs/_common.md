@@ -14,7 +14,7 @@ C and Swift share calls, member selection and operators. These examples use C.
 
 ## Core vocabulary
 
-These unqualified names belong to Clothe in every language. Each language
+These unqualified names belong to Clo in every language. Each language
 chooses its own syntax and implementation. If a form is unavailable, report
 an error instead of calling a host function with the same name.
 

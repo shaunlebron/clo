@@ -1,8 +1,8 @@
-(ns clothe.kotlin
-  (:require [clothe.common :as common]
-            [clothe.compile :as compiler :refer [*form* definition expr statement]]
-            [clothe.reader :as reader]
-            [clothe.syntax :as syntax :refer [check identifier]]
+(ns clo.kotlin
+  (:require [clo.common :as common]
+            [clo.compile :as compiler :refer [*form* definition expr statement]]
+            [clo.reader :as reader]
+            [clo.syntax :as syntax :refer [check identifier]]
             [clojure.string :as str]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
@@ -14,7 +14,7 @@
     (common/generic? t) (common/generic-text (common/variable (:base t)) type-name (:args t))
     (and (seq? t) (= 'fn (first t)))
     (let [[_ colon result params] t]
-      (check (and (= 4 (count t)) (= :clothe/type colon) (vector? params))
+      (check (and (= 4 (count t)) (= :clo/type colon) (vector? params))
              "Expected (fn: Result [Parameter ...])" t)
       (str "(" (str/join ", " (map type-name params)) ") -> " (type-name result)))
     (simple-symbol? t)
@@ -148,7 +148,7 @@
 (defn iteration [items & forms]
   (check (vector? items) "Expected loop bindings" *form*)
   (let [[id & tail] items
-        typed? (= :clothe/type (first tail))
+        typed? (= :clo/type (first tail))
         [source & more] (if typed? (drop 2 tail) tail)]
     (check (and (simple-symbol? id) (some? source) (not (keyword? source))) "Expected a loop binding and source" *form*)
     (str "for (" (identifier id) (when typed? (str ": " (type-name (second tail)))) " in "
@@ -174,7 +174,7 @@
      'if #(str "if (" (expr %1) ") " (branch %2) " else " (branch %3))
      'case switch
      'while (fn [test & forms] (str "while (" (expr test) ") " (common/block forms)))
-     'clothe/do-while (common/post-test :while
+     'clo/do-while (common/post-test :while
                         (fn [forms test] (str "do " (body forms) " while (" (expr test) ")")))
      'do (fn [& forms] (str "run " (common/block forms)))
      'throw #(str "throw " (expr %))
@@ -188,7 +188,7 @@
   (let [explicit? (syntax/decl-form? form)
         items (if (or explicit? (= owner :module)) (rest form) form)
         [id mods tail] (syntax/typed-name items)
-        typed? (= :clothe/type (first tail))
+        typed? (= :clo/type (first tail))
         [params & forms] (if typed? (drop 2 tail) tail)
         decl? (or explicit?
                   (and (= owner 'definterface) (empty? forms)))]
@@ -204,7 +204,7 @@
     (not (seq? x)) (check false "Expected a Kotlin member" x)
     (#{'defobject 'definterface 'defclass} (first x)) (definition x)
     (and (= owner 'defclass) (= 'init (first x)) (not (vector? (second x)))
-         (not (#{:clothe/type '|} (second x))))
+         (not (#{:clo/type '|} (second x))))
     (str "init " (body (rest x)))
     :else (function owner x)))
 
@@ -217,7 +217,7 @@
         extends? (= :extends (first tail))
         base (when extends? (second tail))
         tail (if extends? (drop 2 tail) tail)
-        inherits? (= :clothe/type (first tail))
+        inherits? (= :clo/type (first tail))
         [parents members] (if inherits? (split-with #(or (symbol? %) (common/generic? %)) (rest tail))
                               [nil tail])
         members (remove #(and (vector? %) (empty? %)) members)]

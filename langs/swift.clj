@@ -1,9 +1,9 @@
-(ns clothe.swift
+(ns clo.swift
   (:require [clojure.string :as str]
-            [clothe.common :as common :refer [block braces identifier type-name]]
-            [clothe.compile :as compiler :refer [expr require-form statement definition *form* *dialect*]]
-            [clothe.reader :as reader]
-            [clothe.syntax :as syntax]))
+            [clo.common :as common :refer [block braces identifier type-name]]
+            [clo.compile :as compiler :refer [expr require-form statement definition *form* *dialect*]]
+            [clo.reader :as reader]
+            [clo.syntax :as syntax]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Types, values and bindings
@@ -17,7 +17,7 @@
     (cond
       (empty? xs) (str/join ", " values)
       (keyword? x)
-      (do (require-form (and (not= :clothe/type x) (seq more)) "Expected a label and value" x)
+      (do (require-form (and (not= :clo/type x) (seq more)) "Expected a label and value" x)
           (recur (next more) (conj values (str (label x) ": " (emit (first more))))))
       :else (recur more (conj values (emit x))))))
 
@@ -70,7 +70,7 @@
         (recur more (conj attrs x) out))
       (empty? attrs) (recur more attrs (conj out x))
       :else
-      (do (require-form (or (and (seq? x) (= 'fn (first x)) (= :clothe/type (second x)))
+      (do (require-form (or (and (seq? x) (= 'fn (first x)) (= :clo/type (second x)))
                             (and (vector? x) (= 'fn (first out))))
                         "Put declaration annotations after |" (first attrs))
           (recur more [] (conj out (vary-meta (reader/inherit-spacing x (first attrs)) assoc ::attributes attrs)))))))
@@ -95,7 +95,7 @@
         attrs (concat (::attributes (meta form)) (::attributes (meta signature)))
         [args effects] (split-with (complement keyword?) params)
         names (map attribute attrs)]
-    (require-form (and params (= marker :clothe/type) result (empty? extra) (not-any? #{'->} params)
+    (require-form (and params (= marker :clo/type) result (empty? extra) (not-any? #{'->} params)
                        (contains? #{[] [:async] [:throws] [:async :throws]} (vec effects)))
                   "Expected (fn: result [types ...])" form)
     (when (some #{"@escaping" "@autoclosure"} names)
@@ -177,7 +177,7 @@
       (let [flag? (= :var (first xs))
             [x & more] (if flag? (rest xs) xs)
             variable? (or (= mode :var) flag? (:var (meta pairs)) (:var (meta x)))
-            typed? (= :clothe/type (first more))
+            typed? (= :clo/type (first more))
             values (if typed? (drop 2 more) more)
             value (first values)]
         (require-form (not (and (= mode :let) variable?))
@@ -325,7 +325,7 @@
                                  (when default? (str " = " (expr (second tail))))))))))))
 
 (defn function [protocol? f & items]
-  (let [typed? (= :clothe/type (first items))
+  (let [typed? (= :clo/type (first items))
         result (when typed? (swift-type (second items)))
         [params & forms] (if typed? (nnext items) items)
         args (parameters params (if protocol? :protocol :function))]
@@ -384,7 +384,7 @@
         (str "{" prefix " " lines " }")))))
 
 (defn closure [explicit? & items]
-  (let [typed? (= :clothe/type (first items))
+  (let [typed? (= :clo/type (first items))
         result (when typed? (swift-type (second items)))
         signature (if typed? (nnext items) items)
         [captures params & forms] (if explicit? signature (cons [] signature))]
@@ -446,11 +446,11 @@
 (defn declaration-items [items kind]
   (let [[id & more] items
         typed? (not= kind :type)
-        [annotation more] (split-at (if (and typed? (= :clothe/type (first more))) 2 0) more)
+        [annotation more] (split-at (if (and typed? (= :clo/type (first more))) 2 0) more)
         ;; In a shorthand getter, `| override true` ends with the result.
         [more body] (if (= kind :property) (split-with (complement literal-name?) more) [more nil])
         [flags tail] (if (= kind :function) (function-modifiers more) (split-modifiers more))]
-    (require-form (not (and typed? (= :clothe/type (first tail)))) "Place modifiers after the type" items)
+    (require-form (not (and typed? (= :clo/type (first tail)))) "Place modifiers after the type" items)
     (require-form (simple-symbol? id) "Expected a Swift declaration name" items)
     (require-form (not (or (:let flags) (:weak flags) (::ownership flags))) "Expected a stored field" items)
     (cons (vary-meta id merge (select-keys flags [::prefix ::effects ::setter :var]))
@@ -558,7 +558,7 @@
     (str (modifiers form head)
          (cond
            property?
-           (do (require-form (= x :clothe/type) "Expected swift/prop name: type body" form)
+           (do (require-form (= x :clo/type) "Expected swift/prop name: type body" form)
                (str "var " (identifier head) ": " (swift-type sep)
                     (property-body protocol? (drop 3 form))))
            (= head 'swift*) (apply raw (rest form))
@@ -580,7 +580,7 @@
     (member-code protocol? form)))
 
 (defn container [kind id & items]
-  (let [header? (= :clothe/type (first items))
+  (let [header? (= :clo/type (first items))
         [protocols tail] (if header?
                            (split-with #(or (symbol? %) (string? %)) (rest items))
                            [nil items])
@@ -613,7 +613,7 @@
   (loop [[x & more :as xs] (seq items), out []]
     (if (empty? xs)
       (str "(" (str/join ", " out) ")")
-      (let [label? (and (keyword? x) (not= :clothe/type x))
+      (let [label? (and (keyword? x) (not= :clo/type x))
             [part tail] (take-pattern (if label? more xs) existing?)]
         (recur tail (conj out (str (when label? (str (label x) ": ")) part)))))))
 
@@ -630,8 +630,8 @@
 (defn take-pattern [[x & more :as xs] existing?]
   (require-form (seq xs) "Expected a pattern" xs)
   (cond
-    (= x :clothe/type) [(str "is " (swift-type (first more))) (next more)]
-    (= :clothe/type (first more)) [(str (pattern x existing?) " as " (swift-type (second more))) (nnext more)]
+    (= x :clo/type) [(str "is " (swift-type (first more))) (next more)]
+    (= :clo/type (first more)) [(str (pattern x existing?) " as " (swift-type (second more))) (nnext more)]
     :else [(pattern x existing?) more]))
 
 (defn iteration [query & forms]
@@ -642,7 +642,7 @@
           (let [[pattern more] (take-pattern (rest query) false)]
             [(str "case " pattern) more])
 
-          (= :clothe/type (second query))
+          (= :clo/type (second query))
           [(str (binding-name (first query)) ": " (swift-type (nth query 2 nil))) (drop 3 query)]
 
           :else [(binding-name (first query)) (rest query)])

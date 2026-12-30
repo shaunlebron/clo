@@ -1,8 +1,8 @@
-# Reading C and Clothe side by side
+# Reading C and Clo side by side
 
 Try reading each pair with a question in mind. Can you find the loop
 bounds, the operation that repeats, or the thing that changes?
-These pairs come from the handwritten C references and Clothe sources in
+These pairs come from the handwritten C references and Clo sources in
 [Flex FOV](https://github.com/shaunlebron/flexfov/tree/73a764c9fb5d6a768090fac10586ca4aa6ac8f8f).
 The C excerpts retain their original formatting apart from outer indentation.
 
@@ -22,7 +22,7 @@ for (i = 0; i <= 8; ++i) for (j = 0; j <= 4; ++j) {
 }
 ```
 
-**Clothe**
+**Clo**
 
 ```clojure
 (dotimes [i 9 j 5]
@@ -60,7 +60,7 @@ if(!rgb[3]) for(int i=0;i<32768;i++) {
 }
 ```
 
-**Clothe**, with the helper shown first
+**Clo**, with the helper shown first
 
 ```clojure
 (defn ramp: int [level: int]
@@ -90,7 +90,7 @@ static inline float reference_board_dot(const float a[3], const float b[3])
 }
 ```
 
-**Clothe**
+**Clo**
 
 ```clojure
 (defn flex-board-dot: float [a: [(const float) 3], b: [(const float) 3]]
@@ -99,7 +99,7 @@ static inline float reference_board_dot(const float a[3], const float b[3])
      (* (get a 2) (get b 2))))
 ```
 
-Here I can read the entire formula at a glance in C. Clothe makes the three
+Here I can read the entire formula at a glance in C. Clo makes the three
 pairs easy to check vertically, but six `get` forms compete with the
 arithmetic. This is a useful test for future syntax changes. Can we make
 the pairs as easy to recognize as the loop dimensions above?

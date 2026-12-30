@@ -1,11 +1,11 @@
-(ns clothe.glsl
-  (:require [clothe.c :as c]
-            [clothe.shader :as shader]
-            [clothe.compile :refer [*form* expr]]
-            [clothe.output :as output]
-            [clothe.reader :as reader]
-            [clothe.c-types :as types]
-            [clothe.syntax :refer [check identifier]]))
+(ns clo.glsl
+  (:require [clo.c :as c]
+            [clo.shader :as shader]
+            [clo.compile :refer [*form* expr]]
+            [clo.output :as output]
+            [clo.reader :as reader]
+            [clo.c-types :as types]
+            [clo.syntax :refer [check identifier]]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Shader preamble

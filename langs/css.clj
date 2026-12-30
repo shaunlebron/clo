@@ -1,8 +1,8 @@
-(ns clothe.css
-  (:require [clothe.common :as common]
-            [clothe.output :as output]
-            [clothe.reader :as reader]
-            [clothe.syntax :as syntax :refer [check]]
+(ns clo.css
+  (:require [clo.common :as common]
+            [clo.output :as output]
+            [clo.reader :as reader]
+            [clo.syntax :as syntax :refer [check]]
             [clojure.string :as str]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
@@ -206,7 +206,8 @@
     (str charset output/header-banner (subs code (count charset)))))
 
 (defn previous-output? [code _]
-  (str/starts-with? (subs code (count (charset-line code))) output/header-banner))
+  (output/generated-comment? {:comment "/*" :comment-end "*/"}
+                             (subs code (count (charset-line code)))))
 
 {:id :css
  :standalone standalone :previous-output? previous-output?

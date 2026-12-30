@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>Clothe Quick Look</string>
-  <key>CFBundleDisplayName</key><string>Clothe</string>
-  <key>CFBundleExecutable</key><string>ClotheQuickLook</string>
-  <key>CFBundleIdentifier</key><string>io.github.shaunlebron.clothe.quicklook</string>
+  <key>CFBundleName</key><string>Clo Quick Look</string>
+  <key>CFBundleDisplayName</key><string>Clo</string>
+  <key>CFBundleExecutable</key><string>CloQuickLook</string>
+  <key>CFBundleIdentifier</key><string>io.github.shaunlebron.clo.quicklook</string>
   <key>CFBundlePackageType</key><string>XPC!</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>CFBundleVersion</key><string>1</string>
@@ -14,7 +14,7 @@
     <key>NSExtensionPrincipalClass</key><string>PreviewViewController</string>
     <key>NSExtensionAttributes</key><dict>
       <key>QLSupportedContentTypes</key><array>
-        <string>io.github.shaunlebron.clothe.source</string>
+        <string>io.github.shaunlebron.clo.source</string>
       </array>
       <key>QLSupportsSearchableItems</key><false/>
       <key>QLIsDataBasedPreview</key><false/>

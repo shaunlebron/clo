@@ -1,7 +1,7 @@
-# Using and extending Clothe
+# Using and extending Clo
 
-Clothe reads `.clo` files as data and emits source for the selected language.
-Run these examples from the Clothe directory with [Babashka](https://book.babashka.org/#installation).
+Clo reads `.clo` files as data and emits source for the selected language.
+Run these examples from the Clo directory with [Babashka](https://book.babashka.org/#installation).
 A dialect file runs as Babashka code, so use a trusted file.
 
 - [Compile a fragment](#compile-a-fragment) or [build a project](#compile-a-module-or-project).
@@ -37,7 +37,7 @@ path load the sibling `.clj` file.
 
 ## Compile a module or project
 
-A module starts with `ns` or a `#clothe` header. For one output, include
+A module starts with `ns` or a `#clo` header. For one output, include
 its extension in the filename and any namespace, as in `count.h.clo` and
 `count.h`. For multiple outputs, omit the target extension from both. Each output reads the same
 body. Use `#?` to select one form and `#?@` to splice a vector of forms.
@@ -47,13 +47,13 @@ An output can accept its own options under its output key. For example,
 implicit Swift argument labels. Only the Swift emitter sees this setting.
 See [Swift signatures](langs/swift.md#function-signatures).
 
-A `#clothe` header uses EDN for its settings. List the output IDs in `:langs`.
+A `#clo` header uses EDN for its settings. List the output IDs in `:langs`.
 Each optional `:subs` entry maps a symbol, keyword or call pattern to a
 vector with one replacement per language, in the same order. Put per-language
-settings in `:opts`. See [header formatting](FORMATTING.md#clothe-file-headers).
+settings in `:opts`. See [header formatting](FORMATTING.md#clo-file-headers).
 
 ```clojure
-#clothe
+#clo
 {:langs [      :swift :java]
  :subs  {bool [Bool   boolean]
          var  [var,   ]}
@@ -67,12 +67,12 @@ settings in `:opts`. See [header formatting](FORMATTING.md#clothe-file-headers).
 A comma marks a column boundary in a replacement vector. An empty column
 omits the matched form. For example, `[, final]` leaves out the Swift
 modifier and `[var, ]` leaves out the Java modifier. In `[a,,b]` the middle
-language gets no form. Each target reads its own column as one Clothe
+language gets no form. Each target reads its own column as one Clo
 form. Commas inside that form follow the target's rules. For example,
 `<List String>` occupies one Java column and `[]` is a Swift value.
 
 ```clojure
-#clothe
+#clo
 {:langs [              :swift    :java]
  :subs  {strings      [[String]  <List String>]
          (list/empty) [[]        (new <ArrayList>)]}}
@@ -88,13 +88,13 @@ The field becomes `let items: [String] = []` in Swift and
 
 ### Substitution rows
 
-Use `nil`, `true` and `false` in `#clothe` module bodies. The reader treats them as
+Use `nil`, `true` and `false` in `#clo` module bodies. The reader treats them as
 ordinary symbols. Put their target spellings in `:subs` when they differ,
 even for a single target. For example, use `nil [null]` in Kotlin and
 `nil [nil null]` for `:langs [:swift :kt]`. Both let you write `(return nil)`.
 
 ```clojure
-#clothe
+#clo
 {:langs [       :py]
  :subs  {nil   [None]
          true  [True]
@@ -116,7 +116,7 @@ only replaces the symbol itself. Each predicate spells out the target's
 test for absence or presence.
 
 ```clojure
-#clothe
+#clo
 {:langs [           :js         :py]
  :subs  {(nil? x)  [(== x null) (is x None)]
          (some? x) [(!= x null) (py/is-not x None)]}}
@@ -134,14 +134,14 @@ When writing a module by hand or with an LLM, start with **Substitutions**
 near the top of each language guide. Each map suggests replacements for
 one language. Pick just the entries the module uses. Write the values
 directly in the target's syntax, such as `<List Foo>` in Java or `[Foo]`
-in Swift. Clothe only reads the substitutions in the module header.
+in Swift. Clo only reads the substitutions in the module header.
 
 In `:subs`, collect the replacements for each key into a vector in
 `:langs` order. These rows come from [JavaScript](langs/javascript.md#substitutions),
 [Lua](langs/lua.md#substitutions) and [Python](langs/python.md#substitutions).
 
 ```clojure
-#clothe
+#clo
 {:langs [            :js              :lua       :py]
  :subs  {nil        [null             nil        None]
          FIRST      [0                1          0]
@@ -152,7 +152,7 @@ In `:subs`, collect the replacements for each key into a vector in
 ```
 
 The guides borrow unqualified call names from `clojure.core` and `str/`
-names from `clojure.string`. These are naming conventions. Clothe only
+names from `clojure.string`. These are naming conventions. Clo only
 applies the rows you copy. Check the native behavior for your data.
 For example, Lua's length operator assumes a dense sequence here.
 
@@ -165,7 +165,7 @@ Put `...` last in a call pattern to capture zero or more arguments.
 Use it once as an argument in each replacement to splice them in place.
 
 ```clojure
-#clothe
+#clo
 {:langs [           :js            :lua]
  :subs  {(add ...) [(+ ...)        (+ ...)]
          (min ...) [(Math.min ...) (math.min ...)]}}
@@ -207,7 +207,7 @@ bb compile --check scale.clo build
 ```
 
 This writes `build/scale.h` and `build/scale.glsl`, then checks both files.
-`--check` reports missing or stale files without writing. Clothe validates
+`--check` reports missing or stale files without writing. Clo validates
 all outputs before publishing, skips unchanged files and refuses to
 replace handwritten files. Located errors include a filename and caret.
 
@@ -217,7 +217,7 @@ Keep debug output local because `#line` directives contain absolute paths.
 
 ### Project generation
 
-Put this in `clothe.edn` beside a directory named `src` in your project.
+Put this in `clo.edn` beside a directory named `src` in your project.
 
 ```edn
 {:app {:roots ["src"]
@@ -232,23 +232,23 @@ Save this as `src/count.h.clo`.
 ```
 
 From the project directory, run the following commands with the path to
-Clothe’s task file. The first generates `src/_clothe/count.h`.
+Clo’s task file. The first generates `src/_clo/count.h`.
 
 ```sh
-bb --config /path/to/clothe/bb.edn generate app
-bb --config /path/to/clothe/bb.edn generate --check app
+bb --config /path/to/clo/bb.edn generate app
+bb --config /path/to/clo/bb.edn generate --check app
 ```
 
-From Clothe itself, use `bb generate --config /path/to/project/clothe.edn app`.
+From Clo itself, use `bb generate --config /path/to/project/clo.edn app`.
 Omit target names to build all targets. Paths are relative to the project
 configuration. Each target can declare `:depends` on other target keywords,
 remap native includes with `:include-paths` and select functions by symbol
 with a module option such as `:only #{count-items}`.
 
 To embed a module in a C file, give it a `:c` output and put a line like
-`#include_clothe "src/math.c.clo"` in `src/main.c.in`. The extension before
-`.in` selects the output. The [generator](src/clothe/generate.clj) writes
-`src/_clothe/main.c` and skips the standalone copy of the embedded output.
+`#include_clo "src/math.c.clo"` in `src/main.c.in`. The extension before
+`.in` selects the output. The [generator](src/clo/generate.clj) writes
+`src/_clo/main.c` and skips the standalone copy of the embedded output.
 Include each source once per template. When retiring a template, a module’s
 `:previous-section` can identify the old source path after that source is gone.
 
@@ -257,7 +257,7 @@ Include each source once per template. When retiring a template, a module’s
 Document external storage by defining file in the optional `:globals` clause.
 
 ```clojure
-#clothe
+#clo
 {:langs   [:h]
  :globals [["clock.c" :reads [elapsed]]
            ["meter.c" :reads [total] :writes [total]]]}
@@ -267,12 +267,12 @@ Document external storage by defining file in the optional `:globals` clause.
 ```
 
 Use unqualified names. Count writes through fields, pointers and macros.
-Clothe checks the clause’s shape. The host supplies the declarations and
+Clo checks the clause’s shape. The host supplies the declarations and
 storage. The clause emits no code and grants no access.
 
 ## Reader forms
 
-[The reader](src/clothe/reader.clj) handles tokens, source locations, ordinary collections
+[The reader](src/clo/reader.clj) handles tokens, source locations, ordinary collections
 and conditional branches. It reads the module header first to find the outputs.
 While reading a body, each `#?` or `#?@` branch temporarily switches to the
 language named by its key.
@@ -305,13 +305,13 @@ when its name is still a valid variable, as with `addr` in C.
 
 ## Module assembly
 
-[syntax.clj](src/clothe/syntax.clj) reads the body once per output.
+[syntax.clj](src/clo/syntax.clj) reads the body once per output.
 `emit-forms` calls the dialect’s `:definition` handler in source order.
 A handler can return text or a map with `:code` and the names it introduces
 (`:globals` or `:function` with `:arity`). Later forms can use those names.
 Metal allows overloads with `:overloads?`.
 
-[output.clj](src/clothe/output.clj) handles diagnostics and publication.
+[output.clj](src/clo/output.clj) handles diagnostics and publication.
 A dialect can wrap output with `:standalone` and recognize earlier output
 with `:previous-output?`. [GLSL](langs/glsl.md#shader-preamble) keeps its
 version above the banner. [Headers](langs/header.md) choose a guard or
@@ -362,7 +362,7 @@ The last one supplies the result of the function.
   (if (< y 0) (- y) y))
 ```
 
-Here is the C output. The [checks](src/clothe/check.clj) compare it with the source above.
+Here is the C output. The [checks](src/clo/check.clj) compare it with the source above.
 
 ```c output
 // output
@@ -382,13 +382,13 @@ the first `if`. Its handler requests an expression for the condition
 and statements for the two blocks. For the return value, C calls
 `expr`. The [shared handler](langs/_common.md#conditions-and-operators)
 requests three expressions and prints a ternary. Both handlers return
-text directly to the [compiler](src/clothe/compile.clj).
+text directly to the [compiler](src/clo/compile.clj).
 
 ## Language boundaries
 
 **Let the native language guide the syntax.** Start with a concrete native
 example. Preserve the cues a programmer uses to recognize the construct,
-even when another Clothe target spells it differently. Share a spelling
+even when another Clo target spells it differently. Share a spelling
 when the languages agree on its meaning.
 
 Keep the core limited to shared behavior. Emulating a feature everywhere
@@ -398,7 +398,7 @@ maps. Check inherited behavior before changing one. See the
 
 Module storage and locals use `(decl [...])`. Fields and parameters use the
 same vector grammar. Qualifiers retain their native spelling
-and meaning. Clothe places them according to the target grammar. For
+and meaning. Clo places them according to the target grammar. For
 example, Swift `let` prevents reassignment and JavaScript `let` allows
 it. Authors can pair Swift `let` with Java `final` through `:subs` when
 that equivalence fits a particular file.
@@ -410,7 +410,7 @@ emits `const int *p = src;`. To qualify the pointer itself, write
 When a target uses the same spelling to take a value apart and put it
 back together, use one emitter for both. For example, [JavaScript
 patterns](langs/javascript.md#objects-and-destructuring) and literals
-share one translation. Check binding restrictions separately. Clothe
+share one translation. Check binding restrictions separately. Clo
 omits destructuring defaults so every pattern can also construct a value.
 
 Reader forms are local to a language. In Objective-C, `#[obj :draw]` is a
@@ -461,7 +461,7 @@ Only languages that include the pointer handler can compile either form.
 
 Pair examples only for code emitted by the matching implementation.
 Keep rejection cases and checks across dialects in the
-[compiler tests](src/clothe/check.clj).
+[compiler tests](src/clo/check.clj).
 
 ## Add a dialect
 
@@ -469,7 +469,7 @@ Review [Language boundaries](#language-boundaries) when choosing which handlers 
 
 Start with a concrete example like [Metal aggregates](langs/metal.md#aggregates).
 The first word on a fence selects syntax highlighting. The rest tells
-[the example reader](src/clothe/spec.clj) how to use it.
+[the example reader](src/clo/spec.clj) how to use it.
 
 | Fence | Meaning |
 | --- | --- |
@@ -499,7 +499,7 @@ its own line with a blank line on each side.
 Copy a dialect’s `.clj` and `.md` files. Give them the same base name and
 pass the `.clj` path to the CLI. Choose an `:id` for reader conditionals.
 For module output, register the base name in `language-names` in
-[compile.clj](src/clothe/compile.clj) for module output. An `:aliases`
+[compile.clj](src/clo/compile.clj) for module output. An `:aliases`
 vector gives the same dialect additional output IDs. Prefix shared
 helper filenames with `_` and load them before their users.
 
@@ -520,6 +520,6 @@ as in `(sqrt (#?(:c fmax :swift max) x 0.0))`. The host supplies the imports.
 Run `bb toc` after editing dialect headings. Run `bb check` to compare
 Markdown examples, test diagnostics and module generation, and compile
 and execute representative programs. The full suite uses the macOS
-toolchain, a JDK and the [script interpreters](src/clothe/checks/scripts.clj).
-The [Swift tests](src/clothe/checks/swift.clj) exercise AppKit and SwiftUI.
+toolchain, a JDK and the [script interpreters](src/clo/checks/scripts.clj).
+The [Swift tests](src/clo/checks/swift.clj) exercise AppKit and SwiftUI.
 Keep fixtures local so the checks run from a standalone checkout.

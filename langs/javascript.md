@@ -99,7 +99,7 @@ same text on either side of `=`. JavaScript interprets `...` as rest in
 a pattern and spread in a value. It checks where rest is allowed.
 
 Every supported destructuring pattern can also construct a value.
-Clothe deliberately omits defaults such as `{x = 0}` because JavaScript
+Clo deliberately omits defaults such as `{x = 0}` because JavaScript
 only accepts that shorthand in a pattern. Bind the field first, then
 choose a fallback with `(if (= width undefined) 100 width)`. This preserves
 `null`, `false` and `0`.
@@ -134,7 +134,7 @@ function unpack({ x, y }, data, key) {
 ## Regular expressions
 
 Write `#"..."` for a JavaScript regex. Backslashes pass through to the
-pattern, so `\d` matches a digit. Clothe escapes bare slashes for the
+pattern, so `\d` matches a digit. Clo escapes bare slashes for the
 JavaScript delimiter. Use `\"` for a quote inside the pattern.
 
 Put any combination of `i`, `m` and `s` in one leading modifier group.

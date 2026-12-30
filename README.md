@@ -1,4 +1,4 @@
-# Clothe
+# Clo
 
 _What if all languages looked like Clojure instead of C?_
 

@@ -1,4 +1,4 @@
-# Clothe
+# Clo
 
 Follow [Formatting](FORMATTING.md) when editing code. Run `bb toc` after
 changing language headings and `bb check` to verify the compiler.

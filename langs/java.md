@@ -2,7 +2,7 @@
 
 Use `:java` for a Java source file. In `Meter.java.clo` start with
 `(ns Meter.java {:outputs [:java]})` and run `bb compile Meter.java.clo build`.
-Use `(package demo)` to set the Java package independently of the Clothe
+Use `(package demo)` to set the Java package independently of the Clo
 namespace. Keep the filename’s capitalization in sync with the public type.
 For a fragment without `ns`, run `bb compile java fragment.java.clo`.
 

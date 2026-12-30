@@ -2,14 +2,14 @@ set runtimepath^=./plugins/vim
 filetype plugin indent on
 syntax on
 edit test/Meter.java.clo
-call assert_equal('clothe', &filetype)
+call assert_equal('clo', &filetype)
 call assert_equal(2, &shiftwidth)
 let s:lnum = 0
 function! Check(source, pattern, group)
   let s:lnum += 1
   call setline(s:lnum, a:source)
   let col = stridx(a:source, a:pattern) + 1
-  call assert_equal('clothe' . a:group, synIDattr(synID(s:lnum, col, 1), 'name'), a:source . ' at ' . a:pattern)
+  call assert_equal('clo' . a:group, synIDattr(synID(s:lnum, col, 1), 'name'), a:source . ' at ' . a:pattern)
 endfunction
 call Check('(swift/prop x: Int (get 1))', 'swift/prop', 'Declaration')
 call Check('(defclass Meter | private', 'defclass', 'Declaration')
@@ -18,7 +18,7 @@ call Check('(new-proxy Runnable []', 'new-proxy', 'Declaration')
 let mode = has('gui_running') || (exists('+termguicolors') && &termguicolors) ? 'gui' : 'cterm'
 let normal = synIDattr(synIDtrans(hlID('Normal')), 'fg', mode)
 for group in ['Declaration', 'Modifier', 'Control', 'Annotation', 'Type', 'Constant']
-  let fg = synIDattr(synIDtrans(hlID('clothe' . group)), 'fg', mode)
+  let fg = synIDattr(synIDtrans(hlID('clo' . group)), 'fg', mode)
   call assert_notequal('', fg, group)
   call assert_notequal(normal, fg, group)
 endfor
@@ -63,7 +63,7 @@ call Check('"; hello" ;; hello', '; hello', 'String')
 call Check('"; hello" ;; hello', ';;', 'Comment')
 call Check('(set! x nil)', 'set!', 'Builtin')
 enew!
-setlocal filetype=clothe
+setlocal filetype=clo
 call setline(1, ['  (-> (source)', '(call .first "(") ;; )', ' (call .second))', '  (foo->bar', '    x)'])
 normal! gg=G
 call assert_equal([2, 6, 6, 2, 4], map(range(1, 5), 'indent(v:val)'))
@@ -74,7 +74,7 @@ enew!
 file sample.clo
 call setline(1, '\ProvidesFile{sample.clo}')
 doautocmd BufRead sample.clo
-call assert_notequal('clothe', &filetype)
+call assert_notequal('clo', &filetype)
 if !empty(v:errors)
   for error in v:errors
     echom error

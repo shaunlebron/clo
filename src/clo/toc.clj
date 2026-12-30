@@ -1,8 +1,8 @@
-(ns clothe.toc
+(ns clo.toc
   "Generate links for language headings outside code fences."
   (:require [babashka.fs :as fs]
             [clojure.string :as str]
-            [clothe.spec :as spec]))
+            [clo.spec :as spec]))
 
 (defn headings [lines]
   (loop [[line & more] lines, i 0, fence nil, result []]

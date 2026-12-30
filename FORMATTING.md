@@ -7,28 +7,28 @@ List one namespace per line in both `:require` clauses and standalone
 including Babashka and ClojureScript via Squint.
 
 ```clojure
-(ns clothe.generate
+(ns clo.generate
   (:require [babashka.fs :as fs]
             [clojure.string :as str]))
 
-(require '[clothe.compile :as compile]
-         '[clothe.compiler :as compiler])
+(require '[clo.compile :as compile]
+         '[clo.compiler :as compiler])
 ```
 
-## Clothe file headers
+## Clo file headers
 
-In a `#clothe` header, write `:langs`, `:subs`, `:globals`, then `:opts`. Omit
+In a `#clo` header, write `:langs`, `:subs`, `:globals`, then `:opts`. Omit
 unused keys. Without substitutions, use ordinary map formatting.
 
 ```clojure
-#clothe {:langs [:glsl :metal]}
+#clo {:langs [:glsl :metal]}
 
-#clothe
+#clo
 {:langs [:swift :java]
  :opts  {:swift {:auto-arg-labels? false}}}
 ```
 
-With substitutions, put `#clothe` on its own line. Use `:langs` as the
+With substitutions, put `#clo` on its own line. Use `:langs` as the
 table header. Align each language keyword with the first character of its
 replacements. Start each replacement vector on the same line as its key
 and align the opening brackets. Write each replacement as one form in
@@ -61,7 +61,7 @@ both its definition and its uses. LLMs make the repetition cheap to
 maintain, so we favor readability over saving a few keystrokes.
 
 ```clojure
-#clothe
+#clo
 {:langs [             :swift      :java]
  :subs  {bool        [Bool        boolean]
          defprotocol [defprotocol definterface]
@@ -75,7 +75,7 @@ Use a comma to leave a column empty. Keep the remaining replacements
 under their language headings. Use the same alignment for call patterns.
 
 ```clojure
-#clothe
+#clo
 {:langs [                      :swift                :java]
  :subs  {bool                 [Bool                  boolean]
          (str/= a b)          [(= a b)               (call a .equals b)]
@@ -92,9 +92,9 @@ blank lines between them, including zero. This applies at the top level
 and inside blocks, member lists and conditional directives. A single form
 may expand to several lines. Leave blank lines free of indentation.
 
-## Clothe section headers
+## Clo section headers
 
-Use section headers in long Clothe files to group related definitions.
+Use section headers in long Clo files to group related definitions.
 Put a short sentence-case title on its own `;; ` line between two
 80-character dividers. Each divider starts with `;;` followed immediately
 by 78 em dashes. Leave a blank line above and below the three-line block.
@@ -111,7 +111,7 @@ sections that no longer help navigation. Keep explanatory `;;` comments
 with the definitions they describe. Short, single-purpose files can go
 without headings.
 
-## Clothe conditionals
+## Clo conditionals
 
 Use `if` for two alternatives. Prefer `cond` for a chain of alternatives
 that would otherwise nest an `if` in the next else branch. Keep an inner
@@ -135,14 +135,14 @@ with `:else`.
   (draw-background))
 ```
 
-## Clothe native math
+## Clo native math
 
 Put `##(include :<> "math.h")` at file scope in the native module or
 its host. Spell native functions at the intended precision, as in `(fabsf pitch)`
 and `(fminf a b)`. Use `min` and `max` in shared C/GLSL math or when
 the native host provides those names.
 
-## Clothe preprocessor directives
+## Clo preprocessor directives
 
 Preserve `#import` versus `#include` and the original header search order. Use `:<>` for angle
 brackets and a bare string for quoted includes.
@@ -163,7 +163,7 @@ from the opening `(`, including nested directives.
     (render camera))
 ```
 
-## Clothe Objective-C messages
+## Clo Objective-C messages
 
 Keep `#[` together. For a selector, start with a keyword and use `_` for
 each argument, as in `#[:count]` and `#[:setValue _ :forKey _]`.
@@ -182,7 +182,7 @@ The labels start one column to the right of the receiver.
    :threadsPerThreadgroup (MTLSizeMake 16 16 1)]
 ```
 
-## Clothe Objective-C classes
+## Clo Objective-C classes
 
 Use `objc/deftype` when the fields and methods can stay together. Split
 the interface and implementation when an intervening declaration needs
@@ -190,7 +190,7 @@ the fields. Indent methods two spaces, leave a blank line between them,
 and use symbols for definitions, as in `(count: NSUInteger [] ...)`.
 Keep selector keywords for sends and selector literals.
 
-## Clothe globals
+## Clo globals
 
 In a `:globals` clause, start each defining filename on its own line.
 For a file with both `:reads` and `:writes`, align the keys under the filename
@@ -229,7 +229,7 @@ Write Swift tuple types as `(Int, String)`. Write a closure parameter as
 before the parameter name. Put a Swift default value after the type,
 as in `failed: Bool = false`.
 
-## Clothe syntax vectors
+## Clo syntax vectors
 
 For module storage and locals, give `decl` one nonempty vector, even for
 a single name. Write `(decl [x y: int])` for names sharing a type. Fields and
@@ -340,7 +340,7 @@ count as whitespace. Use them deliberately in these contexts.
 - Keep C# array rank commas together, as in `[float,,]`.
 - Space JavaScript holes as in `[1, , 3]` and `[x, , z]`.
 
-## Clothe type markers
+## Clo type markers
 
 Introduce the type DSL with `:`. Attach it to a parameter,
 field, function or alias name. Keep it separate in casts, bridges and initializers, as in
@@ -363,7 +363,7 @@ Use a quoted native spelling for target-specific qualifiers, as in
 Use `bool` directly for native Boolean values, including callback signatures
 and pointers. Write `int` when the host requires an integer flag.
 
-## Clothe expression threading
+## Clo expression threading
 
 In a multiline `->` form, align each step with the first expression after
 `->`. Keep nested arguments indented relative to their own step.
@@ -374,7 +374,7 @@ In a multiline `->` form, align each step with the first expression after
     (call .trim))
 ```
 
-## Clothe type threading
+## Clo type threading
 
 Prefer `>` whenever it reduces the nesting depth of a type. Read from the
 base type outward. Put each constructor after the type it wraps. Combine
@@ -402,20 +402,20 @@ thread explicit, as in `(> float* const [2])`.
 Apply the same rules to casts, callbacks and template arguments.
 Keep the comma after the entire annotation, as in `[p: (> char const *), n: int]`.
 
-## Clothe array types
+## Clo array types
 
 Prefer one vector with dimensions in C order. Write `[float 4 2]` for
 four rows of two floats. The nested spelling `[[float 2] 4]` is equivalent.
 Keep initializers nested by row. Use `(* [float 2])` for a pointer to a
 row and `[float* 2]` for a pair of pointers.
 
-## Clothe pointer expressions
+## Clo pointer expressions
 
 Prefer `*p` and `&value` for names and member paths, including `(set! *out value)`
 and `&view->frame`. Write `**slot` for a second indirection.
 Use `#*(lookup id)` or `#&(get rows i)` for a compound operand.
 
-## Clothe member access
+## Clo member access
 
 Prefer direct member access when the whole chain fits in one symbol.
 Use `.` for a value and `->` for a pointer, including on assignment.
@@ -432,7 +432,7 @@ Use `.` for a value and `->` for a pointer, including on assignment.
 For a computed receiver, use `(call (fetch id) .complete mask)`. In a
 `->` chain, use `call` to invoke a method and `get` to read a field.
 
-| Clothe | Output |
+| Clo | Output |
 | --- | --- |
 | `(-> (source) (call .read) (call .take 2))` | `source().read().take(2)` |
 | `(-> (source) (get .read) (call .take 2))` | `source().read.take(2)` |

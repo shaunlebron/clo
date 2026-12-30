@@ -3,5 +3,6 @@
 .cpcache/
 .clj-kondo/.cache/
 .lsp/.cache/
+_clo/
 _clothe/
 /build/

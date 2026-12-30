@@ -1,10 +1,10 @@
-(ns clothe.checks.swift
+(ns clo.checks.swift
   (:require [babashka.fs :as fs]
             [babashka.process :as p]
             [clojure.string :as str]
-            [clothe.compile :as compiler]
-            [clothe.reader :as reader]
-            [clothe.spec :as spec]))
+            [clo.compile :as compiler]
+            [clo.reader :as reader]
+            [clo.spec :as spec]))
 
 ;; The timing functions from Sqwift's examples/prayer.swift.
 (def breathing
@@ -275,11 +275,11 @@
       (assert (try (compiler/read-module (str "(ns example " options ") (defclass X [])")) false
                    (catch clojure.lang.ExceptionInfo _ true)) options))
     (doseq [opts ["" " :opts {:swift {:auto-arg-labels? true}}"]]
-      (assert (str/includes? (module-code (str "#clothe {:langs [:swift]" opts "} (defn f [x: int])"))
+      (assert (str/includes? (module-code (str "#clo {:langs [:swift]" opts "} (defn f [x: int])"))
                              "func f(x: Int)")))
     (compile-and-run! dir "labels"
       (module-code
-        "#clothe {:langs [:swift] :opts {:swift {:auto-arg-labels? false}}}
+        "#clo {:langs [:swift] :opts {:swift {:auto-arg-labels? false}}}
          (defprotocol Scaler (scale: Int [x: Int, :by factor: Int]))
          (defclass Offset: Scaler [base: Int]
            (init [value: Int = 1] (set! self.base value))

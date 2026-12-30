@@ -1,20 +1,20 @@
-(ns clothe.metal
-  (:require [clothe.c :as c]
-            [clothe.shader :as shader]
-            [clothe.c-types :as types]
-            [clothe.compile :refer [*form*]]
-            [clothe.cpp :as cpp]
-            [clothe.common :as common]
-            [clothe.reader :as reader]
+(ns clo.metal
+  (:require [clo.c :as c]
+            [clo.shader :as shader]
+            [clo.c-types :as types]
+            [clo.compile :refer [*form*]]
+            [clo.cpp :as cpp]
+            [clo.common :as common]
+            [clo.reader :as reader]
             [clojure.string :as str]
-            [clothe.syntax :refer [check identifier]]))
+            [clo.syntax :refer [check identifier]]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Aggregates
 ;;——————————————————————————————————————————————————————————————————————————————
 
 (defn aggregate [fields sep type]
-  (check (and (vector? fields) (= :clothe/type sep) (or (simple-symbol? type) (common/generic? type)))
+  (check (and (vector? fields) (= :clo/type sep) (or (simple-symbol? type) (common/generic? type)))
          "Expected (init [fields] : Type) in Metal" *form*)
   (str (cpp/cpp-type-id type) (c/braced fields)))
 
@@ -37,7 +37,7 @@
       (if-let [group (::group item)]
         (let [i (- (count out) 3)
               target (get out i)]
-          (when-not (and (simple-symbol? target) (= :clothe/type (get out (inc i))))
+          (when-not (and (simple-symbol? target) (= :clo/type (get out (inc i))))
             (reader/fail (meta item) "Place Metal attributes after name: type"))
           (assoc out i (vary-meta target update ::bindings (fnil conj []) group)))
         (conj out item)))

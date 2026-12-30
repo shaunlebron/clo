@@ -1,8 +1,8 @@
-(ns clothe.csharp
-  (:require [clothe.common :as common]
-            [clothe.compile :refer [*form* expr statement definition]]
-            [clothe.reader :as reader]
-            [clothe.syntax :as syntax :refer [check identifier]]
+(ns clo.csharp
+  (:require [clo.common :as common]
+            [clo.compile :refer [*form* expr statement definition]]
+            [clo.reader :as reader]
+            [clo.syntax :as syntax :refer [check identifier]]
             [clojure.string :as str]))
 
 ;;——————————————————————————————————————————————————————————————————————————————
@@ -92,7 +92,7 @@
             [mods more] (syntax/split-modifiers tail)
             init? (= '= (first more))
             prefix (modifiers mods)]
-        (check (and (seq names) (= marker :clothe/type) t) "Expected name: Type" xs)
+        (check (and (seq names) (= marker :clo/type) t) "Expected name: Type" xs)
         (if field?
           (check (not-any? #{:this :scoped :params} mods) "Invalid field modifier" mods)
           (check (every? #{:this :scoped :params} (syntax/modifier-words mods)) "Invalid parameter modifier" mods))
@@ -115,7 +115,7 @@
 ;;——————————————————————————————————————————————————————————————————————————————
 
 (defn take-binding [items]
-  (let [size (if (= :clothe/type (second items)) 4 2)]
+  (let [size (if (= :clo/type (second items)) 4 2)]
     (check (and (simple-symbol? (first items)) (>= (count items) size))
            "Expected name, optional type and value" *form*)
     (split-at size items)))
@@ -145,7 +145,7 @@
       :else
       (let [[binding more] (take-binding items)
             [n marker t] binding]
-        (recur more (conj clauses (str "from " (when (= :clothe/type marker) (str (type-name t) " "))
+        (recur more (conj clauses (str "from " (when (= :clo/type marker) (str (type-name t) " "))
                                        (identifier n) " in " (expr (last binding)))))))))
 
 ;;——————————————————————————————————————————————————————————————————————————————
@@ -210,7 +210,7 @@
      'cs/array-of (fn ([xs] (str "new[] " (expr xs)))
                     ([t xs] (str "new " (type-name t "[]") " " (expr xs))))
      'cast (fn [x marker t]
-             (check (= marker :clothe/type) "Expected cast value : Type" *form*)
+             (check (= marker :clo/type) "Expected cast value : Type" *form*)
              (str "((" (type-name t) ")" (expr x) ")"))
      'typeof #(str "typeof(" (type-name %) ")")
      'as #(str "(" (expr %1) " as " (type-name %2) ")")
@@ -234,7 +234,7 @@
 
 (defn local [items sep]
   (let [[mods [n & args]] (split-with keyword? items)
-        typed? (= :clothe/type (first args))
+        typed? (= :clo/type (first args))
         init (if typed? (drop 2 args) args)]
     (check (or (= 1 (count init)) (and typed? (empty? init))) "Expected one local binding" items)
     (str (modifiers mods) (if typed? (type-name (second args)) "var")
@@ -275,7 +275,7 @@
    'when (fn [x & xs] (str "if (" (expr x) ") " (body xs)))
    'if #(str "if (" (expr %1) ") " (branch %2) " else " (branch %3))
    'while (fn [x & xs] (str "while (" (expr x) ") " (body xs)))
-   'clothe/do-while (common/do-while body)
+   'clo/do-while (common/do-while body)
    'dotimes (common/counted-loop
               (fn [i t bound]
                 (str "for (" t " " i " = 0; (" i " < " bound "); " i "++)")))
@@ -292,7 +292,7 @@
 
 (defn signature [prefix xs]
   (let [[n mods [marker t & more]] (syntax/typed-name xs)]
-    (check (= marker :clothe/type) "Expected name: Type" xs)
+    (check (= marker :clo/type) "Expected name: Type" xs)
     [(str (prefix mods) (type-name t) " " (identifier n)) more]))
 
 (defn property [xs]
@@ -328,7 +328,7 @@
 
 (defn aggregate [kind & xs]
   (let [[n mods tail] (syntax/named xs)
-        base? (= :clothe/type (first tail))]
+        base? (= :clo/type (first tail))]
     (check-modifiers mods)
     (str (declaration-prefix mods) kind " " (identifier n)
          (when base? (str " : " (type-name (second tail)))) " "

@@ -1,4 +1,4 @@
-(ns clothe.spec
+(ns clo.spec
   "Read input and output examples from Markdown."
   (:require [babashka.fs :as fs]
             [clojure.string :as str]))

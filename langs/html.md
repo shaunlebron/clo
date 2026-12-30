@@ -146,7 +146,7 @@ do not escape these bodies. Avoid literal closing tags even inside strings.
 ## Fragments and raw HTML
 
 A symbol names a literal tag. A keyword at the head of a vector tells
-Clothe how to render its contents. For example, `[fragment "Hi"]` emits
+Clo how to render its contents. For example, `[fragment "Hi"]` emits
 `<fragment>Hi</fragment>`, while `[:fragment "Hi"]` emits just `Hi`.
 
 Use `:fragment` to group siblings without a wrapper. Strings, numbers

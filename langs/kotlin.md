@@ -1,6 +1,6 @@
 # Kotlin
 
-Use `#clothe {:langs [:kt]}` in `Example.kt.clo` and run
+Use `#clo {:langs [:kt]}` in `Example.kt.clo` and run
 `bb compile Example.kt.clo build`. For a fragment, run `bb compile kt example.clo`.
 A shared module uses `:langs [:swift :kt]` and a filename without a target
 extension, such as `Example.clo`.
@@ -60,7 +60,7 @@ Properties and locals default to `val`. Use `| var` for reassignment.
 Use `return` in block bodies. Omit the result type for `Unit`.
 
 Use `u` or `U` for unsigned integers and `uL` or `UL` for unsigned
-longs. Clothe preserves the base, digit separators and suffix.
+longs. Clo preserves the base, digit separators and suffix.
 
 ```clojure input
 ;; input
@@ -129,7 +129,7 @@ fun title(name: String?, fallback: String = "Guest"): String {
 ```
 
 A direct path can use `?.`. Compare strings with `=` for content or `===`
-for reference identity. A dollar sign in a Clothe string stays literal.
+for reference identity. A dollar sign in a Clo string stays literal.
 
 Use `str` to insert an expression into text.
 
@@ -203,7 +203,7 @@ list interfaces after the colon. Place initialization statements in
 `(init ...)`. An ordinary field vector still declares body properties.
 
 Use `[ready: Boolean | @Volatile private var = false]` to keep a field
-name first. Kotlin also accepts `private @Volatile var`. Clothe preserves
+name first. Kotlin also accepts `private @Volatile var`. Clo preserves
 the order. Keep declaration annotations after the pipe.
 
 Write `(fn: Unit [String])` for
