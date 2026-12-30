@@ -92,7 +92,6 @@
   (merge s/expressions
     {'not= (common/binary "~=")
      'lua/len #(str "(#" (expr %) ")")
-     'and (common/infix "and") 'or (common/infix "or")
      'not #(str "(not " (expr %) ")")
      'if choice
      'str concat-text

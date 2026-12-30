@@ -17,6 +17,13 @@ default. Use `| global` for callbacks the host looks up by name.
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:lua` as needed.
 
+Logical `and` and `or` are supplied by explicit call rows:
+
+```clojure
+{(and a b ...) (clo/infix "and" a b ...)
+ (or a b ...)  (clo/infix "or" a b ...)}
+```
+
 ```clojure
 {nil   nil
  true  true
@@ -93,7 +100,7 @@ Compare a field with `nil` to distinguish a missing field from one set to `false
 
 ```clojure input expression
 ;; input expression
-(and (= previous nil) (not= current nil))
+(clo/infix "and" (= previous nil) (not= current nil))
 ```
 ```lua output
 -- output

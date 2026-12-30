@@ -19,6 +19,13 @@ For a fragment without `ns`, run `bb compile java fragment.java.clo`.
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:java` as needed.
 
+Logical `and` and `or` are supplied by explicit call rows:
+
+```clojure
+{(and a b ...) (clo/infix "&&" a b ...)
+ (or a b ...)  (clo/infix "||" a b ...)}
+```
+
 ```clojure
 {nil   null
  true  true
@@ -153,7 +160,7 @@ Compare references directly with `null`.
 
 ```clojure input expression
 ;; input expression
-(and (= previous null) (not= current null))
+(clo/infix "&&" (= previous null) (not= current null))
 ```
 ```java output
 // output

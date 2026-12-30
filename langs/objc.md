@@ -15,6 +15,13 @@ Add messages, classes and blocks to [C](c.md).
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:m` as needed.
 
+Logical `and` and `or` are supplied by explicit call rows:
+
+```clojure
+{(and a b ...) (clo/infix "&&" a b ...)
+ (or a b ...)  (clo/infix "||" a b ...)}
+```
+
 ```clojure
 {nil   nil
  true  YES

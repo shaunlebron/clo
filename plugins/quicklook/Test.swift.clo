@@ -7,7 +7,7 @@
 (preview.preparePreviewOfFile :at url :completionHandler (fn [error] (precondition (= error nil))))
 (precondition (= preview.editor.string source))
 (precondition (preview.titleLabel.stringValue.contains "Java"))
-(precondition (and preview.editor.isSelectable (not preview.editor.isEditable)))
+(precondition (clo/infix "&&" preview.editor.isSelectable (not preview.editor.isEditable)))
 
 (decl [words | let = (vocabulary (try! (String :contentsOfFile "plugins/words.txt" :encoding .utf8)))])
 (defn check [_ sample: String, _ token: String, _ color: NSColor]

@@ -12,6 +12,13 @@ Standalone headers use `#pragma once` unless the project specifies a guard.
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:h` as needed.
 
+Logical `and` and `or` are supplied by explicit call rows:
+
+```clojure
+{(and a b ...) (clo/infix "&&" a b ...)
+ (or a b ...)  (clo/infix "||" a b ...)}
+```
+
 ```clojure
 {nil   NULL
  true  true

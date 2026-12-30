@@ -154,6 +154,10 @@
     (and (seq? form) (#{'and 'or} (first form)) (<= 3 (count form)))
     (str "(" (str/join (if (= 'and (first form)) " && " " || ")
                        (map #(build-condition leaf %) (rest form))) ")")
+    (and (seq? form) (= 'clo/infix (first form))
+         (#{"&&" "||" "and" "or"} (second form)) (<= 4 (count form)))
+    (str "(" (str/join (if (#{"&&" "and"} (second form)) " && " " || ")
+                       (map #(build-condition leaf %) (drop 2 form))) ")")
     :else (leaf form)))
 
 (defn build-branches [forms]
@@ -176,6 +180,21 @@
   (fn [a b & more]
     (str "(" (str/join (str " " op " ") (map expr (list* a b more))) ")")))
 
+(defn infix-call [op & args]
+  (require-form (and (string? op)
+                    (re-matches #"(?:[!%&*+./:<=>?^|~-]+|[A-Za-z_]\w*(?: [A-Za-z_]\w*)*)" op))
+                "Expected a literal infix operator" *form*)
+  (require-form (<= 2 (count args)) "Expected at least two infix operands" *form*)
+  (let [power? (or (= "**" op) (and (= :lua (:id *dialect*)) (= "^" op)))
+        operand (fn [x]
+                  (let [text (expr x)
+                        handler (when (seq? x) (get-in *dialect* [:expressions (first x)]))]
+                    (if (or (:clo/raw-expression (meta handler))
+                            (and power? (reader/numeric-literal? x) (re-find #"^[+-]" (:text x))))
+                      (str "(" text ")")
+                      text)))]
+    (str "(" (str/join (str " " op " ") (map operand args)) ")")))
+
 (defn operator-handlers [table]
   (into {}
     (for [[head {prefix :prefix chain-op :infix pair-op :binary}] table]
@@ -192,7 +211,6 @@
   (assoc '{not {:prefix "!"}
            - {:prefix "-" :infix "-"}
            + {:infix "+"}  * {:infix "*"}  / {:infix "/"}
-           and {:infix "&&"}  or {:infix "||"}
            = {:binary "=="}  not= {:binary "!="}  % {:binary "%"}
            < {:binary "<"}  > {:binary ">"}  <= {:binary "<="}  >= {:binary ">="}
            & {:binary "&"}  | {:binary "|"}
@@ -201,6 +219,7 @@
 
 (def expressions
   (assoc (operator-handlers operators)
+         'clo/infix infix-call
          'if (fn [test yes no] (str "(" (expr test) " ? " (expr yes) " : " (expr no) ")"))
          'cond (fn [& clauses] (expr (branches clauses)))
          'get (fn [x step] (selector (expr x) step))

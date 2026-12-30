@@ -17,6 +17,13 @@ Start with [C](c.md) and extend its handler maps.
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:cpp` as needed.
 
+Logical `and` and `or` are supplied by explicit call rows:
+
+```clojure
+{(and a b ...) (clo/infix "&&" a b ...)
+ (or a b ...)  (clo/infix "||" a b ...)}
+```
+
 ```clojure
 {nil   nullptr
  true  true

@@ -18,6 +18,13 @@ the function name. The compiler adds no runtime imports.
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:js` as needed.
 
+Logical `and` and `or` are supplied by explicit call rows:
+
+```clojure
+{(and a b ...) (clo/infix "&&" a b ...)
+ (or a b ...)  (clo/infix "||" a b ...)}
+```
+
 ```clojure
 {nil      null
  true     true
@@ -174,7 +181,7 @@ property compares loosely equal to `null` because its value is `undefined`.
 
 ```clojure input expression
 ;; input expression
-(and (== previous null) (!= current null))
+(clo/infix "&&" (== previous null) (!= current null))
 ```
 ```javascript output
 // output
@@ -185,7 +192,7 @@ Inside functions, `| const` and `| let` declare block-scoped names. `| var` decl
 a function-scoped name. A vector in any of these declarations destructures
 an array, as in `(decl [[x y] | let = point])`.
 
-An assignment can supply a value, as in `(or cache.item (set! cache.item (load)))`.
+An assignment can supply a value, as in `(clo/infix "||" cache.item (set! cache.item (load)))`.
 
 ```clojure input
 ;; input

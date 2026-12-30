@@ -182,12 +182,14 @@
 (def expressions
   (merge
     (into {} (for [[op token] '{* "*" / "/" % "%" = "==" not= "!="
-                               < "<" > ">" <= "<=" >= ">=" and "&&" or "||"
+                               < "<" > ">" <= "<=" >= ">="
                                | "|" & "&" << "<<"}]
                [op (partial binary token)]))
     (into {} (for [[op token] '{set! "=" += "+=" -= "-=" *= "*=" div! "/=" bit-and! "&="}]
-               [op (partial infix token)]))
-    {(symbol "^") (partial binary "^")
+               ;; Statements use bare assignments; infix operands need grouping.
+               [op (with-meta (partial infix token) {:clo/raw-expression true})]))
+    {'clo/infix common/infix-call
+     (symbol "^") (partial binary "^")
      'for query
      'str (fn [& parts]
             (if (seq parts) (str "string.Concat(new object[] { " (comma (map expr parts)) " })") "\"\""))

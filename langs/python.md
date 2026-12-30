@@ -16,6 +16,13 @@ and `set!` for reassignment. Python loops keep the enclosing scope.
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:py` as needed.
 
+Logical `and` and `or` are supplied by explicit call rows:
+
+```clojure
+{(and a b ...) (clo/infix "and" a b ...)
+ (or a b ...)  (clo/infix "or" a b ...)}
+```
+
 ```clojure
 {nil   None
  true  True
@@ -111,7 +118,7 @@ and empty sequences, even when a class overrides equality.
 
 ```clojure input expression
 ;; input expression
-(and (is previous None) (py/is-not current None))
+(clo/infix "and" (is previous None) (py/is-not current None))
 ```
 ```python output
 # output

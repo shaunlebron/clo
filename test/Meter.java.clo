@@ -46,5 +46,5 @@
     (meter.listeners.add total::accept)
     (meter.listeners.add (fn [n] (System.out.println n)))
     (meter.read (java/array-of byte [4 8 10]))
-    (when (or (not= total.sum 22) (not= (meter.value) 8.0))
+    (when (clo/infix "||" (not= total.sum 22) (not= (meter.value) 8.0))
       (throw (new AssertionError (meter.value))))))

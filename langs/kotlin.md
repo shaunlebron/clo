@@ -17,6 +17,13 @@ extension, such as `Example.clo`.
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:kt` as needed.
 
+Logical `and` and `or` are supplied by explicit call rows:
+
+```clojure
+{(and a b ...) (clo/infix "&&" a b ...)
+ (or a b ...)  (clo/infix "||" a b ...)}
+```
+
 ```clojure
 {nil   null
  true  true
@@ -30,7 +37,8 @@ arrays or lists. `first` requires a nonempty collection.
 
 Keep `bit-and`, `bit-or`, `bit-xor`, `bit-shift-left` and `bit-shift-right`
 for Kotlin's infix `and`, `or`, `xor`, `shl` and `shr`. They form one
-bitwise vocabulary; bare Clo `and` and `or` remain logical operations.
+bitwise vocabulary. The suggested logical rows above emit `&&` and `||`;
+`clo/infix "and"` and `clo/infix "or"` emit Kotlin bitwise operations.
 Use `%` directly for Kotlin's remainder operator.
 
 ```clojure
@@ -153,7 +161,7 @@ a stable binding in the branch.
 
 ```clojure input expression
 ;; input expression
-(and (= previous null) (not= current null))
+(clo/infix "&&" (= previous null) (not= current null))
 ```
 ```kotlin output
 // output

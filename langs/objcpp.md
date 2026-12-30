@@ -15,6 +15,13 @@ Protocol types work inside C++ template arguments. [Headers](header.md) inherit 
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:mm` as needed.
 
+Logical `and` and `or` are supplied by explicit call rows:
+
+```clojure
+{(and a b ...) (clo/infix "&&" a b ...)
+ (or a b ...)  (clo/infix "||" a b ...)}
+```
+
 ```clojure
 {nil   nil
  true  YES

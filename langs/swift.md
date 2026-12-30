@@ -20,6 +20,13 @@ Swift uses [shared expressions](_common.md) with Sqwift syntax for calls, signat
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:swift` as needed.
 
+Logical `and` and `or` are supplied by explicit call rows:
+
+```clojure
+{(and a b ...) (clo/infix "&&" a b ...)
+ (or a b ...)  (clo/infix "||" a b ...)}
+```
+
 ```clojure
 {nil    nil
  true   true
@@ -71,7 +78,7 @@ Use `===` and `!==` for object identity and `is` for a type test.
 ```clojure input
 ;; input
 (decl [message = (str "Open " host "? Total: " (+ subtotal tax))])
-(when (and (=== current conn) (!== current old) (is value [String]))
+(when (clo/infix "&&" (=== current conn) (!== current old) (is value [String]))
   (show message))
 ```
 
@@ -138,7 +145,7 @@ An optional containing `false` still has a value.
 
 ```clojure input expression
 ;; input expression
-(and (= previous nil) (not= current nil))
+(clo/infix "&&" (= previous nil) (not= current nil))
 ```
 ```swift output
 // output
@@ -529,7 +536,7 @@ Combine flags with `and`, `or` and `not`. Swift also accepts `os`, `arch`,
 ##(when (canImport UIKit)
     (import UIKit))
 (defn verbose: Bool []
-  ##(if (or DEBUG (targetEnvironment simulator))
+  ##(if (clo/infix "||" DEBUG (targetEnvironment simulator))
       true
       false))
 ```

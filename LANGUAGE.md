@@ -80,6 +80,8 @@ prefers native remainder, division and bitwise punctuation. Declaration
 annotations now use native forms, freeing `^` for XOR. Kotlin's bitwise
 vocabulary remains an explicit exception. See the [audit record](BUILTINS.md)
 for the decisions and tests.
+Logical `and` and `or` now use suggested call rows with `clo/infix`,
+keeping target operators explicit without an operator registry.
 
 ## Where the syntax comes from
 

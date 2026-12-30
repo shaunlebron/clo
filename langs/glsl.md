@@ -15,6 +15,13 @@ and floats (`f`). The same rules apply to local and global declarations.
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:glsl` as needed.
 
+Logical `and` and `or` are supplied by explicit call rows:
+
+```clojure
+{(and a b ...) (clo/infix "&&" a b ...)
+ (or a b ...)  (clo/infix "||" a b ...)}
+```
+
 ```clojure
 {true  true
  false false

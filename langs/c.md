@@ -29,6 +29,13 @@ C builds on [common forms](_common.md) and [C-family types](_c_types.md). Each b
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:c` as needed.
 
+Logical `and` and `or` are supplied by explicit call rows:
+
+```clojure
+{(and a b ...) (clo/infix "&&" a b ...)
+ (or a b ...)  (clo/infix "||" a b ...)}
+```
+
 ```clojure
 {nil   NULL
  true  true

@@ -14,6 +14,13 @@ for address-space qualifiers such as `"constant Options &"` and `"device Pair *"
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:metal` as needed.
 
+Logical `and` and `or` are supplied by explicit call rows:
+
+```clojure
+{(and a b ...) (clo/infix "&&" a b ...)
+ (or a b ...)  (clo/infix "||" a b ...)}
+```
+
 ```clojure
 {true  true
  false false

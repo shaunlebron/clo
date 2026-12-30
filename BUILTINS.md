@@ -122,3 +122,43 @@ byte, with comparison artifacts under `/tmp/clo-builtin-audit-3`.
 Compiler tests cover rejected caret annotations, native annotation placement,
 constructor/import restrictions, XOR inside reader conditionals and
 substitution rows, and native XOR execution in C, Swift, JS and Python.
+
+## Explicit logical infix rows
+
+The lower-level primitive `(clo/infix "operator" a b ...)` emits a
+parenthesized native expression with at least two operands. Its operator
+is a literal punctuation token or native words such as `is not`. Target
+spelling and semantics are explicit; this is not a new operator registry
+or an automatically loaded Markdown definition format.
+
+The guides suggest logical call rows instead of implicit programming
+handlers for `and` and `or`. For example:
+
+```clojure
+#clo
+{:langs [                  :js                      :lua]
+ :subs  {(and a b ...)    [(clo/infix "&&" a b ...) (clo/infix "and" a b ...)]
+         (or a b ...)     [(clo/infix "||" a b ...) (clo/infix "or" a b ...)]}}
+```
+
+Authors copy the rows they need into each header. Substitution replacements
+remain final, and threading expands before matching rows. Fragments use
+`clo/infix` directly. Prefix `not`, native arithmetic and the remaining
+bitwise handlers are unchanged. CSS query conditions and preprocessor
+flag conditions keep their structural grammar; preprocessor conditions
+also accept logical infix forms introduced by these rows.
+
+The migration adds or completes logical rows in 165 Flex FOV modules,
+10 Gambit modules and Parinfer's shared module. Existing replacement
+bodies also use final infix forms where necessary. Header columns were
+realigned to keep the legend readable. All 1,395 planned project outputs
+match their baselines byte for byte. Baselines are under
+`/tmp/clo-builtin-audit-4`.
+
+Compiler checks cover all programming dialects, rejected malformed operator
+forms, unsupported document dialects, grouping of assignment operands and
+signed power bases, and JS/Lua/Python execution through variadic rows and
+threading. Runtime checks verify short-circuiting, left-to-right operand
+evaluation, and single evaluation. Compiler-owned Swift/Java examples and
+Quick Look sources use direct infix forms and are checked separately for
+identical generated output.

@@ -117,9 +117,10 @@ test for absence or presence.
 
 ```clojure
 #clo
-{:langs [           :js         :py]
- :subs  {(nil? x)  [(== x null) (is x None)]
-         (some? x) [(!= x null) (py/is-not x None)]}}
+{:langs [               :js                      :py]
+ :subs  {(nil? x)      [(== x null)              (is x None)]
+         (some? x)     [(!= x null)              (py/is-not x None)]
+         (and a b ...) [(clo/infix "&&" a b ...) (clo/infix "and" a b ...)]}}
 
 (defn just-set [previous, current]
   (and (nil? previous) (some? current)))

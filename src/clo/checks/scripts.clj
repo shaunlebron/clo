@@ -34,11 +34,11 @@
       (set! [x y] (j, i))
       (if flip (x, y) (return i, j)))
     (set! [a b] (forward))
-    (assert (and (= a 10) (= b 20)))
+    (assert (clo/infix \"and\" (= a 10) (= b 20)))
     (set! [a b] (swap true))
-    (assert (and (= a 2) (= b 1)))
+    (assert (clo/infix \"and\" (= a 2) (= b 1)))
     (set! [a b] (swap false))
-    (assert (and (= a 1) (= b 2)))
+    (assert (clo/infix \"and\" (= a 1) (= b 2)))
     (decl [chosen = (if true false (error \"eager\"))])
     (assert (= chosen false))
     (doseq [[i value] (ipairs [1 2 3])]
@@ -133,12 +133,12 @@
       (decl [n | let = 0])
       (defn once [ok]
         (if ok (do (set! n (+ n 1)) :while false) (do (set! n 0) 3)))
-      (when (or (!== (once false) 3) (!= (once true) null) (!== n 1))
+      (when (clo/infix \"||\" (!== (once false) 3) (!= (once true) null) (!== n 1))
         (throw (new Error \"post-test loop\")))
       (decl [pair | const = [2 6]])
       (decl [sparse | const = [2, , 6, ,]])
       (decl [[lo, , hi] | let = sparse])
-      (when (or (!== sparse.length 4) (!== (+ lo hi) 8) (sparse.hasOwnProperty 1))
+      (when (clo/infix \"||\" (!== sparse.length 4) (!== (+ lo hi) 8) (sparse.hasOwnProperty 1))
         (throw (new Error \"array holes\")))
       (decl [[a b] | let = pair])
       (decl [key | const = \"x\"])
@@ -146,11 +146,11 @@
       (decl [{[key] left :items [head ...tail] ...others} | const = data])
       (decl [{:keys [first second]} | const = data])
       (decl [copy | const = {left head ...others [key] first :items [head ...tail]}])
-      (when (or (!== copy.left 2) (!== copy.x 2) (!== copy.y 6)
+      (when (clo/infix \"||\" (!== copy.left 2) (!== copy.x 2) (!== copy.y 6)
                 (!== second 6) (!== (get copy.items 1) 6))
         (throw (new Error \"object fields\")))
       (set! {:x b :y a} data)
-      (when (or (!== a 6) (!== b 2)) (throw (new Error \"assignment pattern\")))
+      (when (clo/infix \"||\" (!== a 6) (!== b 2)) (throw (new Error \"assignment pattern\")))
       (set! [a b] pair)
       (doseq [{:items [x y]} [data]]
         (when (!== (+ x y) 8) (throw (new Error \"loop pattern\"))))
@@ -168,12 +168,14 @@
           (console.log (await (Promise.resolve total))))))
     (run)"})
 
-(defn execute [kind path]
-  (let [runtime (runtimes kind)]
-    (if (fs/which runtime)
-      (let [result (p/shell {:shutdown p/destroy :out :string} runtime (str path))]
-        (assert (= "8\n" (:out result)) [kind (:out result)]))
-      (println "Skipping native execution, missing" runtime))))
+(defn execute
+  ([kind path] (execute kind path "8\n"))
+  ([kind path expected]
+   (let [runtime (runtimes kind)]
+     (if (fs/which runtime)
+       (let [result (p/shell {:shutdown p/destroy :out :string} runtime (str path))]
+         (assert (= expected (:out result)) [kind (:out result)]))
+       (println "Skipping native execution, missing" runtime)))))
 
 (defn object-tests []
   (let [source "#?(:js (decl [item | let = {x y z}]) :py (decl [item = {x y}]) :lua (decl [item = {x y}]))"
@@ -277,7 +279,37 @@
                   "(defn bad [] (x,))" "(defn bad [] (a, b) 1)"]]
       (assert (try (lua code) false (catch clojure.lang.ExceptionInfo _ true)) code))))
 
+(defn infix-tests [dir]
+  (let [dest (fs/create-dirs (fs/path dir "infix"))
+        source (fs/file dest "infix.clo")]
+    (spit source
+      "#clo {:langs [:js :lua :py]
+             :subs {false [false false False]
+                    true [true true True]
+                    FIRST [0 1 0]
+                    (= a b) [(=== a b) (= a b) (= a b)]
+                    (and a b ...) [(clo/infix \"&&\" a b ...)
+                                   (clo/infix \"and\" a b ...)
+                                   (clo/infix \"and\" a b ...)]
+                    (verify x) [(verify x) (assert x) (assert x)]}}
+       #?(:js (defn verify [value]
+                (when (not value) (throw (new Error \"infix check failed\")))))
+       (decl [calls | #?(:js let :lua local) = [0]])
+       (defn nextValue []
+         (set! calls FIRST (+ (get calls FIRST) 1))
+         (get calls FIRST))
+       (verify (= (and false (nextValue)) false))
+       (verify (= (get calls FIRST) 0))
+       (verify (= (clo/infix \"-\" (nextValue) (nextValue)) -1))
+       (verify (= (get calls FIRST) 2))
+       (verify (= (-> true (and (nextValue) (nextValue))) 4))
+       (verify (= (get calls FIRST) 4))")
+    (compiler/compile! source dest #{})
+    (doseq [kind (keys runtimes)]
+      (execute kind (fs/path dest (str "infix." (name kind))) ""))))
+
 (defn check! [dir]
+  (infix-tests dir)
   (result-tests)
   (python-tests)
   (object-tests)

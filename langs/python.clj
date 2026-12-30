@@ -220,7 +220,6 @@
      'py/is-not (common/binary "is not")
      (symbol "^") (common/binary "^")
      'py/bind #(str "(" (s/id %1) " := " (expr %2) ")")
-     'and (common/infix "and") 'or (common/infix "or")
      'not #(str "(not " (expr %) ")")
      'is (common/binary "is") 'in (common/binary "in") 'not-in (common/binary "not in")
      'if #(str "(" (expr %2) " if " (expr %1) " else " (expr %3) ")")

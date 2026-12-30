@@ -346,8 +346,8 @@
                     (fnc: Int [saved = (+ x 1)] [] saved))
                   (defn checkBox: Bool [_ a: Box, _ b: Box, _ x: Any]
                     (decl [valid | var = false])
-                    ##(when (and true (not false))
-                        (set! valid (and (=== a a) (!== a b) (is x [Int]))))
+                    ##(when (clo/infix \"&&\" true (not false))
+                        (set! valid (clo/infix \"&&\" (=== a a) (!== a b) (is x [Int]))))
                     valid)
                   ##(if false
                       (decl [sample = 0])

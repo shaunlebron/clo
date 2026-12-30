@@ -9,6 +9,7 @@ C and Swift share calls, member selection and operators. These examples use C.
 - [Grouped names](#grouped-names)
 - [Names and calls](#names-and-calls)
 - [Conditions and operators](#conditions-and-operators)
+  - [Infix emission](#infix-emission)
 - [Simple function bodies](#simple-function-bodies)
 - [Assignments and loops](#assignments-and-loops)
 
@@ -118,8 +119,8 @@ Use native `%`, `&`, `|`, `<<` and `>>` where the dialect supports them.
 Java also supports `>>>`. C-family native code, Java and C# use `~` for
 bitwise complement. Use `^` for XOR in C-family dialects, Swift, Java,
 C#, JavaScript and Python. It no longer introduces reader metadata.
-Kotlin keeps its named bitwise forms because
-`and` and `or` already express logical operations in Clo.
+Kotlin keeps its named bitwise forms. Logical `and` and `or` are now
+explicit substitution conventions rather than implicit value handlers.
 
 `%` retains the target's sign and numeric rules. For example, `(% -5 2)`
 is `-1` in C, Swift and JavaScript, and `1` in Python and Lua. It does not
@@ -131,6 +132,30 @@ handlers. Native forms usually read better in a single-target module.
 If a module benefits from a named convention, define a call row such as
 `(rem a b) [(% a b)]` or `(quot a b) [(/ a b)]` in its header. Call rows
 retain an exact argument count; native `/` also accepts infix chains.
+
+### Infix emission
+
+Use `(clo/infix "operator" a b ...)` to emit a parenthesized native infix
+expression with at least two operands. The operator must be a literal
+punctuation token or words such as `is not`. Choose the spelling and
+semantics supported by the target. Each operand is emitted once in order;
+short-circuiting follows the selected target operator.
+
+```clojure input expression
+;; input expression
+(clo/infix "&&" ready enabled)
+```
+
+```c output
+// output
+(ready && enabled)
+```
+
+The language guides suggest `and`/`or` call rows using this primitive.
+Copy the rows a module needs into `:subs`; Markdown supplies no implicit
+definitions. Fragments use `clo/infix` directly. Prefix `not` and the
+existing native arithmetic forms are unchanged. CSS query conditions
+and preprocessor flag conditions retain their structural grammar.
 
 In an expression, all three children of `if` must produce values. Nested branches follow the same rule. See [C statements](c.md#if-as-a-statement) for the other context.
 

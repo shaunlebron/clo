@@ -234,6 +234,8 @@
     (and (seq? test) (= 'cond (first test))) (recur (s/expand-cond test true))
     (and (seq? test) (= '-> (first test))) (recur (macroexpand-1 test))
     (and (seq? test) (#{'< '> '<= '>= '= 'not= 'and 'or 'if} (first test))) (expr test)
+    (and (seq? test) (= 'clo/infix (first test))
+         (#{"&&" "||" "==" "!=" "<" ">" "<=" ">="} (second test))) (expr test)
     :else (str "(" (expr test) ")")))
 
 ;;——————————————————————————————————————————————————————————————————————————————

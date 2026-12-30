@@ -57,4 +57,4 @@
 (decl [middle = (Cross.at :height (sqrt (* 16 96)))])
 (precondition (< (abs (- middle.width 6.25)) 1e-10))
 (decl [bounds = (get (middle.path) .bounds)])
-(precondition (and (= bounds.width middle.width) (= bounds.height Cross.height)))
+(precondition (clo/infix "&&" (= bounds.width middle.width) (= bounds.height Cross.height)))

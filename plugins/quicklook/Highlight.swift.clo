@@ -35,15 +35,15 @@
   (when [:let [color (get words token)]] (return color))
   (cond
     (token.hasPrefix ";") .secondaryLabelColor
-    (or (token.hasPrefix "\"") (token.hasPrefix "@\"") (token.hasPrefix "L\"")) .systemRed
-    (or (token.hasPrefix "#") (token.hasPrefix "@") (= token "^")) .systemPink
+    (clo/infix "||" (token.hasPrefix "\"") (token.hasPrefix "@\"") (token.hasPrefix "L\"")) .systemRed
+    (clo/infix "||" (token.hasPrefix "#") (token.hasPrefix "@") (= token "^")) .systemPink
     (token.hasPrefix ":") .systemPurple
-    (or (= token "|") (= token "->") (and (= token "=") (not head))) .systemPurple
-    (or (token.hasPrefix ".") (token.hasPrefix "?.") (token.hasPrefix "!.")
+    (clo/infix "||" (= token "|") (= token "->") (clo/infix "&&" (= token "=") (not head))) .systemPurple
+    (clo/infix "||" (token.hasPrefix ".") (token.hasPrefix "?.") (token.hasPrefix "!.")
         (token.hasPrefix "->") (token.contains ":") (= token "?") (= token "!")) .systemBlue
-    (or (?? token.first?.isNumber false) (not= (Double token) nil)) .systemIndigo
+    (clo/infix "||" (?? token.first?.isNumber false) (not= (Double token) nil)) .systemIndigo
     (?? token.first?.isUppercase false) .systemTeal
-    (or head (call ["<" ">" "<=" ">="] .contains token)) .systemBlue
+    (clo/infix "||" head (call ["<" ">" "<=" ">="] .contains token)) .systemBlue
     :else .labelColor))
 
 (decl [palette: {NSColor NSColor} =

@@ -20,6 +20,13 @@ The return type follows the method name.
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:cs` as needed.
 
+Logical `and` and `or` are supplied by explicit call rows:
+
+```clojure
+{(and a b ...) (clo/infix "&&" a b ...)
+ (or a b ...)  (clo/infix "||" a b ...)}
+```
+
 ```clojure
 {nil   null
  true  true
@@ -206,7 +213,7 @@ equality operators. Wrap it in `not` to check for a value.
 
 ```clojure input expression
 ;; input expression
-(and (is previous null) (not (is current null)))
+(clo/infix "&&" (is previous null) (not (is current null)))
 ```
 ```csharp output
 // output

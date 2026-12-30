@@ -400,7 +400,7 @@
                         (when (< 4 seen) (break)))
                       (if (< seen limit) seen limit))
                     (defn active-frame: bool [n: unsigned]
-                      (and (>= n 12) (<= n 20) (not= n 16)))
+                      (clo/infix \"&&\" (>= n 12) (<= n 20) (not= n 16)))
                     (defn choose: int [n: int]
                       (decl [value = 0])
                       (case n
@@ -712,7 +712,7 @@ int main(void) {
                   "##(include \"choice.h\")
                    ##(include :<> \"choice.h\" :refer [SYSTEM_VALUE])
                    (defn main: int []
-                     (if (and (< LOCAL_VALUE 2) (> SYSTEM_VALUE 2)) 0 1))")
+                     (if (clo/infix \"&&\" (< LOCAL_VALUE 2) (> SYSTEM_VALUE 2)) 0 1))")
           code (compiler/emit :c forms {:include-paths {"choice.h" "local.h"}})]
       (spit (fs/file dir "local.h") "#define LOCAL_VALUE 1\n")
       (spit (fs/file dir "choice.h") "#error shadowed system header\n")
@@ -765,7 +765,7 @@ static int argument(void) { ++arguments; return 16; }")
 (defn run-test: int []
   (decl [distance: float = (sqrtf 9f)])
   (decl [first: int = (next-value)])
-  (when (and (active) (= first 1)) (update-camera (+ first OFFSET)))
+  (when (clo/infix \"&&\" (active) (= first 1)) (update-camera (+ first OFFSET)))
   (increment (cast distance : int))
   (set! results 0 (get-in sample-table [0 1]))
   (+ (current) (get results 0)))
@@ -1253,12 +1253,12 @@ int main(void) {
     (let [flags (emit "" "(defn matches: int [x: Flags, p: int*]
                             (when p (set! *p (& x 1)))
                             (while p (break))
-                            (if (and p (& x MASK)) (return 1) (return 0))
+                            (if (clo/infix \"&&\" p (& x MASK)) (return 1) (return 0))
                             0)
                           (defn present: int [p: int*] (if p 1 0))
                           (defn count-if: int [p: int*]
                             (decl [i = 0])
-                            (while (and p (not i)) (set! i 1))
+                            (while (clo/infix \"&&\" p (not i)) (set! i 1))
                             i)")]
       (spit source (str "typedef int Flags;\n#define MASK 1\n" flags
                         "int main(void) {
@@ -1339,10 +1339,10 @@ int main(void) {
       (run {} exe))
     (let [flags "(defn choose: unsigned [n: unsigned]
                    (decl [result: unsigned = n])
-                   ##(if (and ENABLE (not SKIP))
+                   ##(if (clo/infix \"&&\" ENABLE (not SKIP))
                        (set! result (+ n 1))
                        (set! result (- n (cast 1 : unsigned))))
-                   ##(when (or EXTRA MORE) (set! result (* 2 n)))
+                   ##(when (clo/infix \"||\" EXTRA MORE) (set! result (* 2 n)))
                    (decl [copy: Count])
                    (set! copy (cast result : Count))
                    (cast copy : unsigned))
@@ -2733,6 +2733,27 @@ int main(void) {
     (assert (str/includes? java "private int x = (left() ^ right());"))
     (assert (str/includes? kt "private val x: Int = (left() xor right())"))))
 
+(defn infix-form-tests []
+  (let [emit #(example-output (compiler/dialect %1) {:context "expression" :text %2})]
+    (doseq [kind [:c :cpp :h :m :mm :swift :glsl :metal :java :kt :cs :js :py :lua]]
+      (doseq [head '[and or]]
+        (assert (not (get-in (compiler/dialect kind) [:expressions head])) [kind head]))
+      (assert (= "(left() + right() + last())"
+                 (emit kind "(clo/infix \"+\" (left) (right) (last))")) kind))
+    (assert (= "(a && b)" (emit :js "(clo/infix \"&&\" a b)")))
+    (assert (= "(a and b)" (emit :kt "(clo/infix \"and\" a b)")))
+    (assert (= "(x is not None)" (emit :py "(clo/infix \"is not\" x None)")))
+    (assert (= "(a .. b)" (emit :lua "(clo/infix \"..\" a b)")))
+    (assert (= "((a = b) * c)" (emit :cs "(clo/infix \"*\" (set! a b) c)")))
+    (assert (= "((-2) ** 2)" (emit :py "(clo/infix \"**\" -2 2)")))
+    (doseq [bad ["(clo/infix op a b)" "(clo/infix \"\" a b)"
+                 "(clo/infix \" + \" a b)" "(clo/infix \"+; run()\" a b)"
+                 "(clo/infix \"+\")" "(clo/infix \"+\" a)"]]
+      (assert (fails? #(emit :js bad)) bad))
+    (doseq [kind [:css :html :plist]]
+      (assert (fails? #(compiler/compile-source (compiler/dialect kind)
+                        "(clo/infix \"+\" a b)")) kind))))
+
 (defn native-attribute-tests []
   (doseq [[kind language] compiler/dialects]
     (assert (not (:metadata language)) kind)
@@ -3260,7 +3281,7 @@ int main(void) {
                  (decl [text = (?? (call (as obj string) ?.Substring (cs/pre-inc i)) \"ok\")])
                  (decl [rows = (cs/array-of [text])])
                  (decl [size = (?? (get-in rows [? i ?.Length]) 0)])
-                 (return (if (and (= i 0) (= size 2)) 0 1))))"))
+                 (return (if (clo/infix \"&&\" (= i 0) (= size 2)) 0 1))))"))
         (run {} "mcs" "-warnaserror" (str "-out:" exe) source)
         (run {} "mono" exe)))))
 
@@ -3452,7 +3473,7 @@ int main(void) {
                             (decl [expected = (cs/array-of [2 3 5])])
                             (decl [squares = (-> (for [x: int, xs :when (> x 0)] (* x x))
                                              (call .ToList))])
-                            (return (if (and (actual.SequenceEqual expected)
+                            (return (if (clo/infix \"&&\" (actual.SequenceEqual expected)
                                              (= (squares.Sum) 13)) 0 1))")))]
     (assert (str/includes? code "var query = (from n in xs where (n > 1) from m in xs where (m < n) let sum = (n + m) let total = sum select total);"))
     (assert (str/includes? code "(from int x in xs where (x > 0) select (x * x)).ToList()"))
@@ -3666,6 +3687,7 @@ int main(void) {
       (assert (fails? #(emit bad)) bad))))
 
 (defn check! [dir]
+  (infix-form-tests)
   (native-operator-tests)
   (native-attribute-tests)
   (spec-tests dir)
