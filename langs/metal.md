@@ -5,9 +5,35 @@ for address-space qualifiers such as `"constant Options &"` and `"device Pair *"
 
 ## Table of Contents
 
+- [Substitutions](#substitutions)
 - [Aggregates](#aggregates)
 - [Binding attributes](#binding-attributes)
 - [Namespaces and calls](#namespaces-and-calls)
+
+## Substitutions
+
+Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:metal` as needed.
+
+```clojure
+{true  true
+ false false
+ bool  bool
+ FIRST 0}
+```
+
+Use these numeric predicates on scalars. `first` indexes a
+nonempty array.
+
+```clojure
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
+ (min a b)  (min a b)
+ (max a b)  (max a b)
+ (zero? x)  (= x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
+ (first xs) (get xs 0)}
+```
 
 ## Aggregates
 

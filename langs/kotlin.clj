@@ -81,10 +81,8 @@
         (reader/->NumericLiteral text "" nil))))
 
 (defn literal [x]
-  (cond
-    (nil? x) "null"
-    (string? x) (str/replace (pr-str x) "$" "\\$")
-    :else (check false "Expected a Kotlin literal" x)))
+  (check (string? x) "Expected a Kotlin literal" x)
+  (str/replace (pr-str x) "$" "\\$"))
 
 (defn variable [x]
   (check (simple-symbol? x) "Expected a Kotlin name" x)
@@ -126,8 +124,6 @@
      'str (fn [& parts] (common/string-template #(str "${" (expr %) "}") parts))
      'if (fn [test yes no] (str "(if (" (expr test) ") " (expr yes) " else " (expr no) ")"))
      'is #(str "(" (expr %1) " is " (type-name %2) ")")
-     'nil? #(str "(" (expr %) " == null)")
-     'some? #(str "(" (expr %) " != null)")
      '=== (common/binary "===") '!== (common/binary "!==")
      (symbol "?:") (common/binary "?:")
      'bit-and (common/binary "and") 'bit-or (common/binary "or")

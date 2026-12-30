@@ -1,5 +1,6 @@
 (ns clothe.html
-  (:require [clothe.compile :as compiler]
+  (:require [clothe.common :as common]
+            [clothe.compile :as compiler]
             [clothe.css :as css]
             [clothe.markup :as markup]
             [clothe.reader :as reader]
@@ -20,7 +21,7 @@
   (cond
     (string? x) x
     (reader/numeric-literal? x) (:text x)
-    (boolean? x) (str x)
+    (common/boolean-symbols x) (str x)
     :else (check false "Expected an HTML scalar" x)))
 
 (defn attr-name [k]
@@ -30,7 +31,7 @@
   (str/lower-case (name k)))
 
 (defn omitted? [v]
-  (or (nil? v) (false? v) (and (coll? v) (empty? v))))
+  (or (nil? v) (= (symbol "nil") v) (= (symbol "false") v) (and (coll? v) (empty? v))))
 
 (defn attribute [[k v]]
   (when-not (omitted? v)
@@ -40,7 +41,7 @@
         (check (or (string? v) (attributes? v)) "Expected a CSS map or string" v)
         (markup/attribute [k (if (string? v) v (str/join " " (css/declarations v)))]))
 
-      (true? v) (str " " (name k))
+      (= (symbol "true") v) (str " " (name k))
       (vector? v) (markup/attribute [k (str/join " " (map scalar v))])
       :else (markup/attribute [k (scalar v)]))))
 
@@ -156,7 +157,7 @@
 
 (defn child [x]
   (cond
-    (nil? x) ""
+    (= (symbol "nil") x) ""
     (vector? x) (element x)
     :else (markup/escape-text (scalar x))))
 

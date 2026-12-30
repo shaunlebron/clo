@@ -141,17 +141,19 @@
 
 (defn literal [x]
   (cond
-    (nil? x) "nil"
     (string? x) (pr-str x)
     (vector? x) (str "[" (str/join ", " (map expr x)) "]")
     (map? x) (str "[" (if (empty? x) ":"
                        (str/join ", " (for [[k v] x] (str (expr k) ": " (expr v))))) "]")
     :else (require-form false "Expected a Swift value" x)))
 
+(defn literal-name? [x]
+  (or (common/boolean-symbols x) (= (symbol "nil") x)))
+
 (defn quoted [x]
   (cond
     (seq? x) (tuple quoted (tuple-items x))
-    (or (reader/numeric-literal? x) (boolean? x) (string? x) (nil? x)) (expr x)
+    (or (reader/numeric-literal? x) (literal-name? x) (string? x)) (expr x)
     :else (require-form false "Expected literal tuple elements" x)))
 
 (defn raw [s]
@@ -197,7 +199,6 @@
 (defn build-test [x]
   (cond
     (simple-symbol? x) (identifier x)
-    (boolean? x) (str x)
     (and (seq? x) (#{'os 'arch 'canImport 'targetEnvironment 'hasFeature 'hasAttribute} (first x))
          (= 2 (count x)) (simple-symbol? (second x)))
     (str (first x) "(" (variable (second x)) ")")
@@ -405,7 +406,7 @@
     (and (map? annotation) (every? #{:swift-attributes :objc :static :override :var} (keys annotation))
          (or (not (contains? annotation :swift-attributes))
              (and (vector? (:swift-attributes annotation))
-                  (every? string? (:swift-attributes annotation))))) annotation
+                  (every? string? (:swift-attributes annotation))))) (syntax/settings annotation)
     :else (reader/fail loc "Expected Swift modifiers or an attribute")))
 
 (def modifier-order
@@ -446,11 +447,14 @@
   (let [[id & more] items
         typed? (not= kind :type)
         [annotation more] (split-at (if (and typed? (= :clothe/type (first more))) 2 0) more)
+        ;; In a shorthand getter, `| override true` ends with the result.
+        [more body] (if (= kind :property) (split-with (complement literal-name?) more) [more nil])
         [flags tail] (if (= kind :function) (function-modifiers more) (split-modifiers more))]
     (require-form (not (and typed? (= :clothe/type (first tail)))) "Place modifiers after the type" items)
     (require-form (simple-symbol? id) "Expected a Swift declaration name" items)
     (require-form (not (or (:let flags) (:weak flags) (::ownership flags))) "Expected a stored field" items)
-    (cons (vary-meta id merge (select-keys flags [::prefix ::effects ::setter :var])) (concat annotation tail))))
+    (cons (vary-meta id merge (select-keys flags [::prefix ::effects ::setter :var]))
+          (concat annotation tail body))))
 
 (defn modifiers [form id]
   (let [attrs (merge (meta form) (meta id))]
@@ -784,9 +788,7 @@
                 {'fn (partial closure false) 'fnc (partial closure true)
                  'swift/short short-closure 'if if-value
                  'str (fn [& parts]
-                        (common/string-template #(if (nil? %) "nil" (str "\\(" (expr %) ")")) parts))
-                 'nil? #(str "(" (expr %) " == nil)")
-                 'some? #(str "(" (expr %) " != nil)")
+                        (common/string-template #(if (= (symbol "nil") %) "nil" (str "\\(" (expr %) ")")) parts))
                  '=== (common/binary "===") '!== (common/binary "!==")
                  'is (fn [x t] (str "(" (expr x) " is " (swift-type t) ")"))})
  :statements

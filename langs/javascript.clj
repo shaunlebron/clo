@@ -101,7 +101,6 @@
                      (when (= ::hole (peek x)) ",") "]")
     (::regex x) (regex-text (::regex x) (::flags x))
     (::fields x) (object-text (::fields x))
-    (nil? x) "null"
     (keyword? x) (pr-str (name x))
     (string? x) (pr-str x)
     :else (check false "Invalid JavaScript literal" *form*)))
@@ -142,10 +141,9 @@
   (merge s/expressions
     (select-keys common/expressions '[and or not if bit-and bit-or bit-shift-left bit-shift-right])
     {'= (common/binary "===") 'not= (common/binary "!==")
+     '== (common/binary "==") '!= (common/binary "!=")
      'fn arrow
      'set! (fn [& args] (str "(" (apply assignment args) ")"))
-     'nil? #(str "(" (expr %) " == null)")
-     'some? #(str "(" (expr %) " != null)")
      'new (fn [x & args] (str "new " (s/path x) (s/args args)))
      'await #(str "(await " (expr %) ")")
      'count #(str (expr %) ".length")

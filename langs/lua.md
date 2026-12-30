@@ -7,10 +7,49 @@ default. Use `| global` for callbacks the host looks up by name.
 
 ## Table of Contents
 
+- [Substitutions](#substitutions)
 - [Tables and methods](#tables-and-methods)
 - [Patterns](#patterns)
 - [Functions and callbacks](#functions-and-callbacks)
 - [Iteration](#iteration)
+
+## Substitutions
+
+Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:lua` as needed.
+
+```clojure
+{nil   nil
+ true  true
+ false false
+ FIRST 1}
+```
+
+For sequences, `count` emits Lua's `#` operator. Use it on dense,
+one-based tables. Missing keys read as `nil`.
+
+```clojure
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
+ (min ...)  (math.min ...)
+ (max ...)  (math.max ...)
+ (zero? x)  (= x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
+ (nil? x)   (= x nil)
+ (some? x)  (not= x nil)
+ (count xs) (count xs)
+ (first xs) (get xs 1)}
+```
+
+The last argument to `string.find` makes the search literal. Lua's case
+conversion works on bytes and follows the current locale.
+
+```clojure
+{(str/starts-with? s prefix) (= (string.find s prefix 1 true) 1)
+ (str/includes? s part)      (not= (string.find s part 1 true) nil)
+ (str/upper-case s)          (string.upper s)
+ (str/lower-case s)          (string.lower s)}
+```
 
 ## Tables and methods
 
@@ -50,11 +89,11 @@ camera:Apply(camera.pitch)
 ("Total: " .. tostring((x + y)))
 ```
 
-`nil?` checks for `nil`. A field set to `false` still passes `some?`.
+Compare a field with `nil` to distinguish a missing field from one set to `false`.
 
 ```clojure input expression
 ;; input expression
-(and (nil? previous) (some? current))
+(and (= previous nil) (not= current nil))
 ```
 ```lua output
 -- output

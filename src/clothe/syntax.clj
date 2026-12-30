@@ -2,6 +2,7 @@
   "Shared name checks, control flow and module assembly."
   (:require [babashka.fs :as fs]
             [clojure.string :as str]
+            [clojure.walk :as walk]
             [clothe.reader :as reader]
             [clothe.substitutions :as substitutions]))
 
@@ -151,6 +152,10 @@
         (check (and (#{:reads :writes} access) (name-vector? names))
                "Expected :reads or :writes followed by a vector of unqualified names" entry)))))
 
+;; Only settings interpret these names as data. In code they stay substitutable.
+(defn settings [form]
+  (walk/postwalk-replace {(symbol "true") true (symbol "false") false (symbol "nil") nil} form))
+
 (defn module-header [read-forms source]
   (if-let [[config body] (substitutions/header source)]
     [config body]
@@ -163,7 +168,7 @@
         (let [clause (last decl)]
           (check (and (seq? clause) (= :globals (first clause))) "Expected a :globals clause" clause)
           (check-globals (vec (rest clause)))))
-      [{:langs (:outputs opts) :opts (dissoc opts :outputs)} source decl])))
+      [{:langs (:outputs opts) :opts (settings (dissoc opts :outputs))} source decl])))
 
 (defn read-module [languages read-forms source]
   (let [[{:keys [langs subs opts] :or {opts {}} :as config} source decl]

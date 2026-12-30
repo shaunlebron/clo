@@ -4,6 +4,7 @@ Start with [C](c.md) and extend its handler maps.
 
 ## Table of Contents
 
+- [Substitutions](#substitutions)
 - [Namespaces](#namespaces)
 - [Scoped names and templates](#scoped-names-and-templates)
 - [References](#references)
@@ -11,6 +12,42 @@ Start with [C](c.md) and extend its handler maps.
 - [Coroutines](#coroutines)
 - [Braced initialization](#braced-initialization)
 - [Allocation, lambdas and ranges](#allocation-lambdas-and-ranges)
+
+## Substitutions
+
+Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:cpp` as needed.
+
+```clojure
+{nil   nullptr
+ true  true
+ false false
+ bool  bool
+ FIRST 0}
+```
+
+Use `nullptr` for pointers. `std::min` and `std::max` need `<algorithm>`.
+`first` assumes a nonempty indexed container.
+
+```clojure
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
+ (min a b)  (std::min a b)
+ (max a b)  (std::max a b)
+ (zero? x)  (= x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
+ (nil? x)   (= x nullptr)
+ (some? x)  (not= x nullptr)
+ (first xs) (get xs 0)}
+```
+
+Use `std::string` from `<string>`. Prefix and suffix checks need C++20.
+
+```clojure
+{(str/starts-with? s prefix) (call s .starts_with prefix)
+ (str/ends-with? s suffix)   (call s .ends_with suffix)
+ (str/includes? s part)      (not= (call s .find part) std::string::npos)}
+```
 
 ## Namespaces
 

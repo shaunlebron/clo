@@ -26,8 +26,8 @@ Several arguments concatenate their text in order, so `(str 1 2)` produces
 Swift and Kotlin emit string templates. Java uses string concatenation,
 and C# uses `string.Concat`. JavaScript, Lua and Python also support `str`.
 Each target retains its own conversion rules for values such as booleans
-and nulls. For example, `(str nil)` produces `"nil"` in Swift, `"null"` in
-Java and `"None"` in Python. Languages without a handler reject `str`.
+and nulls. For example, Swift uses `(str nil)`, Java uses `(str null)`
+and Python uses `(str None)`. Languages without a handler reject `str`.
 
 Wrap a single binding vector in `decl` for module storage and locals.
 Fields and parameters keep their vectors. In Python, `(decl [[x y] = pair])` unpacks a value and

@@ -8,11 +8,52 @@ For a fragment without `ns`, run `bb compile java fragment.java.clo`.
 
 ## Table of Contents
 
+- [Substitutions](#substitutions)
 - [Annotations and types](#annotations-and-types)
 - [Expressions and callbacks](#expressions-and-callbacks)
 - [Control flow](#control-flow)
 - [Classes and interfaces](#classes-and-interfaces)
 - [Packages and imports](#packages-and-imports)
+
+## Substitutions
+
+Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:java` as needed.
+
+```clojure
+{nil   null
+ true  true
+ false false
+ bool  boolean
+ FIRST 0}
+```
+
+Test references against `null`. The collection rows below assume
+arrays. `first` requires a nonempty array.
+
+```clojure
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
+ (min a b)  (Math.min a b)
+ (max a b)  (Math.max a b)
+ (zero? x)  (= x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
+ (nil? x)   (= x null)
+ (some? x)  (not= x null)
+ (count xs) (get xs .length)
+ (first xs) (get xs 0)}
+```
+
+These `str/` rows use `String` methods. Case conversion uses the default locale.
+
+```clojure
+{(str/starts-with? s prefix) (call s .startsWith prefix)
+ (str/ends-with? s suffix)   (call s .endsWith suffix)
+ (str/includes? s part)      (call s .contains part)
+ (str/trim s)                (call s .trim)
+ (str/upper-case s)          (call s .toUpperCase)
+ (str/lower-case s)          (call s .toLowerCase)}
+```
 
 ## Annotations and types
 
@@ -51,7 +92,7 @@ A leading dot in `get` selects one or more fields of the receiver.
 udp.get("wifi").link.open
 ```
 
-Write `nil` for Java’s `null`, `(char "/")` for a character and
+Write `null` for a null reference, `(char "/")` for a character and
 `(cast value : long)` for a cast. Numeric tokens retain underscores,
 radix and suffixes such as `10_000`, `0x80L` and `0.35f`.
 
@@ -108,11 +149,11 @@ before Java can add the first two numbers.
 ("" + x + y)
 ```
 
-Use `nil?` and `some?` on references. Both compare directly with `null`.
+Compare references directly with `null`.
 
 ```clojure input expression
 ;; input expression
-(and (nil? previous) (some? current))
+(and (= previous null) (not= current null))
 ```
 ```java output
 // output
@@ -124,11 +165,12 @@ Use `nil?` and `some?` on references. Both compare directly with `null`.
 Use `(decl [x = value])` for an inferred local or `(decl [x: int | final = value])`
 for a typed final local. `dotimes` and `doseq` support nested
 bindings, `:decl`, `:when` and `:while`. For another loop shape, `java/for` takes
-an initializer, test and step. Use `nil` for an omitted clause.
+an initializer, test and step. In those three slots, `null` or `nil`
+marks an omitted clause.
 
 ```clojure input statement
 ;; input statement
-(doseq [item: String, items :when (not= item nil)]
+(doseq [item: String, items :when (not= item null)]
   (sink.accept item))
 ```
 

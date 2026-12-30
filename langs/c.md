@@ -4,6 +4,7 @@ C builds on [common forms](_common.md) and [C-family types](_c_types.md). Each b
 
 ## Table of Contents
 
+- [Substitutions](#substitutions)
 - [Reader forms](#reader-forms)
 - [Pointer shorthand](#pointer-shorthand)
 - [Numeric literals](#numeric-literals)
@@ -23,6 +24,39 @@ C builds on [common forms](_common.md) and [C-family types](_c_types.md). Each b
 - [Structures and enums](#structures-and-enums)
 - [Module rules](#module-rules)
 - [Dialect](#dialect)
+
+## Substitutions
+
+Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:c` as needed.
+
+```clojure
+{nil   NULL
+ true  true
+ false false
+ bool  bool
+ FIRST 0}
+```
+
+For C pointers, include `<stddef.h>` for `NULL`. Use `<stdbool.h>` for
+`bool`, `true` and `false` in C99 through C17. `first` reads element
+zero of a nonempty array.
+
+```clojure
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
+ (zero? x)  (= x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
+ (nil? x)   (= x NULL)
+ (some? x)  (not= x NULL)
+ (first xs) (get xs 0)}
+```
+
+Use `<string.h>` for null-terminated strings.
+
+```clojure
+{(str/includes? s part) (not= (strstr s part) NULL)}
+```
 
 ## Reader forms
 

@@ -7,10 +7,51 @@ extension, such as `Example.clo`.
 
 ## Table of Contents
 
+- [Substitutions](#substitutions)
 - [Properties and functions](#properties-and-functions)
 - [Classes and interfaces](#classes-and-interfaces)
 - [Constructors and callbacks](#constructors-and-callbacks)
 - [Branches and iteration](#branches-and-iteration)
+
+## Substitutions
+
+Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:kt` as needed.
+
+```clojure
+{nil   null
+ true  true
+ false false
+ bool  Boolean
+ FIRST 0}
+```
+
+Use `null` for nullable values. The collection rows below assume
+arrays or lists. `first` requires a nonempty collection.
+
+```clojure
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
+ (min ...)  (minOf ...)
+ (max ...)  (maxOf ...)
+ (zero? x)  (= x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
+ (nil? x)   (= x null)
+ (some? x)  (not= x null)
+ (count xs) (get xs .size)
+ (first xs) (get xs 0)}
+```
+
+These `str/` rows use Kotlin string functions.
+
+```clojure
+{(str/starts-with? s prefix) (call s .startsWith prefix)
+ (str/ends-with? s suffix)   (call s .endsWith suffix)
+ (str/includes? s part)      (call s .contains part)
+ (str/trim s)                (call s .trim)
+ (str/upper-case s)          (call s .uppercase)
+ (str/lower-case s)          (call s .lowercase)}
+```
 
 ## Properties and functions
 
@@ -102,12 +143,12 @@ Use `str` to insert an expression into text.
 "Total: ${(x + y)}"
 ```
 
-Use `nil?` and `some?` on nullable values. Both emit direct comparisons
-with `null`, so Kotlin can smart cast a stable binding in the branch.
+Compare nullable values directly with `null` so Kotlin can smart cast
+a stable binding in the branch.
 
 ```clojure input expression
 ;; input expression
-(and (nil? previous) (some? current))
+(and (= previous null) (not= current null))
 ```
 ```kotlin output
 // output

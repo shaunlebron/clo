@@ -10,9 +10,22 @@ at the top of `policy.mobileconfig.clo`.
 
 ## Table of Contents
 
+- [Substitutions](#substitutions)
 - [Document](#document)
 - [Values](#values)
 - [Standalone output](#standalone-output)
+
+## Substitutions
+
+Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:plist` as needed.
+
+```clojure
+{true  true
+ false false}
+```
+
+The same rows work for `:mobileconfig`. Both outputs have Boolean
+values and no null value. Omit an optional key and its value together.
 
 ## Document
 

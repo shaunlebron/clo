@@ -86,20 +86,112 @@ form. Commas inside that form follow the target's rules. For example,
 The field becomes `let items: [String] = []` in Swift and
 `List<String> items = new ArrayList<>();` in Java.
 
+### Substitution rows
+
+Use `nil`, `true` and `false` in `#clothe` module bodies. The reader treats them as
+ordinary symbols. Put their target spellings in `:subs` when they differ,
+even for a single target. For example, use `nil [null]` in Kotlin and
+`nil [nil null]` for `:langs [:swift :kt]`. Both let you write `(return nil)`.
+
+```clojure
+#clothe
+{:langs [       :py]
+ :subs  {nil   [None]
+         true  [True]
+         false [False]}}
+
+(defn parse-switch [text]
+  (cond
+    (= text "on") true
+    (= text "off") false
+    :else nil))
+```
+
+Fragments and `ns` modules have no substitution table, so use the target
+spellings directly. Module settings such as `:auto-arg-labels? false`
+still use Boolean values.
+
+Define `nil?` and `some?` with call rows when you need them. A `nil` row
+only replaces the symbol itself. Each predicate spells out the target's
+test for absence or presence.
+
+```clojure
+#clothe
+{:langs [           :js         :py]
+ :subs  {(nil? x)  [(== x null) (is x None)]
+         (some? x) [(!= x null) (py/is-not x None)]}}
+
+(defn just-set [previous, current]
+  (and (nil? previous) (some? current)))
+```
+
+The [JavaScript](langs/javascript.md) rows treat both `null` and
+`undefined` as absent. Use `=` and `not=` instead if only `null` counts.
+The [Python](langs/python.md) rows use identity to bypass overloaded
+equality. In both languages `false` and zero count as present.
+
+When writing a module by hand or with an LLM, start with **Substitutions**
+near the top of each language guide. Each map suggests replacements for
+one language. Pick just the entries the module uses. Write the values
+directly in the target's syntax, such as `<List Foo>` in Java or `[Foo]`
+in Swift. Clothe only reads the substitutions in the module header.
+
+In `:subs`, collect the replacements for each key into a vector in
+`:langs` order. These rows come from [JavaScript](langs/javascript.md#substitutions),
+[Lua](langs/lua.md#substitutions) and [Python](langs/python.md#substitutions).
+
+```clojure
+#clothe
+{:langs [            :js              :lua       :py]
+ :subs  {nil        [null             nil        None]
+         FIRST      [0                1          0]
+         (count xs) [(get xs .length) (count xs) (len xs)]}}
+
+(defn first-or-nil [xs]
+  (if (= (count xs) 0) nil (get xs FIRST)))
+```
+
+The guides borrow unqualified call names from `clojure.core` and `str/`
+names from `clojure.string`. These are naming conventions. Clothe only
+applies the rows you copy. Check the native behavior for your data.
+For example, Lua's length operator assumes a dense sequence here.
+
+Use a symbol to replace a name throughout the module, including in
+local declarations. Use a call pattern to change only calls. For
+example, `(min ...)` leaves a variable named `min` alone. It still
+matches calls to a local function named `min`.
+
+Put `...` last in a call pattern to capture zero or more arguments.
+Use it once as an argument in each replacement to splice them in place.
+
+```clojure
+#clothe
+{:langs [           :js            :lua]
+ :subs  {(add ...) [(+ ...)        (+ ...)]
+         (min ...) [(Math.min ...) (math.min ...)]}}
+
+(defn capped-sum [limit, a, b, c]
+  (min limit (add a b c)))
+```
+
+`(add ...)` forwards every argument. The replacement `+` still needs at
+least two operands. To enforce that minimum in the pattern itself, write
+`(add a b ...)` and use `(+ a b ...)` in each column. A pattern without
+`...` requires exactly the listed arguments.
+
 Symbols can stand for names, compound types or values. A zero-argument
-call can expand to a literal or a constructor. Literal `nil` emits `nil`
-in Swift and `null` in Java.
+call can expand to a literal or a constructor.
 Keyword rows accept only keywords and empty columns. Use an empty
 column to omit a modifier. Write `| var` with a symbol row.
 If the row omits the only modifier, the pipe contributes nothing.
-A literal `nil` is a value and cannot be a modifier.
+The symbol `nil` occupies a column. Only an empty column omits a form.
 
-A call pattern binds distinct names and uses each argument once in order.
-Calls with arguments cannot be omitted. For example, `(str/= a b)` can map to
-`[(= a b) (call a .equals b)]`. Keyword keys and call heads must be qualified.
-Symbol keys may be bare or qualified. A bare symbol matches throughout
-the module, including local declarations, regardless of lexical scope.
-Replacements do not trigger further substitutions.
+A call pattern binds distinct names and uses each argument once in
+order. Calls with arguments cannot be omitted.
+For example, `(str/= a b)` can map to `[(= a b) (call a .equals b)]`.
+Qualify keyword keys. Symbol keys and call heads may be bare or qualified.
+Replacements do not trigger further substitutions. Write the final
+spelling in each column, even if another row already supplies it.
 
 Save this as `scale.clo`. Only the header gets the two modifiers.
 
@@ -386,8 +478,14 @@ The first word on a fence selects syntax highlighting. The rest tells
 | `clojure input statement` | Print one form as a statement. |
 | `cpp output` | Compare the preceding input with this text. Use the target language for highlighting. |
 
-Repeat the role and context on the first line so they stay visible in rendered
-Markdown. Use `;; input`, `;; input expression` or `;; input statement`.
+Put [substitution suggestions](#substitution-rows) immediately after the table of contents.
+Use plain `clojure` fences with separate maps for symbols and
+calls so each map can align independently. Show each replacement as it
+would appear inside one column, without the surrounding row vector.
+
+For translation pairs, repeat the role and context on the first line
+so they stay visible in rendered Markdown. Use `;; input`,
+`;; input expression` or `;; input statement`.
 Mark output with the target’s comment syntax,
 such as `// output` or `<!-- output -->`. The tests
 check that each comment matches its fence and omit it from the comparison.

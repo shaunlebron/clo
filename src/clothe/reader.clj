@@ -73,9 +73,6 @@
 
 (defn atom-value [language reserved text loc]
   (case text
-    "true" true
-    "false" false
-    "nil" nil
     ":" (if (:typed? language) :clothe/type (fail loc "Unexpected standalone colon"))
     "|" (with-meta '| loc)
     ":-" (fail loc "Use : before a type")

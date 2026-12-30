@@ -4,6 +4,7 @@ Swift uses [shared expressions](_common.md) with Sqwift syntax for calls, signat
 
 ## Table of Contents
 
+- [Substitutions](#substitutions)
 - [Types, values and bindings](#types-values-and-bindings)
 - [Argument labels and access paths](#argument-labels-and-access-paths)
 - [Function signatures](#function-signatures)
@@ -14,6 +15,45 @@ Swift uses [shared expressions](_common.md) with Sqwift syntax for calls, signat
 - [Conditional compilation](#conditional-compilation)
 - [Fragment emission](#fragment-emission)
   - [Control flow](#control-flow)
+
+## Substitutions
+
+Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:swift` as needed.
+
+```clojure
+{nil   nil
+ true  true
+ false false
+ bool  Bool
+ FIRST 0}
+```
+
+Use `nil` for optionals. The collection rows below assume arrays.
+`first` returns an optional, including `nil` for an empty array.
+
+```clojure
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
+ (min ...)  (min ...)
+ (max ...)  (max ...)
+ (zero? x)  (= x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
+ (nil? x)   (= x nil)
+ (some? x)  (not= x nil)
+ (count xs) (get xs .count)
+ (first xs) (get xs .first)}
+```
+
+These `str/` rows use Swift `String` methods.
+
+```clojure
+{(str/starts-with? s prefix) (call s .hasPrefix prefix)
+ (str/ends-with? s suffix)   (call s .hasSuffix suffix)
+ (str/includes? s part)      (call s .contains part)
+ (str/upper-case s)          (call s .uppercased)
+ (str/lower-case s)          (call s .lowercased)}
+```
 
 ## Types, values and bindings
 
@@ -87,12 +127,12 @@ func next(n: Int) -> Int {
 }
 ```
 
-Use `nil?` and `some?` to test whether an optional holds a value.
-An optional containing `false` passes `some?`.
+Compare an optional with `nil` to test whether it holds a value.
+An optional containing `false` still has a value.
 
 ```clojure input expression
 ;; input expression
-(and (nil? previous) (some? current))
+(and (= previous nil) (not= current nil))
 ```
 ```swift output
 // output

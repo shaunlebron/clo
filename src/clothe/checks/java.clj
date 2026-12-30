@@ -55,6 +55,10 @@
         forms #(reader/read-forms dialects source %)
         code (emit callbacks)]
     (assert (= 1 (count (forms :java))))
+    (doseq [empty-clause ["nil" "null"]]
+      (let [header (str/join " " (repeat 3 empty-clause))]
+        (assert (str/includes? (emit (str "(defclass X (run: void [] (java/for [" header "] (break))))"))
+                               "for (; ; )"))))
     (assert (= (emit "(defclass X (f: void [] (case n [1 2] (break))))")
                (emit "#?(:java (defclass X (f: void [] (case n 1, 2 (break)))) :js (decl [a | let = [1,,2]]))")))
     (assert (= "@Deprecated class A {}\n" (compiler/compile-forms java (forms :java))))

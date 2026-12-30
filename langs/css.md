@@ -8,11 +8,26 @@ The syntax builds on Shaun LeBron’s [original Clojure `->css` gist](https://gi
 
 ## Table of Contents
 
+- [Substitutions](#substitutions)
 - [Selectors and declarations](#selectors-and-declarations)
 - [Pseudo-classes and selector lists](#pseudo-classes-and-selector-lists)
 - [Conditional rules](#conditional-rules)
 - [At-rule statements and blocks](#at-rule-statements-and-blocks)
 - [Nesting](#nesting)
+
+## Substitutions
+
+Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:css` as needed.
+
+```clojure
+{auto    "auto"
+ none    "none"
+ inherit "inherit"
+ initial "initial"}
+```
+
+CSS declarations take strings or numbers. These rows name common
+property values. CSS has no Boolean or null literal.
 
 ## Selectors and declarations
 

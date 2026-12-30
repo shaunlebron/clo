@@ -35,9 +35,8 @@
   (check (and (symbol? step) (str/starts-with? (name step) ".")) "Expected .method" *form*)
   (str (receiver x) "." (id (symbol (subs (name step) 1))) ((:arguments *dialect* args) xs)))
 
-(defn literal [null open close entry x]
+(defn literal [open close entry x]
   (cond
-    (nil? x) null
     (keyword? x) (pr-str (name x))
     (string? x) (pr-str x)
     (vector? x) (str open (comma (map expr x)) close)

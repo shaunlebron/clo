@@ -108,10 +108,8 @@
   (str "'" (if (= s "'") "\\'" (let [q (pr-str s)] (subs q 1 (dec (count q))))) "'"))
 
 (defn literal [x]
-  (cond
-    (nil? x) "null"
-    (string? x) (pr-str x)
-    :else (check false "Expected a Java literal" x)))
+  (check (string? x) "Expected a Java literal" x)
+  (pr-str x))
 
 (defn reference [owner method]
   (str (expr owner) "::" (identifier method)))
@@ -139,8 +137,6 @@
     {'str (fn [& parts]
             (let [xs (if (string? (first parts)) parts (cons "" parts))]
               (if (next xs) (str "(" (str/join " + " (map expr xs)) ")") (expr (first xs)))))
-     'nil? #(str "(" (expr %) " == null)")
-     'some? #(str "(" (expr %) " != null)")
      'new construct
      'new-proxy new-proxy
      'call method-call
@@ -185,7 +181,7 @@
 
 (defn for-loop [header & forms]
   (check (and (vector? header) (= 3 (count header))) "Expected [init test step]" header)
-  (let [[init test step] header
+  (let [[init test step] (replace {(symbol "nil") nil 'null nil} header)
         clause #(when (some? %) (str/replace (statement %) #";$" ""))]
     (str "for (" (clause init) "; " (when (some? test) (expr test)) "; " (clause step) ") " (body forms))))
 

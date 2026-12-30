@@ -26,7 +26,6 @@
 (defn expr [x]
   (cond
     (reader/numeric-literal? x) (:text x)
-    (boolean? x) ((:boolean *dialect* str) x)
     (symbol? x) ((:identifier *dialect*) x)
     (seq? x)
     (let [head (first x)

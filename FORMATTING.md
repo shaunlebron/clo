@@ -47,8 +47,10 @@ header already identifies the targets.
 - Use bare symbols for basic vocabulary such as `bool`, `defprotocol`,
   `const`, `var` and `let`. A symbol matches throughout the file, including
   local names. Qualify it if another use needs a different meaning.
-- Group related operations by purpose, as in `str/ends-with?`, `io/println`
-  and `obj/new`. Always qualify keyword keys and call pattern heads.
+- In the language guides, use unqualified calls for `clojure.core` names
+  such as `(count xs)` and `str/` for `clojure.string` names such as
+  `(str/ends-with? s suffix)`. Group other operations by purpose, as in
+  `io/println` and `obj/new`. Always qualify keyword keys.
 - Reserve language namespaces for target-specific forms such as
   `swift/prop` and `java/ref`. Avoid naming a substitution after the
   language pair.
@@ -198,7 +200,7 @@ when wrapping. See the [header example](DESIGN.md#embedding-functions-in-a-nativ
 
 In Kotlin, Java, Swift and C#, keep the name first in a declaration
 vector. Put declaration annotations after `|` in native order, as in
-`[socket: Socket? | @Volatile private var = nil]` or
+`[socket: Socket? | @Volatile private var = null]` or
 `[count: int | #[Obsolete] private static]`. Swift and C# require
 declaration attributes before ordinary modifiers.
 

@@ -6,10 +6,52 @@ and `set!` for reassignment. Python loops keep the enclosing scope.
 
 ## Table of Contents
 
+- [Substitutions](#substitutions)
 - [Imports and calls](#imports-and-calls)
 - [Sequences and comprehensions](#sequences-and-comprehensions)
 - [Classes and assignments](#classes-and-assignments)
 - [Resources and iteration](#resources-and-iteration)
+
+## Substitutions
+
+Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:py` as needed.
+
+```clojure
+{nil   None
+ true  True
+ false False
+ bool  bool
+ FIRST 0}
+```
+
+Use `None`, `True` and `False` directly in Python fragments. The
+identity tests preserve false values. `first` needs a nonempty
+sequence.
+
+```clojure
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
+ (min ...)  (min ...)
+ (max ...)  (max ...)
+ (zero? x)  (= x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
+ (nil? x)   (is x None)
+ (some? x)  (py/is-not x None)
+ (count xs) (len xs)
+ (first xs) (get xs 0)}
+```
+
+Using `find` keeps `s` before `part` and counts a match at index zero.
+
+```clojure
+{(str/starts-with? s prefix) (call s .startswith prefix)
+ (str/ends-with? s suffix)   (call s .endswith suffix)
+ (str/includes? s part)      (>= (call s .find part) 0)
+ (str/trim s)                (call s .strip)
+ (str/upper-case s)          (call s .upper)
+ (str/lower-case s)          (call s .lower)}
+```
 
 ## Imports and calls
 
@@ -64,12 +106,12 @@ def names(n: int, label: str = "x") -> list[str]:
   return (out * n)
 ```
 
-`nil?` and `some?` use identity checks against `None`. Values such as
-`False`, zero and empty sequences all pass `some?`.
+Use identity checks against `None` to distinguish it from `False`, zero
+and empty sequences, even when a class overrides equality.
 
 ```clojure input expression
 ;; input expression
-(and (nil? previous) (some? current))
+(and (is previous None) (py/is-not current None))
 ```
 ```python output
 # output
@@ -90,7 +132,7 @@ with spaces or commas. For a computed bound, use a standalone colon
 between forms. Use a comma to separate a full slice from a computed
 index. A trailing comma keeps a single index in a tuple.
 Outside `#[...]`, `:end` is still a keyword. The older `py/slice` form
-uses `nil` for an omitted endpoint.
+accepts `None` or `nil` for an omitted endpoint.
 
 ```clojure input
 ;; input

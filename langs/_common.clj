@@ -21,6 +21,9 @@
      bit-and bit-or bit-shift-left bit-shift-right
      ->})
 
+;; Targets that use these spellings can recognize them after substitution.
+(def boolean-symbols #{(symbol "true") (symbol "false")})
+
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Generic applications
 ;;——————————————————————————————————————————————————————————————————————————————

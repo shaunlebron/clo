@@ -7,11 +7,54 @@ the function name. The compiler adds no runtime imports.
 
 ## Table of Contents
 
+- [Substitutions](#substitutions)
 - [Modules and callbacks](#modules-and-callbacks)
 - [Objects and destructuring](#objects-and-destructuring)
 - [Regular expressions](#regular-expressions)
 - [Browser interop](#browser-interop)
 - [Loops and statements](#loops-and-statements)
+
+## Substitutions
+
+Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:js` as needed.
+
+```clojure
+{nil      null
+ true     true
+ false    false
+ FIRST    0
+ integer? Number.isInteger
+ array?   Array.isArray}
+```
+
+Use `null` directly in JavaScript fragments. The `nil?` and `some?` rows
+use loose equality to cover `undefined` too. Use the collection rows
+with arrays.
+
+```clojure
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
+ (min ...)  (Math.min ...)
+ (max ...)  (Math.max ...)
+ (zero? x)  (= x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
+ (nil? x)   (== x null)
+ (some? x)  (!= x null)
+ (count xs) (get xs .length)
+ (first xs) (get xs 0)}
+```
+
+These `str/` rows use JavaScript string methods.
+
+```clojure
+{(str/starts-with? s prefix) (call s .startsWith prefix)
+ (str/ends-with? s suffix)   (call s .endsWith suffix)
+ (str/includes? s part)      (call s .includes part)
+ (str/trim s)                (call s .trim)
+ (str/upper-case s)          (call s .toUpperCase)
+ (str/lower-case s)          (call s .toLowerCase)}
+```
 
 ## Modules and callbacks
 
@@ -113,7 +156,19 @@ const empty = /(?:)/;
 
 ## Browser interop
 
-`nil?` accepts both `null` and `undefined`. `some?` tests the opposite.
+Use `=` and `not=` for strict equality and inequality. JavaScript also
+accepts `==` and `!=` for loose comparisons. For example, a missing
+property compares loosely equal to `null` because its value is `undefined`.
+
+```clojure input expression
+;; input expression
+(and (== previous null) (!= current null))
+```
+```javascript output
+// output
+((previous == null) && (current != null))
+```
+
 Inside functions, `| const` and `| let` declare block-scoped names. `| var` declares
 a function-scoped name. A vector in any of these declarations destructures
 an array, as in `(decl [[x y] | let = point])`.

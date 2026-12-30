@@ -55,10 +55,9 @@
     (if (and prefix (< n (count text)))
       (let [operand (subs text n)
             op (if (= prefix "&") 'addr 'deref)]
-        (when-not (and (or (re-matches #"[A-Za-z_][\w.>-]*" operand)
-                           (and (:scoped-name language)
-                                (re-matches #"(?:[A-Za-z_][\w-]*::)+[A-Za-z_][\w.>-]*" operand)))
-                       (not (#{"nil" "true" "false"} operand)))
+        (when-not (or (re-matches #"[A-Za-z_][\w.>-]*" operand)
+                      (and (:scoped-name language)
+                           (re-matches #"(?:[A-Za-z_][\w-]*::)+[A-Za-z_][\w.>-]*" operand)))
           (reader/fail loc "Expected a name or member path after * or &"))
         (reduce (fn [value offset]
                   (with-meta (list op value)

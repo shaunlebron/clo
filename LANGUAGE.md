@@ -37,6 +37,11 @@ helps and where it can obscure a simple formula.
    Consider what the next reader gains and what the compiler now has to
    know. Shorter code is one benefit. Consistency across a related group of
    functions matters too.
+7. **Use the `:subs` table like a map legend.** A reader can look up a
+   form in the header once and understand its meaning throughout the file.
+   An LLM can repeat a row cheaply across modules. Include it when it
+   helps someone predict and review the generated code, even for a single
+   target.
 
 The first three principles come from the questions in
 [Sqwift's philosophy](https://github.com/shaunlebron/sqwift/blob/19f7c9bbcc0023d54703c00da056f7e17e336e1b/README.md#philosophy).
@@ -54,6 +59,23 @@ help someone read the file and predict the generated code? If the only
 benefit is making two files identical, keep the native forms. Use
 `:subs` for a correspondence specific to a file, or keep the two
 implementations separate. See the [declaration trial](MUTABILITY.md#declaration-trial).
+
+**What belongs in the legend?** With `:langs [:js :lua]`, the row
+`FIRST [0 1]` tells a reader where indexing starts in each language.
+A declaration with a reader conditional can express the same choice,
+`(decl [FIRST | const = #?(:js 0 :lua 1)])`. Putting it in the header
+lets the reader find it alongside the other differences between targets.
+
+**Audit built-in forms.** Which shared and language-specific forms would
+be clearer as [`:subs` rows](DESIGN.md#substitution-rows)? Try each
+candidate in real modules. What would a reader have to guess without the
+row? Does adding it make other choices harder to find? Check that the
+translation preserves evaluation order and behavior.
+
+Start with JavaScript equality. The `nil?` row makes the choice to match
+both `null` and `undefined` visible. Would readers also benefit from seeing
+that `=` and `not=` emit `===` and `!==`? Try a call pattern for `(= a b)`.
+A bare `=` row also rewrites the `=` in `(decl [x | const = 1])`.
 
 ## Where the syntax comes from
 

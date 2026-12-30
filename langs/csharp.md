@@ -7,6 +7,7 @@ The return type follows the method name.
 
 ## Table of Contents
 
+- [Substitutions](#substitutions)
 - [Attributes and numbers](#attributes-and-numbers)
 - [Fields and parameters](#fields-and-parameters)
 - [LINQ queries](#linq-queries)
@@ -14,6 +15,46 @@ The return type follows the method name.
 - [Statements](#statements)
 - [Properties and methods](#properties-and-methods)
 - [Modules](#modules)
+
+## Substitutions
+
+Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:cs` as needed.
+
+```clojure
+{nil   null
+ true  true
+ false false
+ bool  bool
+ FIRST 0}
+```
+
+Use `is null` to avoid overloaded equality. The collection rows below
+assume arrays. `first` requires a nonempty array.
+
+```clojure
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
+ (min a b)  (System.Math.Min a b)
+ (max a b)  (System.Math.Max a b)
+ (zero? x)  (= x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
+ (nil? x)   (is x null)
+ (some? x)  (not (is x null))
+ (count xs) (get xs .Length)
+ (first xs) (get xs 0)}
+```
+
+Use ordinal comparisons for literal prefixes and suffixes.
+
+```clojure
+{(str/starts-with? s prefix) (call s .StartsWith prefix System.StringComparison.Ordinal)
+ (str/ends-with? s suffix)   (call s .EndsWith suffix System.StringComparison.Ordinal)
+ (str/includes? s part)      (call s .Contains part)
+ (str/trim s)                (call s .Trim)
+ (str/upper-case s)          (call s .ToUpperInvariant)
+ (str/lower-case s)          (call s .ToLowerInvariant)}
+```
 
 ## Attributes and numbers
 
@@ -160,16 +201,16 @@ FlexPrepare(id, out frame)
 string.Concat(new object[] { "Total: ", (x + y) })
 ```
 
-Use `nil?` and `some?` to test for null without invoking overloaded equality
-operators. The `is not null` pattern requires C# 9 or later.
+Use the `is null` pattern to test for null without invoking overloaded
+equality operators. Wrap it in `not` to check for a value.
 
 ```clojure input expression
 ;; input expression
-(and (nil? previous) (some? current))
+(and (is previous null) (not (is current null)))
 ```
 ```csharp output
 // output
-((previous is null) && (current is not null))
+((previous is null) && (!(current is null)))
 ```
 
 ## Statements
@@ -225,7 +266,7 @@ foreach (var row in rows) {
 
 ```clojure input statement
 ;; input statement
-(yield :return nil)
+(yield :return null)
 ```
 ```csharp output
 // output

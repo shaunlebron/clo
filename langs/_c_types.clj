@@ -192,7 +192,7 @@
 ;; integer choices to an explicit annotation.
 (defn literal-type [x]
   (cond
-    (boolean? x) 'bool
+    (common/boolean-symbols x) 'bool
     (reader/numeric-literal? x)
     (let [{:keys [suffix magnitude]} x]
       (if magnitude

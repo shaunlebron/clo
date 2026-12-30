@@ -21,11 +21,9 @@
 
 (defn read-symbol [_ x loc]
   (if-let [[_ stars operand] (re-matches #"(\*{1,2})([^*].*)" (str x))]
-    (do (when (#{"nil" "true" "false"} operand)
-          (reader/fail loc "Expected a name after * or **"))
-        (with-meta (list (if (= stars "*") 'py/spread 'py/kwargs)
-                         (with-meta (symbol operand) (update loc :col + (count stars))))
-                   (assoc loc ::reader/prefix true)))
+    (with-meta (list (if (= stars "*") 'py/spread 'py/kwargs)
+                     (with-meta (symbol operand) (update loc :col + (count stars))))
+               (assoc loc ::reader/prefix true))
     (with-meta x loc)))
 
 (defn spread? [x] (and (seq? x) (= 'py/spread (first x))))
@@ -125,7 +123,7 @@
   (check (not (::subscript x)) "Use #[...] as a subscript" x)
   (if-let [entries (::entries x)]
     (str "{" (s/comma (map entry entries)) "}")
-    (s/literal "None" "[" "]" #(str %1 ": " %2) x)))
+    (s/literal "[" "]" #(str %1 ": " %2) x)))
 
 (defn dict-result [x]
   (if (mapping? x)
@@ -212,7 +210,8 @@
 
 (defn slice-text [x start stop & step]
   (check (<= (count step) 1) "Expected at most one slice step" *form*)
-  (str (expr x) "[" (slice-bounds (list* start stop step)) "]"))
+  (let [bounds (replace {(symbol "nil") nil 'None nil} (list* start stop step))]
+    (str (expr x) "[" (slice-bounds bounds) "]")))
 
 (def expressions
   (merge s/expressions
@@ -222,8 +221,6 @@
      'bit-xor (common/binary "^")
      'py/bind #(str "(" (s/id %1) " := " (expr %2) ")")
      'and (common/infix "and") 'or (common/infix "or")
-     'nil? #(str "(" (expr %) " is None)")
-     'some? #(str "(" (expr %) " is not None)")
      'not #(str "(not " (expr %) ")")
      'is (common/binary "is") 'in (common/binary "in") 'not-in (common/binary "not in")
      'if #(str "(" (expr %2) " if " (expr %1) " else " (expr %3) ")")
@@ -290,7 +287,6 @@
 (merge s/script
   {:id :py
    :comment "#"
-   :boolean #(if % "True" "False")
    :arguments arguments
    :binding binding-target
    :selector selector

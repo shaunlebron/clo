@@ -51,11 +51,12 @@
 (defn check-pattern [pattern]
   (cond
     (or (symbol? pattern) (qualified-keyword? pattern)) nil
-    (and (list? pattern) (qualified-symbol? (first pattern)))
+    (and (list? pattern) (symbol? (first pattern)))
     (let [args (rest pattern)]
+      (check (not-any? #{'...} (butlast args)) "Put ... last in a call pattern" pattern)
       (check (and (every? simple-symbol? args) (= (count args) (count (set args))))
              "Expected distinct parameter names" pattern))
-    :else (check false "Expected a symbol, a qualified keyword or a call with a qualified head" pattern)))
+    :else (check false "Expected a symbol, a qualified keyword or a call with a symbol head" pattern)))
 
 (defn check-replacement [pattern value]
   (cond
@@ -66,11 +67,17 @@
     (symbol? pattern)
     (check (not (keyword? value)) "Expected a symbol, type or value" pattern)
 
-    (next pattern)
-    (let [args (rest pattern)]
-      (check (and (seq? value) (symbol? (first value))
-                  (= args (filter (set args) (tree-seq coll? seq value))))
-             "Expected a call using each parameter once in order" value))))
+    :else
+    (let [args (rest pattern)
+          nodes (tree-seq coll? seq value)]
+      (when (seq args)
+        (check (and (seq? value) (symbol? (first value))
+                    (= args (filter (set args) nodes)))
+               "Expected a call using each parameter once in order" value))
+      (when (some #{'...} nodes)
+        (check (and (= '... (last args))
+                    (some #(and (seq? %) (some #{'...} (rest %))) nodes))
+               "Use ... as a call argument with a matching ... in the pattern" value)))))
 
 (defn replacement [form kind pattern [text loc :as token]]
   (when-not kind (reader/fail loc "Too many substitution columns"))
@@ -142,21 +149,39 @@
       (with-meta (if (vector? form) (vec items) (apply list items)) loc))
     form))
 
+(defn expand-call [pattern template form]
+  (let [params (rest pattern)
+        spread? (= '... (last params))
+        fixed (if spread? (butlast params) params)
+        args (rest form)]
+    (check ((if spread? <= =) (count fixed) (count args))
+           (str "Expected arguments for " pattern) form)
+    (if (seq? template)
+      (let [bindings (zipmap fixed args)
+            tail (drop (count fixed) args)
+            ;; Walk only the template. Forwarded arguments have already expanded.
+            fill (fn fill [x]
+                   (cond
+                     (symbol? x) (get bindings x x)
+                     (and spread? (seq? x))
+                     (with-meta (apply list (mapcat #(if (= '... %) tail [(fill %)]) x)) (meta x))
+                     :else (walk/walk fill identity x)))]
+        (with-meta (fill template) (meta form)))
+      template)))
+
 (defn expand [rules forms]
-  (letfn [(rewrite [form]
-            (when (seq? form)
-              (check (not= omitted (first form)) "Cannot omit a call head" form))
-            (let [x (drop-omissions form)]
+  (letfn [(rewrite [original]
+            ;; Match the original head. Renaming a symbol to another rule's
+            ;; name must not trigger that rule on the surrounding call.
+            (let [form (walk/walk rewrite identity original)
+                  x (drop-omissions form)]
+              (when (seq? form)
+                (check (not= omitted (first form)) "Cannot omit a call head" form))
               (cond
                 (seq? x)
-                (let [[pattern template] (rules (first x))]
+                (let [[pattern template] (rules (first original))]
                   (if (list? pattern)
-                    (do (check (= (count x) (count pattern))
-                               (str "Expected arguments for " pattern) x)
-                        (if (list? template)
-                          (with-meta (walk/postwalk-replace (zipmap (rest pattern) (rest x)) template)
-                            (meta x))
-                          template))
+                    (expand-call pattern template x)
                     x))
 
                 (symbol? x)
@@ -166,4 +191,4 @@
                     x))
 
                 :else x)))]
-    (walk/postwalk rewrite forms)))
+    (rewrite forms)))

@@ -49,7 +49,7 @@
                      indent "</" tag ">"))]
     (cond
       (string? x) (str indent "<string>" (escaped x) "</string>")
-      (boolean? x) (str indent "<" x "/>")
+      (common/boolean-symbols x) (str indent "<" x "/>")
 
       (reader/numeric-literal? x)
       (let [text (:text x)

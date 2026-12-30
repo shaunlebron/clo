@@ -154,7 +154,6 @@
 
 (defn literal [x]
   (cond
-    (nil? x) "null"
     (string? x) (pr-str x)
     (vector? x) (str "{ " (comma (map expr x)) " }")
     :else (throw (ex-info "Invalid C# literal" {:form x}))))
@@ -196,8 +195,6 @@
           (reduce (fn [left x] (str "(" left " + " (expr x) ")"))
                   (binary "+" a b) more))
      '- (fn ([x] (str "(-" (expr x) ")")) ([a b] (binary "-" a b)))
-     'nil? #(str "(" (expr %) " is null)")
-     'some? #(str "(" (expr %) " is not null)")
      'not #(str "(!" (expr %) ")")
      'bit-not #(str "(~" (expr %) ")")
      'cs/inc #(str (expr %) "++")

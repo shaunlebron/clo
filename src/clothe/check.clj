@@ -1566,6 +1566,14 @@ int main(void) {
     (assert (fails? #(read-forms "@(__attribute__ used) [x: float = 0.0]" kind)))))
 
 (defn reader-tests []
+  (let [names (mapv symbol ["nil" "true" "false"])]
+    (doseq [id (keys compiler/dialects)]
+      (let [forms (read-forms "nil true false" id)]
+        (assert (= names forms) id)
+        (assert (= [1 5 10] (map (comp :col meta) forms)) id)
+        (assert (= names (read-forms (str "#?@(" id " [nil true false])") id)) id)))
+    (assert (= (list 'addr (first names)) (first (read-forms "&nil" :c))))
+    (assert (= (list 'py/spread (second names)) (first (read-forms "*true" :py)))))
   (doseq [kind [:c :cpp :m :mm :h]]
     (let [emit #(compiler/compile-source (compiler/dialect kind) %)
           source "(defn f: int [] (__asm__ \"nop\n  nop\"))"
@@ -1685,7 +1693,7 @@ int main(void) {
              (read-forms "\"a\\n\\\";#(when X)\\\\\\t\" std::move /")))
   (assert (= ["-0.0f" "1.234567890123456789F" "1e-05f"]
              (mapv :text (read-forms "-0f,1.234567890123456789F 1e-05f"))))
-  (doseq [[source col] [["@foo" 1] ["@\"open" 1] ["*1" 1] ["&nil" 1] ["&&View" 1]
+  (doseq [[source col] [["@foo" 1] ["@\"open" 1] ["*1" 1] ["&1" 1] ["&&View" 1]
                         ["(x" 1] ["#[x" 1] ["#[x)" 4] ["(objc/send x :length)" 2]
                         ["(objc/selector count)" 2] ["[x)" 3] ["{:x}" 1] ["{:a 1 :a 2}" 1]
                         ["\"open" 1] ["\"\\z\"" 1] ["##()" 1] ["##(foo 2)" 1]
@@ -1981,7 +1989,7 @@ int main(void) {
                           [:glsl "(decl [x: \"in vec3; out vec4\"])"]
                           [:glsl "(decl [x: \"uniform float[3]\"])"]
                           [:glsl "(decl [x: float*])"]
-                          [:c "(decl [x: int | static nil])"]
+                          [:c "(decl [x: int | static 1])"]
                           [:c "(defn f: int [x-y: int] (decl [x_y = 1]) x_y)"]
                           [:glsl "(defn f: double [state: (* flex-endpoint)] state->progress)"]
                           [:c "(defn f: double [x: double] (decl [a-b: double | const = x]) (decl [a_b: double | const = x]) x)"]
@@ -2264,7 +2272,7 @@ int main(void) {
       (assert (= "local x = 1\n" (emit :lua source))))
     (assert (= "int x;\nint y;\nint z = 3;\n" (emit :c "(decl [x y: int, z = 3])")))
     (assert (= "private let x = 1\nvar y = 2\n" (emit :swift "(decl [x | private let = 1, y | var = 2])")))
-    (assert (= "x, y = pair\nz = None\n" (emit :py "(decl [[x y] = pair, z = nil])")))
+    (assert (= "x, y = pair\nz = None\n" (emit :py "(decl [[x y] = pair, z = None])")))
     (assert (= "const [a, b] = pair;\nlet c = a;\n" (emit :js "(decl [[a b] | const = pair, c | let = a])")))
     (assert (= "def f():\n  x = 1\n" (emit :py "(defn f [] (decl [x = 1]))")))
     (assert (= "def f():\n  return [1, 2]\n" (emit :py "(defn f [] [1, 2])")))
@@ -2356,6 +2364,95 @@ int main(void) {
 
 (defn substitution-tests []
   (let [header "#clothe
+                {:langs [       :js   :lua :py]
+                 :subs  {nil   [null  nil  None]
+                         true  [true  true True]
+                         false [false false False]}}"
+        body "(use nil true false)"
+        forms (:forms (compiler/read-module (str header "\n" body)))]
+    (doseq [[id expected] [[:js "use(null, true, false);\n"]
+                           [:lua "use(nil, true, false)\n"]
+                           [:py "use(None, True, False)\n"]]
+            :let [dialect (compiler/dialect id)]]
+      (assert (= expected (compiler/compile-forms dialect (forms id))) id)
+      (assert (= [6 6] ((juxt :row :col) (meta (second (first (forms id)))))) id)
+      (assert (= (str "use(nil, true, false)" (:end dialect) "\n")
+                 (compiler/compile-source dialect body)) id)))
+  ;; A value row never supplies a predicate. Without call rows these are ordinary names.
+  (doseq [[id dialect] compiler/dialects, head '[nil? some?]]
+    (assert (not (get-in dialect [:expressions head])) [id head]))
+  (let [source "#clothe {:langs [:js] :subs {nil [null]}}
+                (use (nil? nil) (some? false))"
+        forms (get-in (compiler/read-module source) [:forms :js])]
+    (assert (= "use(nil_QMARK_(null), some_QMARK_(false));\n"
+               (compiler/compile-forms (compiler/dialect :js) forms))))
+  (let [source "#clothe
+                {:langs [           :js         :py]
+                 :subs  {nil       [null        None]
+                         (nil? x)  [(== x null) (is x None)]
+                         (some? x) [(!= x null) (py/is-not x None)]}}
+                (use (= x nil) (nil? x) (some? (next-value)))"
+        forms (:forms (compiler/read-module source))]
+    (assert (= "use((x === null), (x == null), (next_value() != null));\n"
+               (compiler/compile-forms (compiler/dialect :js) (:js forms))))
+    (assert (= "use((x == None), (x is None), (next_value() is not None))\n"
+               (compiler/compile-forms (compiler/dialect :py) (:py forms)))))
+  ;; A call pattern leaves the same name alone in bindings and value positions.
+  (let [header "#clothe
+                {:langs [                        :js                     :lua]
+                 :subs  {(count xs)             [(get xs .length)        (count xs)]
+                         (str/includes? s part) [(call s .includes part) (not= (string.find s part 1 true) nil)]}}"
+        body "(defn f [count, xs, s] (use count (count xs) (str/includes? s \".\")))"
+        forms (:forms (compiler/read-module (str header "\n" body)))]
+    (assert (= '(defn f [count xs s] (use count (get xs .length) (call s .includes ".")))
+               (first (:js forms))))
+    (assert (str/includes? (compiler/compile-forms (compiler/dialect :lua) (:lua forms))
+                           "use(count, (#xs), (string.find(s, \".\", 1, true) ~= nil))"))
+    (assert (fails? #(compiler/read-module (str header " (count xs ys)")))))
+  (let [header "#clothe
+                {:langs [             :js                 :lua]
+                 :subs  {(add ...)   [(+ ...)             (+ ...)]
+                         (max ...)   [(Math.max ...)      (math.max ...)]
+                         (log k ...) [(write k (fmt ...)) (print k ...)]}}"
+        read-body #(:forms (compiler/read-module (str header "\n" %)))
+        body "(use max #?(:js (max)) (max x) (max (next) (add a b c) #?(:js d :lua e)))"
+        forms (read-body body)]
+    (assert (= "use(max, Math.max(), Math.max(x), Math.max(next(), (a + b + c), d));\n"
+               (compiler/compile-forms (compiler/dialect :js) (:js forms))))
+    (assert (= '[(use max (math.max x) (math.max (next) (+ a b c) e))]
+               (:lua forms)))
+    (let [logs (read-body "(log key) (log key k (add x y))")]
+      (assert (= '[(write key (fmt)) (write key (fmt k (+ x y)))] (:js logs)))
+      (assert (= '[(print key) (print key k (+ x y))] (:lua logs))))
+    (assert (fails? #(read-body "(log)")))
+    (assert (fails? #(compiler/compile-forms (compiler/dialect :js) (:js (read-body "(add x)"))))))
+  (let [source "#clothe
+                {:langs [                        :m                        :mm]
+                 :subs  {(str/includes? s part) [#[s :containsString part] #[s :containsString part]]}}
+                (str/includes? name needle)"
+        forms (:forms (compiler/read-module source))]
+    (doseq [id [:m :mm]]
+      (assert (= '[(objc/send name :containsString needle)] (forms id)))))
+  (let [source "#clothe {:langs [:js] :subs {size [count] (count xs) [(get xs .length)]}}
+                (use (size xs) (count xs))"]
+    (assert (= '[(use (count xs) (get xs .length))]
+               (get-in (compiler/read-module source) [:forms :js]))))
+  ;; The source keys are symbols. Replacements are final, even if another row
+  ;; maps the same spelling. A blank column still omits its argument.
+  (let [source "#clothe {:langs [:js :lua]
+                         :subs {nil [missing nil] missing [other,] false [nil false]}}
+                (use nil missing false \"nil\")"
+        forms (:forms (compiler/read-module source))]
+    (assert (= "use(missing, other, nil, \"nil\");\n"
+               (compiler/compile-forms (compiler/dialect :js) (:js forms))))
+    (assert (= "use(nil, false, \"nil\")\n"
+               (compiler/compile-forms (compiler/dialect :lua) (:lua forms)))))
+  (doseq [header ["(ns Flags.swift {:outputs [:swift] :swift {:auto-arg-labels? false}})"
+                  "#clothe {:langs [:swift] :opts {:swift {:auto-arg-labels? false}}}"]]
+    (let [module (compiler/read-module (str header "\n(defn f: Bool [x: Bool] false)"))]
+      (assert (false? (get-in module [:swift :auto-arg-labels?])))
+      (assert (= (symbol "false") (last (first (get-in module [:forms :swift])))))))
+  (let [header "#clothe
                 {:langs [             :swift  :java]
                  :subs  {bool        [Bool    boolean]
                          var         [var,    ]
@@ -2388,8 +2485,8 @@ int main(void) {
                  :subs  {m/public    [,       public]
                          m/mutable   [var,         ]
                          (m/trace)   [,       (trace)]
-                         nothing     [nil,    nil]
-                         (m/absent)  [nil,    nil]}}
+                         nothing     [nil,    null]
+                         (m/absent)  [nil,    null]}}
                 (defclass Sample [n: int | m/public m/mutable = 0,
                                   next: int | m/mutable = 1,
                                   end: int = 2]
@@ -2465,7 +2562,16 @@ int main(void) {
                "{:langs [:swift :java] :subs {:m/const [nil :final]}}"
                "{:langs [:swift :java] :subs {:m/var [:var, nil]}}"
                "{:langs [:swift] :subs {:bare [:var]}}"
-               "{:langs [:swift] :subs {(bare x) [(f x)]}}"
+               "{:langs [:swift] :subs {(:bare x) [(f x)]}}"
+               "{:langs [:swift] :subs {count [n] (count xs) [(size xs)]}}"
+               "{:langs [:js] :subs {(f ... x) [(g ... x)]}}"
+               "{:langs [:js] :subs {(f x) [(g x ...)]}}"
+               "{:langs [:js] :subs {(f ...) [(g)]}}"
+               "{:langs [:js] :subs {(f ...) [(g ... ...)]}}"
+               "{:langs [:js] :subs {(f ...) [(...)]}}"
+               "{:langs [:js] :subs {(f ...) [(g [...])]}}"
+               "{:langs [:js] :subs {(f x ...) [(g ... x)]}}"
+               "{:langs [:js :lua] :subs {(f ...) [(g ...), ]}}"
                "{:langs [:swift] :subs {(m/f x) [(+ x x)]}}"
                "{:langs [:swift] :subs {(m/f x y) [(+ y x)]}}"
                "{:langs [:swift] :subs {m/f [g] (m/f x) [(g x)]}}"]]

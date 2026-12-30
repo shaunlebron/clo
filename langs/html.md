@@ -9,12 +9,26 @@ inspired the tag shorthand and attribute handling.
 
 ## Table of Contents
 
+- [Substitutions](#substitutions)
 - [Elements and attributes](#elements-and-attributes)
 - [Inline styles and attribute lists](#inline-styles-and-attribute-lists)
 - [Tag shorthand](#tag-shorthand)
 - [Embedded styles and scripts](#embedded-styles-and-scripts)
 - [Fragments and raw HTML](#fragments-and-raw-html)
 - [Rendering](#rendering)
+
+## Substitutions
+
+Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:html` as needed.
+
+```clojure
+{nil   nil
+ true  true
+ false false}
+```
+
+For Boolean attributes, `true` includes the name and `false` or `nil`
+omits it. A `nil` child emits no text. Use strings for literal text.
 
 ## Elements and attributes
 

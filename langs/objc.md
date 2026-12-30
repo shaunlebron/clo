@@ -4,11 +4,50 @@ Add messages, classes and blocks to [C](c.md).
 
 ## Table of Contents
 
+- [Substitutions](#substitutions)
 - [Reader forms](#reader-forms)
 - [Protocols and ownership](#protocols-and-ownership)
 - [Messages and selectors](#messages-and-selectors)
 - [Classes](#classes)
 - [Blocks, bridges and scopes](#blocks-bridges-and-scopes)
+
+## Substitutions
+
+Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:m` as needed.
+
+```clojure
+{nil   nil
+ true  YES
+ false NO
+ bool  BOOL
+ FIRST 0}
+```
+
+These rows use Objective-C objects and `BOOL`. Use explicit `BOOL`
+declarations with `YES` and `NO`. `count` and `first` use
+`NSArray` messages.
+
+```clojure
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
+ (zero? x)  (= x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
+ (nil? x)   (= x nil)
+ (some? x)  (not= x nil)
+ (count xs) #[xs :count]
+ (first xs) #[xs :firstObject]}
+```
+
+Use these `str/` rows with `NSString`.
+
+```clojure
+{(str/starts-with? s prefix) #[s :hasPrefix prefix]
+ (str/ends-with? s suffix)   #[s :hasSuffix suffix]
+ (str/includes? s part)      #[s :containsString part]
+ (str/upper-case s)          #[s :uppercaseString]
+ (str/lower-case s)          #[s :lowercaseString]}
+```
 
 ## Reader forms
 

@@ -112,7 +112,7 @@
     (assert (= obj.more [6 7]))
     (assert (= (Scale.twice first) (py/floor-div last 2)))
     (assert (= (py/list [x tail y tail :when (< x y)] (+ x y)) [5]))
-    (assert (py/is-not (py/bind n (bit-xor 4 2)) nil))
+    (assert (py/is-not (py/bind n (bit-xor 4 2)) None))
     (assert (= (bit-shift-right (bit-or n 1) 1) 3))
     (decl [nums = (py/list [x (positive [-1 single 3])] (scale x :by 2))])
     (decl [[a b] = ((get nums 0), (get nums 1))])
@@ -128,7 +128,7 @@
       (decl [n | let = 0])
       (defn once [ok]
         (if ok (do (set! n (+ n 1)) :while false) (do (set! n 0) 3)))
-      (when (or (not= (once false) 3) (some? (once true)) (not= n 1))
+      (when (or (not= (once false) 3) (!= (once true) null) (not= n 1))
         (throw (new Error \"post-test loop\")))
       (decl [pair | const = [2 6]])
       (decl [sparse | const = [2, , 6, ,]])
@@ -150,9 +150,9 @@
       (doseq [{:items [x y]} [data]]
         (when (not= (+ x y) 8) (throw (new Error \"loop pattern\"))))
       (decl [obj | var = {}])
-      (when (nil? obj.v) (set! obj.v a))
+      (when (== obj.v null) (set! obj.v a))
       (when (not= (pick obj b) 8) (throw (new Error \"binding\")))
-      (when (not (some? (set! obj.v 0))) (throw (new Error \"assignment\")))
+      (when (== (set! obj.v 0) null) (throw (new Error \"assignment\")))
       (decl [pixels | var = (new Uint8Array [2 6])])
       (decl [total | let = 0])
       (dotimes [i (count pixels)] (set! total (+ total (get pixels i))))
@@ -236,6 +236,7 @@
       (assert (= (str "xs[" expected "]\n") (emit (str "(get xs #[" index "])"))) index))
     (assert (= "xs[\"end\"]\n" (emit "(get xs :end)")))
     (assert (= "xs[1:4]\n" (emit "(py/slice xs 1 4)")))
+    (assert (= "xs[:4]\n" (emit "(py/slice xs nil 4)") (emit "(py/slice xs None 4)")))
     (assert (= "(*row for row in rows)\n" (emit "(for [row rows] *row)")))
     (assert (= "{*row for row in rows}\n" (emit "(for :set [row rows] *row)")))
     (assert (= "(f() * x)\n" (emit "(*(f) x)")))
@@ -275,6 +276,13 @@
   (result-tests)
   (python-tests)
   (object-tests)
+  (let [source "#?(:js (use (== x null) (!= x null) (= x null) (not= x null))
+                   :py (use (is x None) (py/is-not x None))
+                   :lua (use (= x nil) (not= x nil)))"
+        emit #(compiler/compile-source (compiler/dialect %1) %2)]
+    (assert (= "use((x == null), (x != null), (x === null), (x !== null));\n" (emit :js source)))
+    (assert (= "use((x is None), (x is not None))\n" (emit :py source)))
+    (assert (= "use((x == nil), (x ~= nil))\n" (emit :lua source))))
   (let [dest (fs/create-dirs (fs/path dir "scripts"))
         source (fs/file spec/root "test/scripts.clo")]
     (spit (fs/file dest "package.json") "{\"type\":\"module\"}")
@@ -302,7 +310,8 @@
                            :lua "(defn bad [] (await (run)))"
                            :js "(defn bad [] (py/slice a 0 1))"
                            :py "(defn bad [] (lua/call x .read))")]
-                  (not= kind :js) (conj "(defn bad [] (var n 1) n)")
+                  (not= kind :js) (conj "(defn bad [] (var n 1) n)" "(== x y)" "(!= x y)")
+                  (= kind :js) (conj "(== x)" "(!= x y z)")
                   (= kind :py) (conj "(f #\"abc\")"))]
       (assert (try (compiler/compile-source (compiler/dialect kind) bad) false
                    (catch clojure.lang.ExceptionInfo _ true))

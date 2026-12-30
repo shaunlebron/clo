@@ -6,9 +6,35 @@ and floats (`f`). The same rules apply to local and global declarations.
 
 ## Table of Contents
 
+- [Substitutions](#substitutions)
 - [Shader preamble](#shader-preamble)
 - [Interface variables and macros](#interface-variables-and-macros)
 - [Discard](#discard)
+
+## Substitutions
+
+Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:glsl` as needed.
+
+```clojure
+{true  true
+ false false
+ bool  bool
+ FIRST 0}
+```
+
+Use these numeric predicates on scalars. `first` indexes a
+nonempty array. GLSL has no null value.
+
+```clojure
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
+ (min a b)  (min a b)
+ (max a b)  (max a b)
+ (zero? x)  (= x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
+ (first xs) (get xs 0)}
+```
 
 ## Shader preamble
 

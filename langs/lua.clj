@@ -52,7 +52,7 @@
 (defn literal [x]
   (if (reader/native-string? x)
     (expr (:text x))
-    (s/literal "nil" "{" "}" #(str "[" %1 "] = " %2) x)))
+    (s/literal "{" "}" #(str "[" %1 "] = " %2) x)))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Tables and methods
@@ -92,8 +92,6 @@
   (merge s/expressions
     {'not= (common/binary "~=")
      'and (common/infix "and") 'or (common/infix "or")
-     'nil? #(str "(" (expr %) " == nil)")
-     'some? #(str "(" (expr %) " ~= nil)")
      'not #(str "(not " (expr %) ")")
      'if choice
      'str concat-text
