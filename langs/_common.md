@@ -79,6 +79,9 @@ declaration for each initializer, argument label or per-name attribute.
 
 ## Names and calls
 
+An ordinary call such as `(sqrt x)` uses the dialect's call handler.
+Only operators and forms with their own syntax need entries here.
+
 Wherever `get` or `get-in` accepts a member selector, it also accepts a
 dotted member path. `x.link.open`, `(get x .link.open)` and
 `(get-in x [.link .open])` select the same field. A computed receiver

@@ -117,15 +117,9 @@
        (not (declared (identifier op)))))
 
 (defn valid-call? [{:keys [functions] :as ctx} op n]
-  (case op
-    (and or + * /) (<= 2 n)
-    - (pos? n)
-    (addr deref not bit-not unsigned double int float) (= n 1)
-    (bit-and bit-or bit-xor bit-shift-left bit-shift-right quot rem < > <= >= = not=) (= n 2)
-    if (= n 3)
-    (if-let [arity (get functions op)]
-      (= n arity)
-      (external-call? ctx op))))
+  (if-let [arity (get functions op)]
+    (= n arity)
+    (external-call? ctx op)))
 
 (defn call [op args]
   (check (symbol? op) "Expected a function name" *form*)
@@ -187,17 +181,17 @@
   (assoc common/expressions
          'cond (fn [& _] (expr (s/expand-cond *form* true)))))
 
+(def native-operators
+  '{addr {:prefix "&"}  deref {:prefix "*"}  bit-not {:prefix "~"}
+    bit-xor {:binary "^"}  quot {:binary "/"}})
+
 (def native-expressions
   (merge expressions
+         (common/operator-handlers native-operators)
          {'init aggregate
           'call-in indirect
           'call indirect
-          'addr (fn [x] (str "(&" (expr x) ")"))
-          'deref (fn [x] (str "(*" (expr x) ")"))
-          'cast (partial cast "")
-          'bit-not (fn [x] (str "(~" (expr x) ")"))
-          'bit-xor (common/binary "^")
-          'quot (common/binary "/")}
+          'cast (partial cast "")}
          (into {} (for [t '[int unsigned double float]]
                     [t (fn [x] (str "(" t ")" (expr x)))]))))
 

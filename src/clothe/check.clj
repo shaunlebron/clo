@@ -2574,6 +2574,12 @@ int main(void) {
 ;;——————————————————————————————————————————————————————————————————————————————
 
 (defn conversion-tests [dir]
+  (let [emit #(example-output (compiler/dialect :c) {:context "expression" :text %})]
+    (assert (= "(-x)" (emit "(- x)")))
+    (assert (= "(a - b - c)" (emit "(- a b c)")))
+    (assert (= "(x ^ (y / z))" (emit "(bit-xor x (quot y z))")))
+    (doseq [bad ["(-)" "(+ x)" "(bit-not x y)" "(quot x)" "(quot x y z)"]]
+      (assert (fails? #(emit bad)) bad)))
   ;; A host may define these names itself. The compiler never chooses a vector helper.
   (let [forms (read-forms "(defn f: vec2 [p: vec2, x: double] (mix (* p x) p x))")]
     (doseq [target [:c :glsl]]

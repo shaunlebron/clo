@@ -123,6 +123,19 @@ void f(int *src) {
 }
 ```
 
+The native expression rules translate each operand once. For example,
+`quot` uses C division, so the operand types determine the result.
+
+```clojure input expression
+;; input expression
+(bit-xor (bit-not *p) (quot (next-value) 2))
+```
+
+```c output
+// output
+((~(*p)) ^ (next_value() / 2))
+```
+
 ## Casts and aggregates
 
 A compound literal includes its type when used as a value.

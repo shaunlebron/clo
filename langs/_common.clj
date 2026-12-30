@@ -173,23 +173,37 @@
   (fn [a b & more]
     (str "(" (str/join (str " " op " ") (map expr (list* a b more))) ")")))
 
+(defn operator-handlers [table]
+  (into {}
+    (for [[head {prefix :prefix chain-op :infix pair-op :binary}] table]
+      (let [unary (when prefix (fn [x] (str "(" prefix (expr x) ")")))
+            chain (when chain-op (infix chain-op))]
+        [head (cond
+                pair-op (binary pair-op)
+                (and unary chain) (fn
+                                    ([x] (unary x))
+                                    ([x y & more] (apply chain x y more)))
+                :else (or unary chain))]))))
+
+(def operators
+  '{not {:prefix "!"}
+    - {:prefix "-" :infix "-"}
+    + {:infix "+"}  * {:infix "*"}  / {:infix "/"}
+    and {:infix "&&"}  or {:infix "||"}
+    = {:binary "=="}  not= {:binary "!="}  rem {:binary "%"}
+    < {:binary "<"}  > {:binary ">"}  <= {:binary "<="}  >= {:binary ">="}
+    bit-and {:binary "&"}  bit-or {:binary "|"}
+    bit-shift-left {:binary "<<"}  bit-shift-right {:binary ">>"}})
+
 (def expressions
-  {'+ (infix "+")  '* (infix "*")  '/ (infix "/")
-   '- (fn
-        ([x] (str "(-" (expr x) ")"))
-        ([a b & more] (apply (infix "-") a b more)))
-   'and (infix "&&")  'or (infix "||")  'not (fn [x] (str "(!" (expr x) ")"))
-   '= (binary "==")  'not= (binary "!=")  'rem (binary "%")
-   '< (binary "<")  '> (binary ">")  '<= (binary "<=")  '>= (binary ">=")
-   'bit-and (binary "&")  'bit-or (binary "|")
-   'bit-shift-left (binary "<<")  'bit-shift-right (binary ">>")
-   'if (fn [test yes no] (str "(" (expr test) " ? " (expr yes) " : " (expr no) ")"))
-   'cond (fn [& clauses] (expr (branches clauses)))
-   'get (fn [x step] (selector (expr x) step))
-   'get-in (fn [x path]
-             (require-form (and (vector? path) (seq path)) "Expected a nonempty path" path)
-             (reduce selector (expr x) path))
-   '-> (fn [x & steps] (expr (macroexpand-1 (list* '-> x steps))))})
+  (assoc (operator-handlers operators)
+         'if (fn [test yes no] (str "(" (expr test) " ? " (expr yes) " : " (expr no) ")"))
+         'cond (fn [& clauses] (expr (branches clauses)))
+         'get (fn [x step] (selector (expr x) step))
+         'get-in (fn [x path]
+                   (require-form (and (vector? path) (seq path)) "Expected a nonempty path" path)
+                   (reduce selector (expr x) path))
+         '-> (fn [x & steps] (expr (macroexpand-1 (list* '-> x steps))))))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Simple function bodies
