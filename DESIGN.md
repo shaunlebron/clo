@@ -126,7 +126,7 @@ test for absence or presence.
 ```
 
 The [JavaScript](langs/javascript.md) rows treat both `null` and
-`undefined` as absent. Use `=` and `not=` instead if only `null` counts.
+`undefined` as absent. Use JavaScript's `===` and `!==` if only `null` counts.
 The [Python](langs/python.md) rows use identity to bypass overloaded
 equality. In both languages `false` and zero count as present.
 
@@ -142,10 +142,11 @@ In `:subs`, collect the replacements for each key into a vector in
 
 ```clojure
 #clo
-{:langs [            :js              :lua       :py]
- :subs  {nil        [null             nil        None]
-         FIRST      [0                1          0]
-         (count xs) [(get xs .length) (count xs) (len xs)]}}
+{:langs [            :js              :lua         :py]
+ :subs  {nil        [null             nil          None]
+         FIRST      [0                1            0]
+         (= a b)    [(=== a b)        (= a b)      (= a b)]
+         (count xs) [(get xs .length) (lua/len xs) (len xs)]}}
 
 (defn first-or-nil [xs]
   (if (= (count xs) 0) nil (get xs FIRST)))
@@ -192,6 +193,11 @@ For example, `(str/= a b)` can map to `[(= a b) (call a .equals b)]`.
 Qualify keyword keys. Symbol keys and call heads may be bare or qualified.
 Replacements do not trigger further substitutions. Write the final
 spelling in each column, even if another row already supplies it.
+
+In dialects that support `->`, Clo expands threading before matching
+substitution rows. Thus `(-> (items) count)` matches `(count xs)` just
+like `(count (items))`. Replacement bodies still do not trigger another
+substitution pass.
 
 Save this as `scale.clo`. Only the header gets the two modifiers.
 

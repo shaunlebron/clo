@@ -29,6 +29,10 @@ Port Fennel, Hy or Squint source by translating forms to Clo and checking
 the native result. Macros and library calls need individual review. Native
 truthiness, equality, index bases and module loading still apply.
 
+Choose `inc`, `dec`, `pos?`, `zero?` and `count` rows from each language's
+substitution guide. These names have no implicit handlers. In fragments
+and substitution replacements, write the final native forms directly.
+
 ## Names and values
 
 Use dotted names for direct access and `get` for an index. In Python and

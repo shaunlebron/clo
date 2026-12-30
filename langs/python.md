@@ -138,11 +138,11 @@ accepts `None` or `nil` for an omitted endpoint.
 ;; input
 (decl [prefix = (get xs #[:end]),
        backwards = (get xs #[::-1]),
-       middle = (get xs #[(inc i) : (- n 2)]),
+       middle = (get xs #[(+ i 1) : (- n 2)]),
        block = (get matrix #[: 1:4]),
        column = (get matrix #[: 0]),
-       prefix-at = (get xs #[: (inc i)]),
-       column-at = (get matrix #[:, (inc i)]),
+       prefix-at = (get xs #[: (+ i 1)]),
+       column-at = (get matrix #[:, (+ i 1)]),
        row = (get matrix #[i,]),
        trimmed = (get-in xs [#[1:] #[::2]])])
 (set! xs #[start:stop] values)

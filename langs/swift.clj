@@ -759,7 +759,6 @@
  :call call
  :end ""
  :scope "do "
- :types '{void "Void" int "Int" double "Double" float "Float" bool "Bool"}
  :metadata metadata
  :fragment fragment
  :check-options (fn [opts]

@@ -169,26 +169,31 @@
         (with-meta (fill template) (meta form)))
       template)))
 
-(defn expand [rules forms]
-  (letfn [(rewrite [original]
-            ;; Match the original head. Renaming a symbol to another rule's
-            ;; name must not trigger that rule on the surrounding call.
-            (let [form (walk/walk rewrite identity original)
-                  x (drop-omissions form)]
-              (when (seq? form)
-                (check (not= omitted (first form)) "Cannot omit a call head" form))
-              (cond
-                (seq? x)
-                (let [[pattern template] (rules (first original))]
-                  (if (list? pattern)
-                    (expand-call pattern template x)
-                    x))
+(defn expand
+  ([rules forms] (expand rules forms false))
+  ([rules forms thread?]
+    (letfn [(rewrite [original]
+              ;; Match the original head. Renaming a symbol to another rule's
+              ;; name must not trigger that rule on the surrounding call.
+              (let [original (if (and thread? (seq? original) (= '-> (first original)))
+                               (with-meta (macroexpand-1 original) (meta original))
+                               original)
+                    form (walk/walk rewrite identity original)
+                    x (drop-omissions form)]
+                (when (seq? form)
+                  (check (not= omitted (first form)) "Cannot omit a call head" form))
+                (cond
+                  (seq? x)
+                  (let [[pattern template] (rules (first original))]
+                    (if (list? pattern)
+                      (expand-call pattern template x)
+                      x))
 
-                (symbol? x)
-                (let [[pattern value] (rules x)]
-                  (if (symbol? pattern)
-                    (if (symbol? value) (with-meta value (meta x)) value)
-                    x))
+                  (symbol? x)
+                  (let [[pattern value] (rules x)]
+                    (if (symbol? pattern)
+                      (if (symbol? value) (with-meta value (meta x)) value)
+                      x))
 
-                :else x)))]
-    (rewrite forms)))
+                  :else x)))]
+      (rewrite forms))))

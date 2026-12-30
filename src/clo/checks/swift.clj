@@ -275,7 +275,7 @@
       (assert (try (compiler/read-module (str "(ns example " options ") (defclass X [])")) false
                    (catch clojure.lang.ExceptionInfo _ true)) options))
     (doseq [opts ["" " :opts {:swift {:auto-arg-labels? true}}"]]
-      (assert (str/includes? (module-code (str "#clo {:langs [:swift]" opts "} (defn f [x: int])"))
+      (assert (str/includes? (module-code (str "#clo {:langs [:swift]" opts "} (defn f [x: Int])"))
                              "func f(x: Int)")))
     (compile-and-run! dir "labels"
       (module-code

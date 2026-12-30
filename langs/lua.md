@@ -24,7 +24,7 @@ Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:lua` as needed.
  FIRST 1}
 ```
 
-For sequences, `count` emits Lua's `#` operator. Use it on dense,
+For sequences, `lua/len` emits Lua's `#` operator. Use it on dense,
 one-based tables. Missing keys read as `nil`.
 
 ```clojure
@@ -37,7 +37,7 @@ one-based tables. Missing keys read as `nil`.
  (neg? x)   (< x 0)
  (nil? x)   (= x nil)
  (some? x)  (not= x nil)
- (count xs) (count xs)
+ (count xs) (lua/len xs)
  (first xs) (get xs 1)}
 ```
 

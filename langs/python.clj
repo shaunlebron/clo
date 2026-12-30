@@ -224,7 +224,6 @@
      'not #(str "(not " (expr %) ")")
      'is (common/binary "is") 'in (common/binary "in") 'not-in (common/binary "not in")
      'if #(str "(" (expr %2) " if " (expr %1) " else " (expr %3) ")")
-     'count #(str "len(" (expr %) ")")
      'str (fn [& xs]
             (if (seq xs)
               (str "(" (str/join " + " (map #(str "str(" (expr %) ")") xs)) ")")

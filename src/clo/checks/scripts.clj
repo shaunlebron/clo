@@ -91,7 +91,7 @@
     (decl [stop = 4])
     (assert (= (get xs #[1:stop:2]) [1 3]))
     (assert (= (get-in xs [#[1:] #[::-1]]) [4 3 2 1]))
-    (assert (= (get xs #[(inc 0) : (- stop 1)]) [1 2]))
+    (assert (= (get xs #[(+ 0 1) : (- stop 1)]) [1 2]))
     (assert (= (get xs #[:]) xs))
     (decl [lookup = {(tuple 1) 42}])
     (assert (= (get lookup #[1,]) 42))
@@ -128,12 +128,12 @@
       (decl [n | let = 0])
       (defn once [ok]
         (if ok (do (set! n (+ n 1)) :while false) (do (set! n 0) 3)))
-      (when (or (not= (once false) 3) (!= (once true) null) (not= n 1))
+      (when (or (!== (once false) 3) (!= (once true) null) (!== n 1))
         (throw (new Error \"post-test loop\")))
       (decl [pair | const = [2 6]])
       (decl [sparse | const = [2, , 6, ,]])
       (decl [[lo, , hi] | let = sparse])
-      (when (or (not= sparse.length 4) (not= (+ lo hi) 8) (sparse.hasOwnProperty 1))
+      (when (or (!== sparse.length 4) (!== (+ lo hi) 8) (sparse.hasOwnProperty 1))
         (throw (new Error \"array holes\")))
       (decl [[a b] | let = pair])
       (decl [key | const = \"x\"])
@@ -141,25 +141,25 @@
       (decl [{[key] left :items [head ...tail] ...others} | const = data])
       (decl [{:keys [first second]} | const = data])
       (decl [copy | const = {left head ...others [key] first :items [head ...tail]}])
-      (when (or (not= copy.left 2) (not= copy.x 2) (not= copy.y 6)
-                (not= second 6) (not= (get copy.items 1) 6))
+      (when (or (!== copy.left 2) (!== copy.x 2) (!== copy.y 6)
+                (!== second 6) (!== (get copy.items 1) 6))
         (throw (new Error \"object fields\")))
       (set! {:x b :y a} data)
-      (when (or (not= a 6) (not= b 2)) (throw (new Error \"assignment pattern\")))
+      (when (or (!== a 6) (!== b 2)) (throw (new Error \"assignment pattern\")))
       (set! [a b] pair)
       (doseq [{:items [x y]} [data]]
-        (when (not= (+ x y) 8) (throw (new Error \"loop pattern\"))))
+        (when (!== (+ x y) 8) (throw (new Error \"loop pattern\"))))
       (decl [obj | var = {}])
       (when (== obj.v null) (set! obj.v a))
-      (when (not= (pick obj b) 8) (throw (new Error \"binding\")))
+      (when (!== (pick obj b) 8) (throw (new Error \"binding\")))
       (when (== (set! obj.v 0) null) (throw (new Error \"assignment\")))
       (decl [pixels | var = (new Uint8Array [2 6])])
       (decl [total | let = 0])
-      (dotimes [i (count pixels)] (set! total (+ total (get pixels i))))
+      (dotimes [i (get pixels .length)] (set! total (+ total (get pixels i))))
       (try
         (throw (new Error \"expected\"))
         (catch {message}
-          (when (not= message \"expected\") (throw (new Error \"catch pattern\")))
+          (when (!== message \"expected\") (throw (new Error \"catch pattern\")))
           (console.log (await (Promise.resolve total))))))
     (run)"})
 
@@ -209,7 +209,7 @@
                      (.startsWith (ex-message e) "Destructuring defaults are unsupported")))
               code))
     (assert (= "let { [(a === b)]: x } = data;\nlet copy = { ok: (a === b), xs: [(x = 0)] };\n"
-               (emit :js "(decl [{[(= a b)] x} | let = data]) (decl [copy | let = {:ok (= a b) :xs [(set! x 0)]}])")))
+               (emit :js "(decl [{[(=== a b)] x} | let = data]) (decl [copy | let = {:ok (=== a b) :xs [(set! x 0)]}])")))
     (doseq [pattern ["{:x}" "{[] x}" "{[a b] x}" "[...]" "{...}"]]
       (assert (try (emit :js (str "(defn f [] (decl [" pattern " | const = data]))")) false
                    (catch clojure.lang.ExceptionInfo _ true))
@@ -229,10 +229,10 @@
                               ["::" "::"] ["::-1" "::-1"] ["lo:hi:step-size" "lo:hi:step_size"]
                               [":end" ":end"] ["1:4 : 0" "1:4, :, 0"]
                               ["i," "i,"] ["1:4, :" "1:4, :"] ["i,j," "i, j,"]
-                              [":, (inc i)" ":, (i + 1)"] [": (inc i)" ":(i + 1)"]
-                              ["(inc i) :, : (inc j)" "(i + 1):, :(j + 1)"]
+                              [":, (+ i 1)" ":, (i + 1)"] [": (+ i 1)" ":(i + 1)"]
+                              ["(+ i 1) :, : (+ j 1)" "(i + 1):, :(j + 1)"]
                               ["(f a, b), :" "f(a, b), :"] ["(get ys #[i,]), j" "ys[i,], j"]
-                              ["\"a:b\"" "\"a:b\""] [": (count xs)" ":len(xs)"]]]
+                              ["\"a:b\"" "\"a:b\""] [": (len xs)" ":len(xs)"]]]
       (assert (= (str "xs[" expected "]\n") (emit (str "(get xs #[" index "])"))) index))
     (assert (= "xs[\"end\"]\n" (emit "(get xs :end)")))
     (assert (= "xs[1:4]\n" (emit "(py/slice xs 1 4)")))
@@ -276,7 +276,28 @@
   (result-tests)
   (python-tests)
   (object-tests)
-  (let [source "#?(:js (use (== x null) (!= x null) (= x null) (not= x null))
+  (doseq [kind [:js :py :lua]
+          head '[inc dec pos? zero? count]]
+    (assert (not (get-in (compiler/dialect kind) [:expressions head])) [kind head]))
+  (let [module (compiler/read-module
+                 "#clo {:langs [:js :lua]
+                        :subs {(= a b) [(=== a b) (= a b)]
+                               (count xs) [(get xs .length) (lua/len xs)]}}
+                  #?(:js (decl [n | let = (count (items))])
+                     :lua (decl [n = (count (items))]))
+                  (use (= n 0))
+                  (use (-> (items) count))
+                  (use (-> (items) (count)))")
+        outputs (compiler/compile-module module "audit.clo" {})]
+    (assert (= ["let n = items().length;\nuse((n === 0));\nuse(items().length);\nuse(items().length);\n"
+                "local n = (#items())\nuse((n == 0))\nuse((#items()))\nuse((#items()))\n"]
+               (mapv :code outputs))))
+  (let [source "#?(:js (use (=== (left) (right)) (!== x null))
+                   :lua (use (lua/len (items))))"
+        emit #(compiler/compile-source (compiler/dialect %1) %2)]
+    (assert (= "use((left() === right()), (x !== null));\n" (emit :js source)))
+    (assert (= "use((#items()))\n" (emit :lua source))))
+  (let [source "#?(:js (use (== x null) (!= x null) (=== x null) (!== x null))
                    :py (use (is x None) (py/is-not x None))
                    :lua (use (= x nil) (not= x nil)))"
         emit #(compiler/compile-source (compiler/dialect %1) %2)]
@@ -311,7 +332,7 @@
                            :js "(defn bad [] (py/slice a 0 1))"
                            :py "(defn bad [] (lua/call x .read))")]
                   (not= kind :js) (conj "(defn bad [] (var n 1) n)" "(== x y)" "(!= x y)")
-                  (= kind :js) (conj "(== x)" "(!= x y z)")
+                  (= kind :js) (conj "(== x)" "(!= x y z)" "(= x y)" "(not= x y)")
                   (= kind :py) (conj "(f #\"abc\")"))]
       (assert (try (compiler/compile-source (compiler/dialect kind) bad) false
                    (catch clojure.lang.ExceptionInfo _ true))

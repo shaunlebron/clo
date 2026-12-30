@@ -31,12 +31,19 @@ Use `null` directly in JavaScript fragments. The `nil?` and `some?` rows
 use loose equality to cover `undefined` too. Use the collection rows
 with arrays.
 
+`inc`, `dec`, `pos?`, `zero?`, `count`, `=` and `not=` are substitution
+conventions, not built-in JavaScript handlers. Fragments use the native
+forms shown in the replacements directly. Replacement bodies also use
+these final spellings.
+
 ```clojure
-{(inc x)    (+ x 1)
+{(= a b)    (=== a b)
+ (not= a b) (!== a b)
+ (inc x)    (+ x 1)
  (dec x)    (- x 1)
  (min ...)  (Math.min ...)
  (max ...)  (Math.max ...)
- (zero? x)  (= x 0)
+ (zero? x)  (== x 0)
  (pos? x)   (> x 0)
  (neg? x)   (< x 0)
  (nil? x)   (== x null)
@@ -44,6 +51,11 @@ with arrays.
  (count xs) (get xs .length)
  (first xs) (get xs 0)}
 ```
+
+`===` and `!==` emit JavaScript's native strict equality operators.
+Use call rows for equality; a symbol row for `=` would also replace the
+initializer marker in declarations. The `zero?` row uses loose equality, preserving the former builtin
+behavior. Choose `(=== x 0)` if the module requires strict equality.
 
 These `str/` rows use JavaScript string methods.
 

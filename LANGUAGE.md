@@ -72,10 +72,11 @@ candidate in real modules. What would a reader have to guess without the
 row? Does adding it make other choices harder to find? Check that the
 translation preserves evaluation order and behavior.
 
-Start with JavaScript equality. The `nil?` row makes the choice to match
-both `null` and `undefined` visible. Would readers also benefit from seeing
-that `=` and `not=` emit `===` and `!==`? Try a call pattern for `(= a b)`.
-A bare `=` row also rewrites the `=` in `(decl [x | const = 1])`.
+The [first audit batch](BUILTINS.md) moved script conveniences, JavaScript
+equality and Swift type aliases into explicit rows. JavaScript equality
+uses call patterns such as `(= a b)`; a bare `=` row would also rewrite
+the initializer marker in `(decl [x | const = 1])`. Bitwise aliases and
+`rem`/`quot` remain candidates for the next batch.
 
 ## Where the syntax comes from
 

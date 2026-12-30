@@ -134,25 +134,25 @@
                     (decl [lat: real | #?(:c const :swift let) = (atan (sinh y))])
                     (mix lat y (max blend 0.0)))"]
     (assert choose)
-    (spit input (str "(defn sum-squares: int [n: int]
+    (spit input (str "(defn sum-squares: #?(:swift Int :c int) [n: #?(:swift Int :c int)]
                         (decl [total | #?(:swift var) = 0])
                         (dotimes [i n] (when (> i 0) (set! total (+ total (* i i)))))
                         total)
-                      (defn loop-total: int []
+                      (defn loop-total: #?(:swift Int :c int) []
                         (decl [total | #?(:swift var) = 0])
                         (dotimes [i 5 :when (not= i 2)
                                   j 5 :while (< j i)]
                           (set! total (+ total j 1)))
                         total)
-                      (defn positive-root: double [x: double]
+                      (defn positive-root: #?(:swift Double :c double) [x: #?(:swift Double :c double)]
                         (sqrt (#?(:c fmax :swift max) x 0.0)))
-" choose))
+" (str/replace choose ": int" ": #?(:swift Int :c int)")))
     (let [sample (:out (p/shell {:out :string :shutdown p/destroy}
                                 "bb" "--config" (str (file "bb.edn")) "compile" (str config) (str input)))]
       (assert (str/includes? sample (if (= id :c) "fmax(" "max(")))
       (assert (str/includes? sample "return sqrt("))
       (spit source (str prelude "\n" sample (compiler/compile-source d latitude)
-                        (compiler/compile-source d "(defn width: int []
+                        (compiler/compile-source d "(defn width: #?(:swift Int :c int) []
                                                     (set-in! camera [.faces (next-index) .width] 7)
                                                     (get-in camera [.faces 0 .width]))")
                         main)))
@@ -1611,7 +1611,7 @@ int main(void) {
   (assert (= '[x :clo/type T] (read-forms "#?@(:c [x: T] :py [(get a #[x:])])" :c)))
   (assert (= "a[x:]\n" (compiler/compile-source (compiler/dialect :py)
                                     "#?(:c (decl [x: int]) :py (get a #[x:]))")))
-  (let [source "#?(:c (decl [x: int]) :py (get xs #[:, (inc i), :]))"]
+  (let [source "#?(:c (decl [x: int]) :py (get xs #[:, (+ i 1), :]))"]
     (assert (= "int x;\n" (compiler/compile-source (compiler/dialect :c) source)))
     (assert (= "xs[:, (i + 1), :]\n" (compiler/compile-source (compiler/dialect :py) source))))
   (doseq [kind [:c :cpp :m :mm :h]]
@@ -2268,8 +2268,8 @@ int main(void) {
               (emit :cs "(defclass View | public (render: void | public override [x: int] (draw x)))")
               "public override void render(int x)"))
     (assert (str/includes?
-              (emit :swift "(defclass Counter [x: int | private var]
-                              (init | public [n: int] (set! self.x n)))")
+              (emit :swift "(defclass Counter [x: Int | private var]
+                              (init | public [n: Int] (set! self.x n)))")
               "public init(n: Int)"))
     (assert (str/includes?
               (emit :java "(defclass Counter (Counter | public [n: int | final] (print n)))")
@@ -2293,7 +2293,9 @@ int main(void) {
       (let [code (emit kind "(defn sum: int [] (decl [x: int = 2, y: int = 3]) (+ x y))")]
         (assert (str/includes? code "int x = 2;\n  int y = 3;\n  return (x + y);") kind))))
   (let [source "#clo {:langs [:swift :java]
-                         :subs {let [let final]
+                         :subs {int [Int int]
+                                void [Void void]
+                                let [let final]
                                 var [var,   ]}}
                 (defclass Demo [x: int | let = 1]
                   (f: void []
@@ -2398,7 +2400,8 @@ int main(void) {
                (compiler/compile-forms (compiler/dialect :js) forms))))
   (let [source "#clo
                 {:langs [           :js         :py]
-                 :subs  {nil       [null        None]
+                 :subs  {(= a b)   [(=== a b) (= a b)]
+                         nil       [null        None]
                          (nil? x)  [(== x null) (is x None)]
                          (some? x) [(!= x null) (py/is-not x None)]}}
                 (use (= x nil) (nil? x) (some? (next-value)))"
@@ -2410,7 +2413,7 @@ int main(void) {
   ;; A call pattern leaves the same name alone in bindings and value positions.
   (let [header "#clo
                 {:langs [                        :js                     :lua]
-                 :subs  {(count xs)             [(get xs .length)        (count xs)]
+                 :subs  {(count xs)             [(get xs .length)        (lua/len xs)]
                          (str/includes? s part) [(call s .includes part) (not= (string.find s part 1 true) nil)]}}"
         body "(defn f [count, xs, s] (use count (count xs) (str/includes? s \".\")))"
         forms (:forms (compiler/read-module (str header "\n" body)))]
@@ -2492,7 +2495,9 @@ int main(void) {
     (assert (str/includes? (:code metal) "return float2(1.0)")))
   (let [source "#clo
                 {:langs [             :swift, :java]
-                 :subs  {m/public    [,       public]
+                 :subs  {int         [Int     int]
+                         void        [Void    void]
+                         m/public    [,       public]
                          m/mutable   [var,         ]
                          (m/trace)   [,       (trace)]
                          nothing     [nil,    null]
@@ -2968,8 +2973,8 @@ int main(void) {
                        "(defn sum: float [x: float, y: float, n: int] (+ x y n))")
       (equivalent kind "(defn f: void [] (decl [a b: int]))"
                        "(defn f: void [] (decl [a: int]) (decl [b: int]))"))
-    (equivalent :swift "(defn add: int [x y: int] (+ x y))"
-                       "(defn add: int [x: int, y: int] (+ x y))")
+    (equivalent :swift "(defn add: Int [x y: Int] (+ x y))"
+                       "(defn add: Int [x: Int, y: Int] (+ x y))")
     (equivalent :cpp "(defn f: void [] (decl [x y: int | volatile]))"
                      "(defn f: void [] (decl [x: int | volatile]) (decl [y: int | volatile]))")
     (equivalent :h "(decl [a b: float* | extern])"
@@ -2982,8 +2987,8 @@ int main(void) {
                        "(defstruct Pair [^:var x: Int, ^:var y: Int, a: Float, b: Float])")
     (equivalent :swift "(defn f: Int [x y: Int, :by z: Int] (+ x y z))"
                        "(defn f: Int [x: Int, y: Int, :by z: Int] (+ x y z))")
-    (equivalent :swift "(defn f [] (decl [a b: int | var]))"
-                       "(defn f [] (decl [a: int | var]) (decl [b: int | var]))")
+    (equivalent :swift "(defn f [] (decl [a b: Int | var]))"
+                       "(defn f [] (decl [a: Int | var]) (decl [b: Int | var]))")
     (doseq [[kind source] [[:c "(defn f: void [a a: int] (return))"]
                            [:c "(decl [x y: int = 1])"]
                            [:c "(defn f: void [] (decl [x y: int]) (decl [y: int]))"]

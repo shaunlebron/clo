@@ -138,15 +138,14 @@
     (apply s/assignment target args)))
 
 (def expressions
-  (merge s/expressions
+  (merge (dissoc s/expressions '= 'not=)
     (select-keys common/expressions '[and or not if bit-and bit-or bit-shift-left bit-shift-right])
-    {'= (common/binary "===") 'not= (common/binary "!==")
+    {'=== (common/binary "===") '!== (common/binary "!==")
      '== (common/binary "==") '!= (common/binary "!=")
      'fn arrow
      'set! (fn [& args] (str "(" (apply assignment args) ")"))
      'new (fn [x & args] (str "new " (s/path x) (s/args args)))
      'await #(str "(await " (expr %) ")")
-     'count #(str (expr %) ".length")
      'str (fn [& xs] (str "(\"\".concat" (s/args xs) ")"))}))
 
 ;;——————————————————————————————————————————————————————————————————————————————

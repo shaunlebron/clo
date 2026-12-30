@@ -190,7 +190,8 @@
                                   decl (rest (read-forms source kind))
                                   (empty? rules) (read-forms source kind)
                                   :else (substitutions/expand rules
-                                          (reader/read-forms languages source kind (substitutions/aliases rules))))]
+                                          (reader/read-forms languages source kind (substitutions/aliases rules))
+                                          (contains? (:expressions language) '->)))]
                        (check (seq body) "Empty module" (or decl config))
                        (when-let [validate (:check-module language)] (validate language decl body))
                        body))]

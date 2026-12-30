@@ -60,11 +60,7 @@
           'get-in (fn [x steps]
                     (check (and (vector? steps) (seq steps)) "Expected a nonempty path" *form*)
                     (reduce selector (receiver x) steps))
-          'call method-call
-          'inc #(str "(" (expr %) " + 1)")
-          'dec #(str "(" (expr %) " - 1)")
-          'pos? #(str "(" (expr %) " > 0)")
-          'zero? #(str "(" (expr %) " == 0)")}))
+          'call method-call}))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Scope and return values

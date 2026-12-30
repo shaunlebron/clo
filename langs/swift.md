@@ -21,13 +21,19 @@ Swift uses [shared expressions](_common.md) with Sqwift syntax for calls, signat
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:swift` as needed.
 
 ```clojure
-{nil   nil
- true  true
- false false
- bool  Bool
- FIRST 0}
+{nil    nil
+ true   true
+ false  false
+ bool   Bool
+ int    Int
+ float  Float
+ double Double
+ void   Void
+ FIRST  0}
 ```
 
+Use native Swift type names directly, or declare the aliases above in
+the module header. Clo does not supply implicit type aliases.
 Use `nil` for optionals. The collection rows below assume arrays.
 `first` returns an optional, including `nil` for an empty array.
 
@@ -110,7 +116,7 @@ choose the native declaration for each binding.
 
 ```clojure input
 ;; input
-(defn next: int [n: int]
+(defn next: Int [n: Int]
   (decl [step | let = 1,
          value | var = n])
   (set! value (+ value step))
@@ -223,7 +229,7 @@ By default a parameter without an explicit label uses its name at the call site.
 
 ```clojure input
 ;; input
-(defn twice: int [x: int] (+ x x))
+(defn twice: Int [x: Int] (+ x x))
 ```
 
 ```swift output
