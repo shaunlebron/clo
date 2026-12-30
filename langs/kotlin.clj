@@ -116,7 +116,7 @@
        (common/braces (syntax/lines #(member 'defobject %) members))))
 
 (def expressions
-  (merge common/expressions
+  (merge (dissoc common/expressions '& '| '<< '>>)
     {'call method-call
      'fn lambda
      'object object-expression

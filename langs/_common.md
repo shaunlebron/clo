@@ -114,6 +114,23 @@ camera.faces[i].width
 
 ## Conditions and operators
 
+Use native `%`, `&`, `|`, `<<` and `>>` where the dialect supports them.
+Java also supports `>>>`. C-family native code, Java and C# use `~` for
+bitwise complement. `bit-xor` stays a named form because `^` introduces
+metadata in the reader. Kotlin keeps its named bitwise forms because
+`and` and `or` already express logical operations in Clo.
+
+`%` retains the target's sign and numeric rules. For example, `(% -5 2)`
+is `-1` in C, Swift and JavaScript, and `1` in Python and Lua. It does not
+provide a portable remainder contract. Write native `/` for division;
+the operand types still determine whether it is integer or floating-point.
+
+The former `rem`, C-family `quot` and punctuation aliases have no implicit
+handlers. Native forms usually read better in a single-target module.
+If a module benefits from a named convention, define a call row such as
+`(rem a b) [(% a b)]` or `(quot a b) [(/ a b)]` in its header. Call rows
+retain an exact argument count; native `/` also accepts infix chains.
+
 In an expression, all three children of `if` must produce values. Nested branches follow the same rule. See [C statements](c.md#if-as-a-statement) for the other context.
 
 ```clojure input expression

@@ -215,7 +215,7 @@
 
 (def expressions
   (merge s/expressions
-    (select-keys common/expressions '[bit-and bit-or bit-shift-right])
+    (select-keys common/expressions '[& | >>])
     {'py/floor-div (common/binary "//")
      'py/is-not (common/binary "is not")
      'bit-xor (common/binary "^")

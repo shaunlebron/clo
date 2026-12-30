@@ -75,8 +75,10 @@ translation preserves evaluation order and behavior.
 The [first audit batch](BUILTINS.md) moved script conveniences, JavaScript
 equality and Swift type aliases into explicit rows. JavaScript equality
 uses call patterns such as `(= a b)`; a bare `=` row would also rewrite
-the initializer marker in `(decl [x | const = 1])`. Bitwise aliases and
-`rem`/`quot` remain candidates for the next batch.
+the initializer marker in `(decl [x | const = 1])`. The second batch
+prefers native remainder, division and bitwise punctuation. Kotlin's
+bitwise vocabulary and the reader-safe `bit-xor` form remain explicit
+exceptions. See the [audit record](BUILTINS.md) for the decisions and tests.
 
 ## Where the syntax comes from
 

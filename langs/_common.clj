@@ -15,10 +15,10 @@
      while dotimes break continue return
      yield await
      get get-in set! set-in! str
-     + - * / rem
+     + - * / %
      = not= < <= > >=
      and or not
-     bit-and bit-or bit-shift-left bit-shift-right
+     & | << >>
      ->})
 
 ;; Targets that use these spellings can recognize them after substitution.
@@ -193,10 +193,10 @@
     - {:prefix "-" :infix "-"}
     + {:infix "+"}  * {:infix "*"}  / {:infix "/"}
     and {:infix "&&"}  or {:infix "||"}
-    = {:binary "=="}  not= {:binary "!="}  rem {:binary "%"}
+    = {:binary "=="}  not= {:binary "!="}  % {:binary "%"}
     < {:binary "<"}  > {:binary ">"}  <= {:binary "<="}  >= {:binary ">="}
-    bit-and {:binary "&"}  bit-or {:binary "|"}
-    bit-shift-left {:binary "<<"}  bit-shift-right {:binary ">>"}})
+    & {:binary "&"}  | {:binary "|"}
+    << {:binary "<<"}  >> {:binary ">>"}})
 
 (def expressions
   (assoc (operator-handlers operators)

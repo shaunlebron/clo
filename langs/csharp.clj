@@ -181,9 +181,9 @@
 
 (def expressions
   (merge
-    (into {} (for [[op token] '{* "*" / "/" rem "%" = "==" not= "!="
+    (into {} (for [[op token] '{* "*" / "/" % "%" = "==" not= "!="
                                < "<" > ">" <= "<=" >= ">=" and "&&" or "||"
-                               bit-or "|" bit-and "&" bit-shift-left "<<"}]
+                               | "|" & "&" << "<<"}]
                [op (partial binary token)]))
     (into {} (for [[op token] '{set! "=" += "+=" -= "-=" *= "*=" div! "/=" bit-and! "&="}]
                [op (partial infix token)]))
@@ -196,7 +196,7 @@
                   (binary "+" a b) more))
      '- (fn ([x] (str "(-" (expr x) ")")) ([a b] (binary "-" a b)))
      'not #(str "(!" (expr %) ")")
-     'bit-not #(str "(~" (expr %) ")")
+     (symbol "~") #(str "(~" (expr %) ")")
      'cs/inc #(str (expr %) "++")
      'cs/pre-inc #(str "++" (expr %))
      'if #(str "(" (expr %1) " ? " (expr %2) " : " (expr %3) ")")

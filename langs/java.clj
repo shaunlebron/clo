@@ -154,8 +154,8 @@
              (str "((" (type-name t) ") " (expr x) ")"))
      'instanceof (fn [x t] (str "(" (expr x) " instanceof " (type-name t) ")"))
      'bit-xor (common/binary "^")
-     'unsigned-bit-shift-right (common/binary ">>>")
-     'bit-not #(str "(~" (expr %) ")")
+     '>>> (common/binary ">>>")
+     (symbol "~") #(str "(~" (expr %) ")")
      'java/inc #(str (expr %) "++")
      'java/dec #(str (expr %) "--")}))
 

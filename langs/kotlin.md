@@ -28,6 +28,11 @@ Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:kt` as needed.
 Use `null` for nullable values. The collection rows below assume
 arrays or lists. `first` requires a nonempty collection.
 
+Keep `bit-and`, `bit-or`, `bit-xor`, `bit-shift-left` and `bit-shift-right`
+for Kotlin's infix `and`, `or`, `xor`, `shl` and `shr`. They form one
+bitwise vocabulary; bare Clo `and` and `or` remain logical operations.
+Use `%` directly for Kotlin's remainder operator.
+
 ```clojure
 {(inc x)    (+ x 1)
  (dec x)    (- x 1)
@@ -269,7 +274,7 @@ loop, omit Java's trailing `break`.
 ```clojure input statement
 ;; input statement
 (doseq [n values
-        :decl [r = (rem n 4)]]
+        :decl [r = (% n 4)]]
   (case r
     0, 2 (even n)
     (odd n)))

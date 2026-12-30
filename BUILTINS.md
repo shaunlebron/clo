@@ -46,7 +46,41 @@ and effectful arguments. Compiler tests remain independent of these projects.
 Use the updated local compiler while the projects still pin an older version;
 Flex FOV supports `CLO_HOME="$HOME/code/clo"` for this purpose.
 
-The next candidates are bitwise aliases and `rem`/`quot`. Keep declaration,
-binding, branch, loop, assignment, access, cast, annotation and lifetime
-constructs built in: they parse or validate target grammar and provide
-primitives for the rows.
+## Native operator batch
+
+The second batch reassessed usages before choosing their spelling. It
+uses native forms directly rather than adding rows to preserve every alias.
+
+| Forms | Decision |
+| --- | --- |
+| `rem` | Use `%`. This exposes the target operator's actual sign and numeric rules. |
+| C-family `quot` | Use `/`. The old handler also emitted division governed by operand types; it did not force integer truncation. |
+| `bit-and`, `bit-or`, shifts | Use `&`, `|`, `<<`, `>>` where the corresponding handlers already existed. |
+| Java `unsigned-bit-shift-right` | Use native `>>>`. |
+| `bit-not` | Use `~` in C/C++/Objective-C, headers, Java and C#. |
+| `bit-xor` | Keep the named form. The caret is already the reader's metadata prefix. |
+| Kotlin bitwise forms | Keep the related `bit-and`, `bit-or`, `bit-xor`, `bit-shift-left`, `bit-shift-right` vocabulary. Native `and`/`or` conflict with Clo's logical forms. |
+| Mutation forms such as `bit-and!`, `rem!`, `div!` | Retain assignment handlers; they describe mutation of a target rather than pure value aliases. |
+
+This changes 98 Flex FOV files, Gambit's Swift shell and shared Stories
+fixture, and Parinfer's Lua-specific integer test. No new substitution rows
+were needed. The native punctuation preserves evaluation and generated text.
+Optional naming conventions can still be declared with call rows, including
+in shared code that needs different native forms per target.
+
+This batch preserves the previous availability of each operation. It does
+not add missing shift or complement handlers to other dialects. Reader
+support for `%` and `~` requires a handler in the active dialect. Tests cover
+native forms inside declarations, reader conditionals and call rows, and
+verify that Kotlin keeps its distinct meanings. Runtime checks confirm that
+`(% -5 2)` yields `-1` in C, Swift and JS and `1` in Python and Lua. Floating
+C/Swift division still yields `2.5` for `(/ 5.0 2.0)`.
+
+The second batch also compares all 1,373 Flex FOV configuration outputs,
+20 Gambit outputs and both Parinfer outputs with `cmp`. File sets and
+contents match. Its baselines are under `/tmp/clo-builtin-audit-2`.
+
+The remaining review is `str` plus a final inventory for overlooked aliases.
+Keep declaration, binding, branch, loop, assignment, access, cast,
+annotation and lifetime constructs built in: they parse or validate target
+grammar and provide primitives for the rows.

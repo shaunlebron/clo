@@ -139,7 +139,7 @@
 
 (def expressions
   (merge (dissoc s/expressions '= 'not=)
-    (select-keys common/expressions '[and or not if bit-and bit-or bit-shift-left bit-shift-right])
+    (select-keys common/expressions '[and or not if & | << >>])
     {'=== (common/binary "===") '!== (common/binary "!==")
      '== (common/binary "==") '!= (common/binary "!=")
      'fn arrow

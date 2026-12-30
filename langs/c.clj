@@ -183,8 +183,9 @@
          'cond (fn [& _] (expr (s/expand-cond *form* true)))))
 
 (def native-operators
-  '{addr {:prefix "&"}  deref {:prefix "*"}  bit-not {:prefix "~"}
-    bit-xor {:binary "^"}  quot {:binary "/"}})
+  (assoc '{addr {:prefix "&"}  deref {:prefix "*"}
+           bit-xor {:binary "^"}}
+         (symbol "~") {:prefix "~"}))
 
 (def native-expressions
   (merge expressions

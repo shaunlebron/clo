@@ -146,6 +146,8 @@
                         total)
                       (defn positive-root: #?(:swift Double :c double) [x: #?(:swift Double :c double)]
                         (sqrt (#?(:c fmax :swift max) x 0.0)))
+                      (defn native-remainder: #?(:swift Int :c int) [] (% -5 2))
+                      (defn typed-division: #?(:swift Double :c double) [] (/ 5.0 2.0))
 " (str/replace choose ": int" ": #?(:swift Int :c int)")))
     (let [sample (:out (p/shell {:out :string :shutdown p/destroy}
                                 "bb" "--config" (str (file "bb.edn")) "compile" (str config) (str input)))]
@@ -171,7 +173,8 @@
      #define max fmax
      double mix(double a, double b, double t) { return a + (b-a)*t; }"
     "int main(void) {
-         return width() != 7 || calls != 1 || choose(2) != 4 || choose(-2) != 2 || sum_squares(4) != 14 ||
+         return native_remainder() != -1 || typed_division() != 2.5 ||
+                width() != 7 || calls != 1 || choose(2) != 4 || choose(-2) != 2 || sum_squares(4) != 14 ||
                 loop_total() != 17 || sum_squares(-1) != 0 || positive_root(-1) != 0 ||
                 fabs(blend_latitude(1, 0.5) - (atan(sinh(1.0)) + 1)/2) > 1e-12;
      }"
@@ -185,7 +188,8 @@
      func next_index() -> Int { calls += 1; return 0 }
      typealias real = Double
      func mix(_ a: real, _ b: real, _ t: real) -> real { a + (b-a)*t }"
-    "precondition(width() == 7 && calls == 1)
+    "precondition(native_remainder() == -1 && typed_division() == 2.5)
+     precondition(width() == 7 && calls == 1)
      precondition(choose(x: 2) == 4 && choose(x: -2) == 2)
      precondition(loop_total() == 17)
      precondition(sum_squares(n: 4) == 14 && sum_squares(n: -1) == 0 && positive_root(x: -1) == 0)
@@ -1246,9 +1250,9 @@ int main(void) {
       (run {} "c++" "-std=c++17" cpp "-o" exe)
       (run {} exe))
     (let [flags (emit "" "(defn matches: int [x: Flags, p: int*]
-                            (when p (set! *p (bit-and x 1)))
+                            (when p (set! *p (& x 1)))
                             (while p (break))
-                            (if (and p (bit-and x MASK)) (return 1) (return 0))
+                            (if (and p (& x MASK)) (return 1) (return 0))
                             0)
                           (defn present: int [p: int*] (if p 1 0))
                           (defn count-if: int [p: int*]
@@ -1343,7 +1347,7 @@ int main(void) {
                    (cast copy : unsigned))
                  (defn negate: Pair [v: Pair] (- v))
                  (defn phase: unsigned [n: unsigned]
-                   (+ (quot n (cast 60 : unsigned)) (rem n 60)))"]
+                   (+ (/ n (cast 60 : unsigned)) (% n 60)))"]
       (spit source (str "typedef unsigned Count; typedef float Pair __attribute__((ext_vector_type(2)));\n" (emit "" flags)
                         "int main(void) { return negate((Pair){1,2})[1] != -2 || choose(5) != EXPECT || phase(90) != 31; }"))
       (doseq [[expect defs] [[4 []] [4 ["-DENABLE=0"]] [6 ["-DENABLE"]] [4 ["-DENABLE" "-DSKIP"]] [10 ["-DMORE"]]]]
@@ -1883,8 +1887,8 @@ int main(void) {
                "(defn f: void [] (dotimes [i: int, (break)] (break)))"
                "(defn f: void [out: [int n]] (set! out 0 1))"
                "(defn f: int [] (decl [p: (struct a) = (init [1] : (struct a b))]) p.x)"
-               "(defn f: int [x: Flags] (bit-or x 1 2))"
-               "(defn f: int [] (bit-shift-left 2))"
+               "(defn f: int [x: Flags] (| x 1 2))"
+               "(defn f: int [] (<< 2))"
                "(defn f: int [] (f 1))"
                "(defn f [x: float] x)"
                "(defn f [x: int, -> int] x)"
@@ -2694,12 +2698,39 @@ int main(void) {
 ;; Conversions and assignments
 ;;——————————————————————————————————————————————————————————————————————————————
 
+(defn native-operator-tests []
+  (let [emit #(example-output (compiler/dialect %1) {:context "expression" :text %2})]
+    (doseq [kind [:c :cpp :h :m :mm :swift :glsl :metal :java :js :py]]
+      (assert (= "(7 & (12 >> 1))"
+                 (emit kind "(& 7 (>> 12 1))")) kind))
+    (assert (= "(7 and (12 shr 1))" (emit :kt "(bit-and 7 (bit-shift-right 12 1))")))
+    (assert (= "(7 & (1 << 2))" (emit :cs "(& 7 (<< 1 2))")))
+    (assert (fails? #(emit :cs "(>> x 1)")))
+    (assert (fails? #(emit :py "(<< x 1)")))
+    (assert (= "(x >>> 1)" (emit :java "(>>> x 1)")))
+    (doseq [kind [:c :cpp :h :m :mm :java :cs]]
+      (assert (= "(~x)" (emit kind "(~ x)")) kind))
+    (doseq [kind [:kt :lua :py :js :swift]]
+      (assert (fails? #(emit kind "(~ x)")) kind))
+    (doseq [source ["(& x y)" "(| x y)" "(<< x y)" "(>> x y)"]]
+      (assert (fails? #(emit :kt source)) source)))
+  (let [module (compiler/read-module
+                 "#clo {:langs [:java :kt]
+                        :subs {number [int Int]
+                               (bits/and a b) [(& a b) (bit-and a b)]}}
+                  (defclass Mask [n: number | private =
+                    #?(:java (bits/and (left) (right))
+                       :kt (-> (left) (bits/and (right))))])")
+        [java kt] (map :code (compiler/compile-module module "Mask.clo" {}))]
+    (assert (str/includes? java "private int n = (left() & right());"))
+    (assert (str/includes? kt "private val n: Int = (left() and right())"))))
+
 (defn conversion-tests [dir]
   (let [emit #(example-output (compiler/dialect :c) {:context "expression" :text %})]
     (assert (= "(-x)" (emit "(- x)")))
     (assert (= "(a - b - c)" (emit "(- a b c)")))
-    (assert (= "(x ^ (y / z))" (emit "(bit-xor x (quot y z))")))
-    (doseq [bad ["(-)" "(+ x)" "(bit-not x y)" "(quot x)" "(quot x y z)"]]
+    (assert (= "(x ^ (y / z))" (emit "(bit-xor x (/ y z))")))
+    (doseq [bad ["(-)" "(+ x)" "(~ x y)" "(/ x)" "(% x y z)"]]
       (assert (fails? #(emit bad)) bad)))
   (doseq [id [:c :cpp :m :mm :h]
           t '[int unsigned double float]]
@@ -2736,7 +2767,7 @@ int main(void) {
                 (defn g: void [x: [(const float) 3]] (f x))"
                 "(defn f: int [a: [int 3]] (get a 0))
                 (defn g: int [x: [int 2]] (f x))"
-                "(defn f: int [] (bit-not (cast 1 : unsigned)))"
+                "(defn f: int [] (~ (cast 1 : unsigned)))"
                 "(defn f: void [] (log-value 1)) (defn g: int [] (f))"
                 "(defn f: int [] (get-in table [0 1.0]))"
                 "(defn f: void [n: size_t] (dotimes [i: int, n] (break)))"
@@ -2927,9 +2958,9 @@ int main(void) {
                  (read-forms "(< a b) (<= a b) (> a b) (>= a b) (-> x f)" kind)) kind))
     (assert (= "std::max<int>((a < b), (a > b))"
                (expression :cpp "(<std::max int> (< a b) (> a b))")))
-    (let [[t & rest] (read-forms "<Box <Pair int>> (> x y) (bit-shift-right x 1) p->x" :cpp)]
+    (let [[t & rest] (read-forms "<Box <Pair int>> (> x y) (>> x 1) p->x" :cpp)]
       (assert (= 17 (:end-col (meta t))))
-      (assert (= rest (read-forms "(> x y) (bit-shift-right x 1) p->x" :cpp))))))
+      (assert (= rest (read-forms "(> x y) (>> x 1) p->x" :cpp))))))
 
 (defn declaration-comma-tests []
   (let [emit #(compiler/compile-source (compiler/dialect %1) %2)]
@@ -3596,6 +3627,7 @@ int main(void) {
       (assert (fails? #(emit bad)) bad))))
 
 (defn check! [dir]
+  (native-operator-tests)
   (spec-tests dir)
   (post-test-loop-tests)
   (iteration-tests)
