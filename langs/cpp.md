@@ -4,6 +4,7 @@ Start with [C](c.md) and extend its handler maps.
 
 ## Table of Contents
 
+- [Native operators](#native-operators)
 - [Substitutions](#substitutions)
 - [Namespaces](#namespaces)
 - [Scoped names and templates](#scoped-names-and-templates)
@@ -13,29 +14,47 @@ Start with [C](c.md) and extend its handler maps.
 - [Braced initialization](#braced-initialization)
 - [Allocation, lambdas and ranges](#allocation-lambdas-and-ranges)
 
+## Native operators
+
+This declaration is the source of truth for native callable operators.
+See the [operator declaration format](_common.md#native-operator-declarations).
+
+```edn operators
+{"!"  {:prefix true :logical :not}
+ "+"  {:prefix true :infix :chain :associativity :left}
+ "-"  {:prefix true :infix :chain :associativity :left}
+ "*"  {:infix :chain :associativity :left}
+ "/"  {:infix :chain :associativity :left}
+ "%"  {:infix 2}
+ "==" {:infix 2 :condition true}
+ "!=" {:infix 2 :condition true}
+ "<"  {:infix 2 :condition true}
+ "<=" {:infix 2 :condition true}
+ ">"  {:infix 2 :condition true}
+ ">=" {:infix 2 :condition true}
+ "&&" {:infix :chain :associativity :left :condition true :logical :and}
+ "||" {:infix :chain :associativity :left :condition true :logical :or}
+ "&"  {:infix 2}
+ "|"  {:infix 2}
+ "<<" {:infix 2}
+ ">>" {:infix 2}
+ "^"  {:infix 2}
+ "~"  {:prefix true}}
+```
+
 ## Substitutions
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:cpp` as needed.
 
-Arithmetic, comparisons and logical operations use explicit call rows.
-Copy the rows the module needs; fragments use the primitives directly.
+Native operators above are callable without substitution rows. Optional
+aliases use explicit rows; replacement bodies use final native spellings.
 
 ```clojure
-{(not a)       (clo/prefix "!" a)
- (+ a b ...)   (clo/infix "+" a b ...)
- (- a)         (clo/prefix "-" a)
- (- a b ...)   (clo/infix "-" a b ...)
- (* a b ...)   (clo/infix "*" a b ...)
- (/ a b ...)   (clo/infix "/" a b ...)
- (% a b)       (clo/infix "%" a b)
- (= a b)       (clo/infix "==" a b)
- (not= a b)    (clo/infix "!=" a b)
- (< a b)       (clo/infix "<" a b)
- (<= a b)      (clo/infix "<=" a b)
- (> a b)       (clo/infix ">" a b)
- (>= a b)      (clo/infix ">=" a b)
- (and a b ...) (clo/infix "&&" a b ...)
- (or a b ...)  (clo/infix "||" a b ...)}
+{(not a)       (! a)
+ (= a b)       (== a b)
+ (not= a b)    (!= a b)
+ (and a b ...) (&& a b ...)
+ (or a b ...)  (|| a b ...)}
 ```
 
 ```clojure
@@ -50,15 +69,15 @@ Use `nullptr` for pointers. `std::min` and `std::max` need `<algorithm>`.
 `first` assumes a nonempty indexed container.
 
 ```clojure
-{(inc x)    (clo/infix "+" x 1)
- (dec x)    (clo/infix "-" x 1)
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
  (min a b)  (std::min a b)
  (max a b)  (std::max a b)
- (zero? x)  (clo/infix "==" x 0)
- (pos? x)   (clo/infix ">" x 0)
- (neg? x)   (clo/infix "<" x 0)
- (nil? x)   (clo/infix "==" x nullptr)
- (some? x)  (clo/infix "!=" x nullptr)
+ (zero? x)  (== x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
+ (nil? x)   (== x nullptr)
+ (some? x)  (!= x nullptr)
  (first xs) (get xs 0)}
 ```
 
@@ -67,7 +86,7 @@ Use `std::string` from `<string>`. Prefix and suffix checks need C++20.
 ```clojure
 {(str/starts-with? s prefix) (call s .starts_with prefix)
  (str/ends-with? s suffix)   (call s .ends_with suffix)
- (str/includes? s part)      (clo/infix "!=" (call s .find part) std::string::npos)}
+ (str/includes? s part)      (!= (call s .find part) std::string::npos)}
 ```
 
 ## Namespaces
@@ -225,7 +244,7 @@ new Point<float>(x, y)
 
 ```clojure input expression
 ;; input expression
-(fn: int [x: int] (clo/infix "+" x 1))
+(fn: int [x: int] (+ x 1))
 ```
 
 ```cpp output
@@ -245,7 +264,7 @@ for an initialized capture. Plain `fn` keeps its `[=]` default.
 ```clojure input expression
 ;; input expression
 (fnc: int [=, &total, initial = total] []
-  (clo/infix "-" total initial))
+  (- total initial))
 ```
 
 ```cpp output

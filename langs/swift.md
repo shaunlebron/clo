@@ -4,6 +4,7 @@ Swift uses [shared expressions](_common.md) with Sqwift syntax for calls, signat
 
 ## Table of Contents
 
+- [Native operators](#native-operators)
 - [Substitutions](#substitutions)
 - [Types, values and bindings](#types-values-and-bindings)
 - [Argument labels and access paths](#argument-labels-and-access-paths)
@@ -16,31 +17,49 @@ Swift uses [shared expressions](_common.md) with Sqwift syntax for calls, signat
 - [Fragment emission](#fragment-emission)
   - [Control flow](#control-flow)
 
+## Native operators
+
+This declaration is the source of truth for native callable operators.
+See the [operator declaration format](_common.md#native-operator-declarations).
+
+```edn operators
+{"!"   {:prefix true :logical :not}
+ "+"   {:prefix true :infix :chain :associativity :left}
+ "-"   {:prefix true :infix :chain :associativity :left}
+ "*"   {:infix :chain :associativity :left}
+ "/"   {:infix :chain :associativity :left}
+ "%"   {:infix 2}
+ "=="  {:infix 2 :condition true}
+ "!="  {:infix 2 :condition true}
+ "<"   {:infix 2 :condition true}
+ "<="  {:infix 2 :condition true}
+ ">"   {:infix 2 :condition true}
+ ">="  {:infix 2 :condition true}
+ "&&"  {:infix :chain :associativity :left :condition true :logical :and}
+ "||"  {:infix :chain :associativity :left :condition true :logical :or}
+ "===" {:infix 2}
+ "!==" {:infix 2}
+ "&"   {:infix 2}
+ "|"   {:infix 2}
+ "<<"  {:infix 2}
+ ">>"  {:infix 2}
+ "^"   {:infix 2}
+ "??"  {:infix 2}}
+```
+
 ## Substitutions
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:swift` as needed.
 
-Arithmetic, comparisons and logical operations use explicit call rows.
-Copy the rows the module needs; fragments use the primitives directly.
+Native operators above are callable without substitution rows. Optional
+aliases use explicit rows; replacement bodies use final native spellings.
 
 ```clojure
-{(not a)       (clo/prefix "!" a)
- (+ a b ...)   (clo/infix "+" a b ...)
- (- a)         (clo/prefix "-" a)
- (- a b ...)   (clo/infix "-" a b ...)
- (* a b ...)   (clo/infix "*" a b ...)
- (/ a b ...)   (clo/infix "/" a b ...)
- (% a b)       (clo/infix "%" a b)
- (= a b)       (clo/infix "==" a b)
- (not= a b)    (clo/infix "!=" a b)
- (< a b)       (clo/infix "<" a b)
- (<= a b)      (clo/infix "<=" a b)
- (> a b)       (clo/infix ">" a b)
- (>= a b)      (clo/infix ">=" a b)
- (=== a b)     (clo/infix "===" a b)
- (!== a b)     (clo/infix "!==" a b)
- (and a b ...) (clo/infix "&&" a b ...)
- (or a b ...)  (clo/infix "||" a b ...)}
+{(not a)       (! a)
+ (= a b)       (== a b)
+ (not= a b)    (!= a b)
+ (and a b ...) (&& a b ...)
+ (or a b ...)  (|| a b ...)}
 ```
 
 ```clojure
@@ -61,15 +80,15 @@ Use `nil` for optionals. The collection rows below assume arrays.
 `first` returns an optional, including `nil` for an empty array.
 
 ```clojure
-{(inc x)    (clo/infix "+" x 1)
- (dec x)    (clo/infix "-" x 1)
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
  (min ...)  (min ...)
  (max ...)  (max ...)
- (zero? x)  (clo/infix "==" x 0)
- (pos? x)   (clo/infix ">" x 0)
- (neg? x)   (clo/infix "<" x 0)
- (nil? x)   (clo/infix "==" x nil)
- (some? x)  (clo/infix "!=" x nil)
+ (zero? x)  (== x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
+ (nil? x)   (== x nil)
+ (some? x)  (!= x nil)
  (count xs) (get xs .count)
  (first xs) (get xs .first)}
 ```
@@ -93,8 +112,8 @@ The `===` and `!==` rows use object identity; `is` retains its type-test handler
 
 ```clojure input
 ;; input
-(decl [message = (str "Open " host "? Total: " (clo/infix "+" subtotal tax))])
-(when (clo/infix "&&" (clo/infix "===" current conn) (clo/infix "!==" current old) (is value [String]))
+(decl [message = (str "Open " host "? Total: " (+ subtotal tax))])
+(when (&& (=== current conn) (!== current old) (is value [String]))
   (show message))
 ```
 
@@ -142,7 +161,7 @@ choose the native declaration for each binding.
 (defn next: Int [n: Int]
   (decl [step | let = 1,
          value | var = n])
-  (set! value (clo/infix "+" value step))
+  (set! value (+ value step))
   value)
 ```
 
@@ -161,7 +180,7 @@ An optional containing `false` still has a value.
 
 ```clojure input expression
 ;; input expression
-(clo/infix "&&" (clo/infix "==" previous nil) (clo/infix "!=" current nil))
+(&& (== previous nil) (!= current nil))
 ```
 ```swift output
 // output
@@ -238,7 +257,7 @@ Closures and protocol requirements cannot declare defaults.
 
 ```clojure input
 ;; input
-(defn square: Int [_ x: Int = 2] (clo/infix "*" x x))
+(defn square: Int [_ x: Int = 2] (* x x))
 ```
 
 ```swift output
@@ -252,7 +271,7 @@ By default a parameter without an explicit label uses its name at the call site.
 
 ```clojure input
 ;; input
-(defn twice: Int [x: Int] (clo/infix "+" x x))
+(defn twice: Int [x: Int] (+ x x))
 ```
 
 ```swift output
@@ -296,8 +315,8 @@ with several statements.
 ;; input
 (defn answer: Int [] 42)
 (defn answer: String [_ text: String] text)
-(decl [doubled = (numbers.map #(clo/infix "*" % 2)),
-       addOne = (fn: Int [x: Int] (clo/infix "+" x 1))])
+(decl [doubled = (numbers.map #(* % 2)),
+       addOne = (fn: Int [x: Int] (+ x 1))])
 ```
 
 ```swift output
@@ -400,10 +419,10 @@ enum Mode: String {
 ```clojure input
 ;; input
 (defstruct Cross: Equatable [beamHalf beamY: CGFloat]
-  (swift/prop width: CGFloat (clo/infix "*" 2 beamHalf))
-  (scaledWidth: CGFloat [:by factor: CGFloat] (clo/infix "*" width factor))
+  (swift/prop width: CGFloat (* 2 beamHalf))
+  (scaledWidth: CGFloat [:by factor: CGFloat] (* width factor))
   (at: Cross | static [height: CGFloat]
-    (Cross :beamHalf (clo/infix "/" height 4) :beamY (clo/infix "/" height 2))))
+    (Cross :beamHalf (/ height 4) :beamY (/ height 2))))
 ```
 
 ```swift output
@@ -443,11 +462,11 @@ use an explicit getter, as in `(swift/prop size: Int | public (get n))`.
 ;; input
 (defclass Meter [count: Int | (private set) var = 0]
   (swift/prop value: Int = 0
-    (didSet (set! count (clo/infix "+" count 1))))
+    (didSet (set! count (+ count 1))))
   (swift/prop doubled: Int
-    (get (clo/infix "*" value 2))
+    (get (* value 2))
     (set [amount]
-      (set! value (clo/infix "/" amount 2)))))
+      (set! value (/ amount 2)))))
 ```
 
 ```swift output
@@ -478,7 +497,7 @@ tests the value at the start of a pattern or casts the preceding pattern.
 
 ```clojure input statement
 ;; input statement
-(doseq [:case (message. code text) replies :when (clo/infix "==" code 200)]
+(doseq [:case (message. code text) replies :when (== code 200)]
   (print text))
 ```
 
@@ -526,7 +545,7 @@ guard let window, let screen = window.screen, screen.isVisible else {
 
 ```clojure input statement
 ;; input statement
-(when [:case text: String item :when (clo/prefix "!" text.isEmpty)]
+(when [:case text: String item :when (! text.isEmpty)]
   (print text))
 ```
 
@@ -552,7 +571,7 @@ Combine flags with `and`, `or` and `not`. Swift also accepts `os`, `arch`,
 ##(when (canImport UIKit)
     (import UIKit))
 (defn verbose: Bool []
-  ##(if (clo/infix "||" DEBUG (targetEnvironment simulator))
+  ##(if (|| DEBUG (targetEnvironment simulator))
       true
       false))
 ```

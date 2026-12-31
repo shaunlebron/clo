@@ -215,12 +215,7 @@
 
 (def expressions
   (merge s/expressions
-    (select-keys common/expressions '[& | >>])
-    {'py/floor-div (common/binary "//")
-     'py/is-not (common/binary "is not")
-     (symbol "^") (common/binary "^")
-     'py/bind #(str "(" (s/id %1) " := " (expr %2) ")")
-     'is (common/binary "is") 'in (common/binary "in") 'not-in (common/binary "not in")
+    {'py/bind #(str "(" (s/id %1) " := " (expr %2) ")")
      'if #(str "(" (expr %2) " if " (expr %1) " else " (expr %3) ")")
      'str (fn [& xs]
             (if (seq xs)
@@ -283,7 +278,6 @@
 
 (merge s/script
   {:id :py
-   :negation "not"
    :comment "#"
    :arguments arguments
    :binding binding-target

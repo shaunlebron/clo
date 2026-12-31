@@ -113,9 +113,9 @@
     (doseq [[obj.x [(get cells 0) *obj.more]] [[4 [5 6 7]]]] (assert (clo/infix \"==\" obj.x 4)))
     (assert (clo/infix \"==\" cells [5]))
     (assert (clo/infix \"==\" obj.more [6 7]))
-    (assert (clo/infix \"==\" (Scale.twice first) (py/floor-div last 2)))
+    (assert (clo/infix \"==\" (Scale.twice first) (// last 2)))
     (assert (clo/infix \"==\" (py/list [x tail y tail :when (clo/infix \"<\" x y)] (clo/infix \"+\" x y)) [5]))
-    (assert (py/is-not (py/bind n (^ 4 2)) None))
+    (assert (is-not (py/bind n (^ 4 2)) None))
     (assert (clo/infix \"==\" (>> (| n 1) 1) 3))
     (decl [nums = (py/list [x (positive [-1 single 3])] (scale x :by 2))])
     (decl [[a b] = ((get nums 0), (get nums 1))])
@@ -323,7 +323,7 @@
                            (str "(verify (clo/infix " (pr-str equal) " " value " " expected "))\n"))
                   source (fs/file dest (str "power." (name kind) ".clo"))]]
       (spit source
-        (str "#clo\n{:langs [" kind "]\n :subs {(" head " a b ...) [(clo/infix " (pr-str head) " a b ...)]}}\n"
+        (str "#clo {:langs [" kind "]}\n"
              (if (= :js kind)
                "(defn verify [value] (when (clo/prefix \"!\" value) (throw (new Error \"exponent check failed\"))))\n"
                "(defn verify [value] (assert value) (return))\n")
@@ -332,6 +332,8 @@
              (verify (power (str (power "2 3") " 2")) 64)
              (verify (power "-2 2") 4)
              (verify (power "2 -3") 0.125)
+             (verify "#?(:js (^ 5 3) :py (^ 5 3) :lua (^ 5 3))"
+                     "#?(:js 6 :py 6 :lua 125)")
              (verify (str "(-> 2 (" head " 3))") 8)
              "(decl [calls" (when (= :js kind) " | const") " = [0]])\n"
              "(defn nextValue []\n"
@@ -346,12 +348,7 @@
   (let [dest (fs/create-dirs (fs/path dir "comparison-chains"))
         source (fs/file dest "chains.py.clo")]
     (spit source
-      "#clo
-       {:langs [:py]
-        :subs {(< a b ...) [(clo/infix \"<\" a b ...)]
-               (<= a b ...) [(clo/infix \"<=\" a b ...)]
-               (> a b ...) [(clo/infix \">\" a b ...)]
-               (>= a b ...) [(clo/infix \">=\" a b ...)]}}
+      "#clo {:langs [:py]}
        (assert (< 1 2 3))
        (assert (<= 1 1 2))
        (assert (> 3 2 1))
@@ -397,7 +394,7 @@
     (assert (= "use((left() === right()), (x !== null));\n" (emit :js source)))
     (assert (= "use((#items()))\n" (emit :lua source))))
   (let [source "#?(:js (use (clo/infix \"==\" x null) (clo/infix \"!=\" x null) (clo/infix \"===\" x null) (clo/infix \"!==\" x null))
-                   :py (use (is x None) (py/is-not x None))
+                   :py (use (is x None) (is-not x None))
                    :lua (use (clo/infix \"==\" x nil) (clo/infix \"~=\" x nil)))"
         emit #(compiler/compile-source (compiler/dialect %1) %2)]
     (assert (= "use((x == null), (x != null), (x === null), (x !== null));\n" (emit :js source)))
@@ -430,8 +427,8 @@
                            :lua "(defn bad [] (await (run)))"
                            :js "(defn bad [] (py/slice a 0 1))"
                            :py "(defn bad [] (lua/call x .read))")]
-                  (not= kind :js) (conj "(defn bad [] (var n 1) n)" "(== x y)" "(!= x y)")
-                  (= kind :js) (conj "(== x)" "(!= x y z)" "(== x y)" "(!= x y)")
+                  (not= kind :js) (conj "(defn bad [] (var n 1) n)")
+                  (= kind :js) (conj "(== x)" "(!= x y z)")
                   (= kind :py) (conj "(f #\"abc\")"))]
       (assert (try (compiler/compile-source (compiler/dialect kind) bad) false
                    (catch clojure.lang.ExceptionInfo _ true))

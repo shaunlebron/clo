@@ -87,8 +87,9 @@
         (when-not value (fail loc (str "Invalid number " text)))
         (with-meta value loc))
       (re-matches #":[A-Za-z_>-][\w>-]*\??" text) (keyword (subs text 1))
-      ;; Punctuation operators are available only in dialects with a handler.
-      (and (#{"%" "~" "^"} text) (get-in language [:expressions (symbol text)]))
+      ;; Registered spellings can include punctuation outside ordinary names.
+      (or (contains? (:operators language) text)
+          (and (#{"%" "~" "^"} text) (get-in language [:expressions (symbol text)])))
       (with-meta (symbol text) loc)
       ;; A leading colon marks a keyword. Internal colons belong to the symbol.
       (or (re-matches #"[A-Za-z_.*+!<>=&?-][\w.*+!<>=&?-]*(?::{1,2}[A-Za-z_][\w.?!-]*)*(?:/[A-Za-z_][\w-]*)?" text)

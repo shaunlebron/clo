@@ -90,8 +90,7 @@
 
 (def expressions
   (merge s/expressions
-    {'lua/len #(str "(#" (expr %) ")")
-     'if choice
+    {'if choice
      'str concat-text
      'call method-call
      'fn (fn [params & forms] (function-text "function" params forms))}))
@@ -141,7 +140,6 @@
 
 (merge s/script
   {:id :lua
-   :negation "not"
    :declaration
    (fn [scope {:keys [mods target type init? value]}]
      (check (nil? type) "Unexpected type in declaration" *form*)

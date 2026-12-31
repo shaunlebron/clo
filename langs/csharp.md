@@ -7,6 +7,7 @@ The return type follows the method name.
 
 ## Table of Contents
 
+- [Native operators](#native-operators)
 - [Substitutions](#substitutions)
 - [Attributes and numbers](#attributes-and-numbers)
 - [Fields and parameters](#fields-and-parameters)
@@ -16,29 +17,47 @@ The return type follows the method name.
 - [Properties and methods](#properties-and-methods)
 - [Modules](#modules)
 
+## Native operators
+
+This declaration is the source of truth for native callable operators.
+See the [operator declaration format](_common.md#native-operator-declarations).
+
+```edn operators
+{"!"  {:prefix true :logical :not}
+ "+"  {:prefix true :infix :chain :associativity :left :grouping :left}
+ "-"  {:prefix true :infix 2}
+ "*"  {:infix 2}
+ "/"  {:infix 2}
+ "%"  {:infix 2}
+ "==" {:infix 2 :condition true}
+ "!=" {:infix 2 :condition true}
+ "<"  {:infix 2 :condition true}
+ "<=" {:infix 2 :condition true}
+ ">"  {:infix 2 :condition true}
+ ">=" {:infix 2 :condition true}
+ "&&" {:infix :chain :associativity :left :condition true :logical :and}
+ "||" {:infix :chain :associativity :left :condition true :logical :or}
+ "&"  {:infix 2}
+ "|"  {:infix 2}
+ "<<" {:infix 2}
+ "^"  {:infix 2}
+ "~"  {:prefix true}
+ "??" {:infix 2}}
+```
+
 ## Substitutions
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:cs` as needed.
 
-Arithmetic, comparisons and logical operations use explicit call rows.
-Copy the rows the module needs; fragments use the primitives directly.
+Native operators above are callable without substitution rows. Optional
+aliases use explicit rows; replacement bodies use final native spellings.
 
 ```clojure
-{(not a)       (clo/prefix "!" a)
- (+ a b ...)   (clo/infix "+" a b ...)
- (- a)         (clo/prefix "-" a)
- (- a b)       (clo/infix "-" a b)
- (* a b)       (clo/infix "*" a b)
- (/ a b)       (clo/infix "/" a b)
- (% a b)       (clo/infix "%" a b)
- (= a b)       (clo/infix "==" a b)
- (not= a b)    (clo/infix "!=" a b)
- (< a b)       (clo/infix "<" a b)
- (<= a b)      (clo/infix "<=" a b)
- (> a b)       (clo/infix ">" a b)
- (>= a b)      (clo/infix ">=" a b)
- (and a b ...) (clo/infix "&&" a b ...)
- (or a b ...)  (clo/infix "||" a b ...)}
+{(not a)       (! a)
+ (= a b)       (== a b)
+ (not= a b)    (!= a b)
+ (and a b ...) (&& a b ...)
+ (or a b ...)  (|| a b ...)}
 ```
 
 ```clojure
@@ -53,15 +72,15 @@ Use `is null` to avoid overloaded equality. The collection rows below
 assume arrays. `first` requires a nonempty array.
 
 ```clojure
-{(inc x)    (clo/infix "+" x 1)
- (dec x)    (clo/infix "-" x 1)
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
  (min a b)  (System.Math.Min a b)
  (max a b)  (System.Math.Max a b)
- (zero? x)  (clo/infix "==" x 0)
- (pos? x)   (clo/infix ">" x 0)
- (neg? x)   (clo/infix "<" x 0)
+ (zero? x)  (== x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
  (nil? x)   (is x null)
- (some? x)  (clo/prefix "!" (is x null))
+ (some? x)  (! (is x null))
  (count xs) (get xs .Length)
  (first xs) (get xs 0)}
 ```
@@ -135,9 +154,9 @@ infers the type and accepts no declaration modifiers.
 ```clojure input expression
 ;; input expression
 (for [x values
-      :decl [square = (clo/infix "*" x x),
-             next = (clo/infix "+" square 1)]
-      :when (clo/infix ">" next limit)]
+      :decl [square = (* x x),
+             next = (+ square 1)]
+      :when (> next limit)]
   square)
 ```
 ```csharp output
@@ -150,7 +169,7 @@ The parentheses around a query let the next call operate on the whole result.
 
 ```clojure input expression
 ;; input expression
-(-> (for [n: int, values :when (clo/infix ">" n 0)] (clo/infix "*" n n))
+(-> (for [n: int, values :when (> n 0)] (* n n))
     (call .ToArray))
 ```
 ```csharp output
@@ -190,7 +209,7 @@ string concatenation.
 
 ```clojure input expression
 ;; input expression
-(clo/infix "+" "frame " id " ready")
+(+ "frame " id " ready")
 ```
 ```csharp output
 // output
@@ -214,7 +233,7 @@ FlexPrepare(id, out frame)
 
 ```clojure input expression
 ;; input expression
-(str "Total: " (clo/infix "+" x y))
+(str "Total: " (+ x y))
 ```
 
 ```csharp output
@@ -227,7 +246,7 @@ equality operators. Wrap it in `not` to check for a value.
 
 ```clojure input expression
 ;; input expression
-(clo/infix "&&" (is previous null) (clo/prefix "!" (is current null)))
+(&& (is previous null) (! (is current null)))
 ```
 ```csharp output
 // output

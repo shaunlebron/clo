@@ -139,9 +139,8 @@
 
 (def expressions
   (merge s/expressions
-    (select-keys common/expressions '[if & | << >>])
-    {(symbol "^") (common/binary "^")
-     'fn arrow
+    (select-keys common/expressions '[if])
+    {'fn arrow
      'set! (fn [& args] (str "(" (apply assignment args) ")"))
      'new (fn [x & args] (str "new " (s/path x) (s/args args)))
      'await #(str "(await " (expr %) ")")

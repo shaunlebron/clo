@@ -5,34 +5,52 @@ for address-space qualifiers such as `"constant Options &"` and `"device Pair *"
 
 ## Table of Contents
 
+- [Native operators](#native-operators)
 - [Substitutions](#substitutions)
 - [Aggregates](#aggregates)
 - [Binding attributes](#binding-attributes)
 - [Namespaces and calls](#namespaces-and-calls)
 
+## Native operators
+
+This declaration is the source of truth for native callable operators.
+See the [operator declaration format](_common.md#native-operator-declarations).
+
+```edn operators
+{"!"  {:prefix true :logical :not}
+ "+"  {:prefix true :infix :chain :associativity :left}
+ "-"  {:prefix true :infix :chain :associativity :left}
+ "*"  {:infix :chain :associativity :left}
+ "/"  {:infix :chain :associativity :left}
+ "%"  {:infix 2}
+ "==" {:infix 2 :condition true}
+ "!=" {:infix 2 :condition true}
+ "<"  {:infix 2 :condition true}
+ "<=" {:infix 2 :condition true}
+ ">"  {:infix 2 :condition true}
+ ">=" {:infix 2 :condition true}
+ "&&" {:infix :chain :associativity :left :condition true :logical :and}
+ "||" {:infix :chain :associativity :left :condition true :logical :or}
+ "&"  {:infix 2}
+ "|"  {:infix 2}
+ "<<" {:infix 2}
+ ">>" {:infix 2}
+ "^"  {:infix 2}}
+```
+
 ## Substitutions
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:metal` as needed.
 
-Arithmetic, comparisons and logical operations use explicit call rows.
-Copy the rows the module needs; fragments use the primitives directly.
+Native operators above are callable without substitution rows. Optional
+aliases use explicit rows; replacement bodies use final native spellings.
 
 ```clojure
-{(not a)       (clo/prefix "!" a)
- (+ a b ...)   (clo/infix "+" a b ...)
- (- a)         (clo/prefix "-" a)
- (- a b ...)   (clo/infix "-" a b ...)
- (* a b ...)   (clo/infix "*" a b ...)
- (/ a b ...)   (clo/infix "/" a b ...)
- (% a b)       (clo/infix "%" a b)
- (= a b)       (clo/infix "==" a b)
- (not= a b)    (clo/infix "!=" a b)
- (< a b)       (clo/infix "<" a b)
- (<= a b)      (clo/infix "<=" a b)
- (> a b)       (clo/infix ">" a b)
- (>= a b)      (clo/infix ">=" a b)
- (and a b ...) (clo/infix "&&" a b ...)
- (or a b ...)  (clo/infix "||" a b ...)}
+{(not a)       (! a)
+ (= a b)       (== a b)
+ (not= a b)    (!= a b)
+ (and a b ...) (&& a b ...)
+ (or a b ...)  (|| a b ...)}
 ```
 
 ```clojure
@@ -46,13 +64,13 @@ Use these numeric predicates on scalars. `first` indexes a
 nonempty array.
 
 ```clojure
-{(inc x)    (clo/infix "+" x 1)
- (dec x)    (clo/infix "-" x 1)
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
  (min a b)  (min a b)
  (max a b)  (max a b)
- (zero? x)  (clo/infix "==" x 0)
- (pos? x)   (clo/infix ">" x 0)
- (neg? x)   (clo/infix "<" x 0)
+ (zero? x)  (== x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
  (first xs) (get xs 0)}
 ```
 

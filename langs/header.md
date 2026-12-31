@@ -6,31 +6,50 @@ Standalone headers use `#pragma once` unless the project specifies a guard.
 
 ## Table of Contents
 
+- [Native operators](#native-operators)
 - [Substitutions](#substitutions)
+
+## Native operators
+
+This declaration is the source of truth for native callable operators.
+See the [operator declaration format](_common.md#native-operator-declarations).
+
+```edn operators
+{"!"  {:prefix true :logical :not}
+ "+"  {:prefix true :infix :chain :associativity :left}
+ "-"  {:prefix true :infix :chain :associativity :left}
+ "*"  {:infix :chain :associativity :left}
+ "/"  {:infix :chain :associativity :left}
+ "%"  {:infix 2}
+ "==" {:infix 2 :condition true}
+ "!=" {:infix 2 :condition true}
+ "<"  {:infix 2 :condition true}
+ "<=" {:infix 2 :condition true}
+ ">"  {:infix 2 :condition true}
+ ">=" {:infix 2 :condition true}
+ "&&" {:infix :chain :associativity :left :condition true :logical :and}
+ "||" {:infix :chain :associativity :left :condition true :logical :or}
+ "&"  {:infix 2}
+ "|"  {:infix 2}
+ "<<" {:infix 2}
+ ">>" {:infix 2}
+ "^"  {:infix 2}
+ "~"  {:prefix true}}
+```
 
 ## Substitutions
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:h` as needed.
 
-Arithmetic, comparisons and logical operations use explicit call rows.
-Copy the rows the module needs; fragments use the primitives directly.
+Native operators above are callable without substitution rows. Optional
+aliases use explicit rows; replacement bodies use final native spellings.
 
 ```clojure
-{(not a)       (clo/prefix "!" a)
- (+ a b ...)   (clo/infix "+" a b ...)
- (- a)         (clo/prefix "-" a)
- (- a b ...)   (clo/infix "-" a b ...)
- (* a b ...)   (clo/infix "*" a b ...)
- (/ a b ...)   (clo/infix "/" a b ...)
- (% a b)       (clo/infix "%" a b)
- (= a b)       (clo/infix "==" a b)
- (not= a b)    (clo/infix "!=" a b)
- (< a b)       (clo/infix "<" a b)
- (<= a b)      (clo/infix "<=" a b)
- (> a b)       (clo/infix ">" a b)
- (>= a b)      (clo/infix ">=" a b)
- (and a b ...) (clo/infix "&&" a b ...)
- (or a b ...)  (clo/infix "||" a b ...)}
+{(not a)       (! a)
+ (= a b)       (== a b)
+ (not= a b)    (!= a b)
+ (and a b ...) (&& a b ...)
+ (or a b ...)  (|| a b ...)}
 ```
 
 ```clojure
@@ -46,18 +65,18 @@ available to each including language. `first` reads element zero
 of a nonempty array.
 
 ```clojure
-{(inc x)    (clo/infix "+" x 1)
- (dec x)    (clo/infix "-" x 1)
- (zero? x)  (clo/infix "==" x 0)
- (pos? x)   (clo/infix ">" x 0)
- (neg? x)   (clo/infix "<" x 0)
- (nil? x)   (clo/infix "==" x NULL)
- (some? x)  (clo/infix "!=" x NULL)
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
+ (zero? x)  (== x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
+ (nil? x)   (== x NULL)
+ (some? x)  (!= x NULL)
  (first xs) (get xs 0)}
 ```
 
 Use `<string.h>` for null-terminated strings.
 
 ```clojure
-{(str/includes? s part) (clo/infix "!=" (strstr s part) NULL)}
+{(str/includes? s part) (!= (strstr s part) NULL)}
 ```

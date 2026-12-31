@@ -6,44 +6,65 @@ and `set!` for reassignment. Python loops keep the enclosing scope.
 
 ## Table of Contents
 
+- [Native operators](#native-operators)
 - [Substitutions](#substitutions)
 - [Imports and calls](#imports-and-calls)
 - [Sequences and comprehensions](#sequences-and-comprehensions)
 - [Classes and assignments](#classes-and-assignments)
 - [Resources and iteration](#resources-and-iteration)
 
+## Native operators
+
+This declaration is the source of truth for native callable operators.
+See the [operator declaration format](_common.md#native-operator-declarations).
+
+```edn operators
+{"not"    {:prefix true :logical :not}
+ "+"      {:prefix true :infix :chain :associativity :left}
+ "-"      {:prefix true :infix :chain :associativity :left}
+ "*"      {:infix :chain :associativity :left}
+ "/"      {:infix :chain :associativity :left}
+ "%"      {:infix 2}
+ "=="     {:infix :chain :associativity :comparison :condition true}
+ "!="     {:infix :chain :associativity :comparison :condition true}
+ "<"      {:infix :chain :associativity :comparison :condition true}
+ "<="     {:infix :chain :associativity :comparison :condition true}
+ ">"      {:infix :chain :associativity :comparison :condition true}
+ ">="     {:infix :chain :associativity :comparison :condition true}
+ "and"    {:infix :chain :associativity :left :condition true :logical :and}
+ "or"     {:infix :chain :associativity :left :condition true :logical :or}
+ "**"     {:infix :chain :associativity :right :signed-operands true}
+ "&"      {:infix 2}
+ "|"      {:infix 2}
+ ">>"     {:infix 2}
+ "^"      {:infix 2}
+ "//"     {:infix 2}
+ "is"     {:infix 2}
+ "in"     {:infix 2}
+ "is-not" {:infix 2 :token "is not"}
+ "not-in" {:infix 2 :token "not in"}}
+```
+
 ## Substitutions
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:py` as needed.
 
-Arithmetic, comparisons and logical operations use explicit call rows.
-Copy the rows the module needs; fragments use the primitives directly.
+Native operators above are callable without substitution rows. Optional
+aliases use explicit rows; replacement bodies use final native spellings.
 
 ```clojure
-{(not a)       (clo/prefix "not" a)
- (+ a b ...)   (clo/infix "+" a b ...)
- (- a)         (clo/prefix "-" a)
- (- a b ...)   (clo/infix "-" a b ...)
- (* a b ...)   (clo/infix "*" a b ...)
- (** a b ...)  (clo/infix "**" a b ...)
- (/ a b ...)   (clo/infix "/" a b ...)
- (% a b)       (clo/infix "%" a b)
- (= a b)       (clo/infix "==" a b)
- (not= a b)    (clo/infix "!=" a b)
- (< a b ...)   (clo/infix "<" a b ...)
- (<= a b ...)  (clo/infix "<=" a b ...)
- (> a b ...)   (clo/infix ">" a b ...)
- (>= a b ...)  (clo/infix ">=" a b ...)
- (and a b ...) (clo/infix "and" a b ...)
- (or a b ...)  (clo/infix "or" a b ...)}
+{(= a b)            (== a b)
+ (not= a b)         (!= a b)
+ (py/floor-div a b) (// a b)
+ (py/is-not a b)    (is-not a b)}
 ```
 
-The `**` row emits [native exponentiation](https://docs.python.org/3/reference/expressions.html#the-power-operator).
+The `**` call emits [native exponentiation](https://docs.python.org/3/reference/expressions.html#the-power-operator).
 Chains associate to the right: `(** 2 3 2)` is `512`. Nest the left
 call to compute `64`: `(** (** 2 3) 2)`. Negative bases remain
 grouped, so `(** -2 2)` is `4`.
 
-The `<`, `<=`, `>` and `>=` rows accept [native comparison chains](https://docs.python.org/3/reference/expressions.html#comparisons).
+The `<`, `<=`, `>` and `>=` calls accept [native comparison chains](https://docs.python.org/3/reference/expressions.html#comparisons).
 For example, `(< a b c)` emits `(a < b < c)`. Python evaluates `b` once
 and skips the last operand if the first comparison fails.
 
@@ -60,15 +81,15 @@ identity tests preserve false values. `first` needs a nonempty
 sequence.
 
 ```clojure
-{(inc x)    (clo/infix "+" x 1)
- (dec x)    (clo/infix "-" x 1)
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
  (min ...)  (min ...)
  (max ...)  (max ...)
- (zero? x)  (clo/infix "==" x 0)
- (pos? x)   (clo/infix ">" x 0)
- (neg? x)   (clo/infix "<" x 0)
+ (zero? x)  (== x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
  (nil? x)   (is x None)
- (some? x)  (py/is-not x None)
+ (some? x)  (is-not x None)
  (count xs) (len xs)
  (first xs) (get xs 0)}
 ```
@@ -78,7 +99,7 @@ Using `find` keeps `s` before `part` and counts a match at index zero.
 ```clojure
 {(str/starts-with? s prefix) (call s .startswith prefix)
  (str/ends-with? s suffix)   (call s .endswith suffix)
- (str/includes? s part)      (clo/infix ">=" (call s .find part) 0)
+ (str/includes? s part)      (>= (call s .find part) 0)
  (str/trim s)                (call s .strip)
  (str/upper-case s)          (call s .upper)
  (str/lower-case s)          (call s .lower)}
@@ -126,7 +147,7 @@ An untyped `(decl [x = value])` emits the same assignment as `(set! x value)`.
 (decl [xs: <list int> = [1 2]])
 (defn names: <list str> [n: int, label: str = "x"]
   (decl [out: <list str> = [label]])
-  (clo/infix "*" out n))
+  (* out n))
 ```
 
 ```python output
@@ -142,7 +163,7 @@ and empty sequences, even when a class overrides equality.
 
 ```clojure input expression
 ;; input expression
-(clo/infix "and" (is previous None) (py/is-not current None))
+(and (is previous None) (is-not current None))
 ```
 ```python output
 # output
@@ -169,11 +190,11 @@ accepts `None` or `nil` for an omitted endpoint.
 ;; input
 (decl [prefix = (get xs #[:end]),
        backwards = (get xs #[::-1]),
-       middle = (get xs #[(clo/infix "+" i 1) : (clo/infix "-" n 2)]),
+       middle = (get xs #[(+ i 1) : (- n 2)]),
        block = (get matrix #[: 1:4]),
        column = (get matrix #[: 0]),
-       prefix-at = (get xs #[: (clo/infix "+" i 1)]),
-       column-at = (get matrix #[:, (clo/infix "+" i 1)]),
+       prefix-at = (get xs #[: (+ i 1)]),
+       column-at = (get matrix #[:, (+ i 1)]),
        row = (get matrix #[i,]),
        trimmed = (get-in xs [#[1:] #[::2]])])
 (set! xs #[start:stop] values)
@@ -211,14 +232,14 @@ The older `py/list` and `py/gen` forms still work.
 ```clojure input
 ;; input
 (defn positives [values]
-  (for :list [x values :when (clo/infix ">" x 0)] (clo/infix "*" x x)))
+  (for :list [x values :when (> x 0)] (* x x)))
 (defn names | async [pages]
   (for :list [:async page pages user page] user.name))
 (decl [projections = (for :list [camera.fov angles] camera.projection),
        samples = (for :list [(get a 0) values] (get a 0)),
        totals = (for [row rows] (sum row)),
        unique = (for :set [row rows x row] x),
-       squares = (for :dict [x values] {x (clo/infix "*" x x)}),
+       squares = (for :dict [x values] {x (* x x)}),
        merged = (for :dict [m maps] **m),
        flat = (for :list [row rows] *row),
        options = {**defaults :width 1920},
@@ -252,7 +273,7 @@ Python's assignment expression. `py/floor-div` rounds down.
 ;; input
 (defclass Scale []
   (defn half | classmethod [cls, n]
-    (py/floor-div n 2)))
+    (// n 2)))
 ```
 ```python output
 # output

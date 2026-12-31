@@ -78,7 +78,7 @@ under their language headings. Use the same alignment for call patterns.
 #clo
 {:langs [                      :swift                :java]
  :subs  {bool                 [Bool                  boolean]
-         (str/= a b)          [(= a b)               (call a .equals b)]
+         (str/= a b)          [(== a b)              (call a .equals b)]
          (str/ends-with? s x) [(call s .hasSuffix x) (call s .endsWith x)]}
 ```
 
@@ -113,9 +113,8 @@ without headings.
 
 ## Clo conditionals
 
-Arithmetic and comparison examples assume the corresponding suggested
-operator rows in the module header. Standalone fragments use `clo/infix`
-and `clo/prefix` directly.
+Native arithmetic and comparison calls come from the language guide's
+operator declaration. Portable aliases require explicit module rows.
 
 Use `if` for two alternatives. Prefer `cond` for a chain of alternatives
 that would otherwise nest an `if` in the next else branch. Keep an inner

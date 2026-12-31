@@ -223,3 +223,44 @@ comparison chains with side effects and skipped trailing operands.
 
 `bb check` passes. All 1,395 generated project outputs remain byte-identical;
 comparison artifacts are under `/tmp/clo-builtin-audit-6`.
+
+## Markdown declarations as the native operator source of truth
+
+The current design separates native operator vocabulary from portable
+aliases. Each programming language guide has one `edn operators` map.
+String keys declare callable heads, prefix/infix arities, native chain
+associativity and grouping requirements. The compiler derives handlers
+from that data when loading a dialect by ID, `.clj` path or `.md` path.
+Suggested substitution maps remain documentation; they are not installed
+automatically. This supersedes the earlier requirement for native
+arithmetic rows in every module.
+
+`clo/infix` and `clo/prefix` remain lower-level emitters. Native arithmetic,
+comparisons, logical operators, bitwise operators and coalescing operators
+now come from guide declarations. Assignment, increments, casts and
+operators that consume type syntax keep their dedicated grammar handlers.
+The generic compiler contains no target operator inventory. Each language
+opts in explicitly, including C-family derivatives and shader targets.
+
+Aliases such as `=` -> `==`/`===`, `not` -> `!`, and C-style logical
+`and` -> `&&` remain explicit module rows. Python and Lua have native
+`and`, `or` and `not`. Kotlin's native `and` and `or` are bitwise; a
+module may choose logical alias rows and use explicit `bit-and`/`bit-or`
+rows where both meanings are needed. Replacements remain final, so a
+bitwise replacement invokes the native handler rather than another alias.
+The type DSL still receives only plain-symbol substitutions.
+
+The migration removes 1,307 redundant operator rows across 227 Flex FOV
+modules, 12 Gambit modules and Parinfer's shared module. Remaining
+replacement bodies use native calls. Python `py/floor-div`/`py/is-not`
+and Kotlin bitwise convenience names get explicit rows where used.
+All 1,395 generated project outputs match their baseline byte for byte.
+Eight compiler-owned Clo fixtures also produce ten unchanged outputs.
+Comparison artifacts are under `/tmp/clo-builtin-audit-7`.
+
+Compiler tests verify that editing only the Markdown declaration changes
+native callable availability and arity, including both CLI path forms.
+They cover malformed declarations, duplicate blocks/tokens, grammar
+conflicts, per-language boundaries, type constructors, grouping and
+native exponent/comparison-chain execution. Normal generation recompiles
+from the loaded declarations; no separate operator cache is introduced.

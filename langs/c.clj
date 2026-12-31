@@ -167,13 +167,13 @@
   (assoc common/expressions
          'cond (fn [& _] (expr (s/expand-cond *form* true)))))
 
-(def native-operators
-  (assoc '{addr {:prefix "&"}  deref {:prefix "*"}}
-         (symbol "~") {:prefix "~"}))
+(def pointer-expressions
+  {'addr (fn [x] (common/prefix-call "&" x))
+   'deref (fn [x] (common/prefix-call "*" x))})
 
 (def native-expressions
   (merge expressions
-         (common/operator-handlers native-operators)
+         pointer-expressions
          {'init aggregate
           'call-in indirect
           'call indirect
@@ -233,9 +233,10 @@
   (cond
     (and (seq? test) (= 'cond (first test))) (recur (s/expand-cond test true))
     (and (seq? test) (= '-> (first test))) (recur (macroexpand-1 test))
-    (and (seq? test) (#{'< '> '<= '>= '= 'not= 'and 'or 'if} (first test))) (expr test)
+    (and (seq? test)
+         (or (= 'if (first test)) (:condition (common/operator-options (str (first test)))))) (expr test)
     (and (seq? test) (= 'clo/infix (first test))
-         (#{"&&" "||" "==" "!=" "<" ">" "<=" ">="} (second test))) (expr test)
+         (:condition (common/operator-options (second test)))) (expr test)
     :else (str "(" (expr test) ")")))
 
 ;;——————————————————————————————————————————————————————————————————————————————
@@ -419,7 +420,8 @@
     (check (and (symbol? op)
                 (not (#{'objc/block 'fn 'objc/bridge 'get 'get-in 'init} op))
                 (or (namespace op) (re-find #"->|\.|::" (name op)) (#{'call 'call-in} op)
-                    ((:functions *ctx*) op) (external-call? *ctx* op)))
+                    ((:functions *ctx*) op) (contains? (:operators *dialect*) (str op))
+                    (external-call? *ctx* op)))
            "Expected a function call" form)))
 
 ;;——————————————————————————————————————————————————————————————————————————————

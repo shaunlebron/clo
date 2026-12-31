@@ -77,14 +77,15 @@ equality and Swift type aliases into explicit rows. JavaScript equality
 uses call patterns such as `(= a b)`; a bare `=` row would also rewrite
 the initializer marker in `(decl [x | const = 1])`. The second batch
 prefers native remainder, division and bitwise punctuation. Declaration
-annotations now use native forms, freeing `^` for XOR. Kotlin's bitwise
-vocabulary remains an explicit exception. See the [audit record](BUILTINS.md)
+annotations now use native forms, freeing `^` for XOR. Kotlin retains native word operators for bitwise operations, with optional
+named aliases. See the [audit record](BUILTINS.md)
 for the decisions and tests.
-Arithmetic, equality, comparisons and logical operations now use suggested
-call rows with `clo/infix` or `clo/prefix`. Unary and multi-operand `-`
-use arity overloads. Only plain-symbol rows apply in the type DSL;
-array dimensions remain expressions. This keeps operators explicit without
-an operator registry and preserves pointer/type constructors.
+Native operators are now declared in each language's Markdown guide and
+become callable through generic compiler handlers. Suggested subs retain
+portable aliases such as `=` and C-style logical `and`; native arithmetic
+needs no module rows. `clo/infix` and `clo/prefix` remain explicit emission
+primitives. Only plain-symbol rows apply in the type DSL; array dimensions
+remain expressions, preserving pointer and type constructors.
 
 ## Where the syntax comes from
 

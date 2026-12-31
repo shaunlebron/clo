@@ -2,6 +2,7 @@
   (:require [babashka.fs :as fs]
             [clojure.string :as str]
             [clo.output :as output]
+            [clo.operators :as operators]
             [clo.reader :as reader]
             [clo.spec :as spec]
             [clo.syntax :as syntax]))
@@ -69,8 +70,15 @@
 
 ;; Dialects are trusted compiler code. Only the source goes through the data reader.
 (defn language-file [name] (fs/file spec/root "langs" name))
+(defn load-dialect-file [file]
+  (let [language (load-file (str file))
+        guide (str (fs/strip-ext file) ".md")]
+    (if (and (:id language) (fs/exists? guide))
+      (operators/install language (operators/read-table guide) (fn [] *form*))
+      language)))
+
 (defn load-language [stem]
-  (load-file (str (language-file (str stem ".clj")))))
+  (load-dialect-file (language-file (str stem ".clj"))))
 
 ;; Load helpers before the languages that require them.
 (def language-names
@@ -95,13 +103,17 @@
   (let [id (:id dialect)]
     (compile-forms dialect (reader/read-forms (assoc dialects id dialect) text id))))
 
-;; Only qualified extensions reserve a name outside their own language.
+;; Native punctuation is reserved from declarations; word operators stay local.
 (def reserved
   (into clo.common/core-forms
-        (for [d (vals dialects), context [:statements :module :expressions]
-              op (keys (context d))
-              :when (qualified-symbol? op)]
-          op)))
+        (concat
+          (for [d (vals dialects), head (keys (:operators d))
+                :when (re-matches #"[!#%&*+./:<=>?^|~-]+" head)]
+            (symbol head))
+          (for [d (vals dialects), context [:statements :module :expressions]
+                op (keys (context d))
+                :when (qualified-symbol? op)]
+            op))))
 
 (defn dialect [kind]
   (or (dialects kind) (throw (ex-info (str "Unknown output " kind) {}))))
@@ -117,8 +129,8 @@
 
 (defn fragment! [config source]
   (let [dialect (case (fs/extension config)
-                  "clj" (load-file (str config))
-                  "md" (load-file (str (fs/strip-ext config) ".clj"))
+                  "clj" (load-dialect-file config)
+                  "md" (load-dialect-file (str (fs/strip-ext config) ".clj"))
                   (dialect (keyword config)))
         text (slurp source)]
     (try (print (compile-source dialect text))

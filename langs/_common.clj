@@ -1,6 +1,7 @@
 (ns clo.common
   "Translations shared by the C and Swift examples."
   (:require [clo.reader :as reader]
+            [clo.operators :as operators]
             [clo.syntax :as syntax]
             [clo.compile :refer [*dialect* *form* expr statement require-form]]
             [clojure.string :as str]))
@@ -15,10 +16,7 @@
      while dotimes break continue return
      yield await
      get get-in set! set-in! str
-     + - * / %
-     = not= < <= > >=
-     and or not
-     & | << >>
+     = not= and or not
      ->})
 
 ;; Targets that use these spellings can recognize them after substitution.
@@ -148,20 +146,29 @@
     (cons op args)))
 
 (defn build-condition [leaf form]
-  (cond
-    (and (seq? form) (= 'not (first form)) (= 2 (count form)))
-    (str "!" (build-condition leaf (second form)))
-    (and (seq? form) (= 'clo/prefix (first form))
-         (#{"!" "not"} (second form)) (= 3 (count form)))
-    (str "!" (build-condition leaf (nth form 2)))
-    (and (seq? form) (#{'and 'or} (first form)) (<= 3 (count form)))
-    (str "(" (str/join (if (= 'and (first form)) " && " " || ")
-                       (map #(build-condition leaf %) (rest form))) ")")
-    (and (seq? form) (= 'clo/infix (first form))
-         (#{"&&" "||" "and" "or"} (second form)) (<= 4 (count form)))
-    (str "(" (str/join (if (#{"&&" "and"} (second form)) " && " " || ")
-                       (map #(build-condition leaf %) (drop 2 form))) ")")
-    :else (leaf form)))
+  (let [options (when (seq? form) (get-in *dialect* [:operators (str (first form))]))
+        role (:logical options)]
+    (when role
+      (require-form (operators/fixity options (count (rest form))) "Invalid logical build condition" form))
+    (cond
+      (and (= :not role) (= 2 (count form)))
+      (str "!" (build-condition leaf (second form)))
+      (and (#{:and :or} role) (<= 3 (count form)))
+      (str "(" (str/join (if (= :and role) " && " " || ")
+                         (map #(build-condition leaf %) (rest form))) ")")
+      (and (seq? form) (= 'not (first form)) (= 2 (count form)))
+      (str "!" (build-condition leaf (second form)))
+      (and (seq? form) (= 'clo/prefix (first form))
+           (#{"!" "not"} (second form)) (= 3 (count form)))
+      (str "!" (build-condition leaf (nth form 2)))
+      (and (seq? form) (#{'and 'or} (first form)) (<= 3 (count form)))
+      (str "(" (str/join (if (= 'and (first form)) " && " " || ")
+                         (map #(build-condition leaf %) (rest form))) ")")
+      (and (seq? form) (= 'clo/infix (first form))
+           (#{"&&" "||" "and" "or"} (second form)) (<= 4 (count form)))
+      (str "(" (str/join (if (#{"&&" "and"} (second form)) " && " " || ")
+                         (map #(build-condition leaf %) (drop 2 form))) ")")
+      :else (leaf form))))
 
 (defn build-branches [forms]
   (let [two? (= 'pp/if (first *form*))]
@@ -179,17 +186,13 @@
 (defn binary [op]
   (fn [a b] (str "(" (expr a) " " op " " (expr b) ")")))
 
-(defn infix [op]
-  (fn [a b & more]
-    (str "(" (str/join (str " " op " ") (map expr (list* a b more))) ")")))
-
 (defn operator-operand [x]
   (let [text (expr x)
         handler (when (seq? x) (get-in *dialect* [:expressions (first x)]))]
     (if (:clo/raw-expression (meta handler)) (str "(" text ")") text)))
 
 (defn prefix-call [op & args]
-  (require-form (and (string? op) (re-matches #"(?:[!%&*+./:<=>?^|~-]+|[A-Za-z_]\w*)" op))
+  (require-form (and (string? op) (re-matches #"(?:[!#%&*+./:<=>?^|~-]+|[A-Za-z_]\w*)" op))
                 "Expected a literal prefix operator" *form*)
   (require-form (= 1 (count args)) "Expected one prefix operand" *form*)
   (let [text (operator-operand (first args))
@@ -199,41 +202,30 @@
     (str "(" op (when (re-find #"\w$" op) " ")
          (if joined? (str "(" text ")") text) ")")))
 
+(defn operator-options [token]
+  (or (get (:operators *dialect*) token)
+      (some (fn [[head options]] (when (= token (:token options head)) options))
+            (:operators *dialect*))))
+
 (defn infix-call [op & args]
   (require-form (and (string? op)
                     (re-matches #"(?:[!%&*+./:<=>?^|~-]+|[A-Za-z_]\w*(?: [A-Za-z_]\w*)*)" op))
                 "Expected a literal infix operator" *form*)
   (require-form (<= 2 (count args)) "Expected at least two infix operands" *form*)
-  (let [power? (or (= "**" op) (and (= :lua (:id *dialect*)) (= "^" op)))
+  (let [options (operator-options op)
+        power? (:signed-operands options)
         operand (fn [x]
                   (let [text (operator-operand x)]
                     (if (and power? (reader/numeric-literal? x) (re-find #"^[+-]" (:text x)))
                       (str "(" text ")")
                       text)))]
     (let [values (map operand args)]
-      (if (contains? (:left-infix *dialect*) op)
+      (if (= :left (:grouping options))
         (reduce #(str "(" %1 " " op " " %2 ")") values)
         (str "(" (str/join (str " " op " ") values) ")")))))
 
-(defn operator-handlers [table]
-  (into {}
-    (for [[head {prefix :prefix chain-op :infix pair-op :binary}] table]
-      (let [unary (when prefix (fn [x] (str "(" prefix (expr x) ")")))
-            chain (when chain-op (infix chain-op))]
-        [head (cond
-                pair-op (binary pair-op)
-                (and unary chain) (fn
-                                    ([x] (unary x))
-                                    ([x y & more] (apply chain x y more)))
-                :else (or unary chain))]))))
-
-(def operators
-  (assoc '{& {:binary "&"}  | {:binary "|"}
-           << {:binary "<<"}  >> {:binary ">>"}}
-         (symbol "^") {:binary "^"}))
-
 (def expressions
-  (assoc (operator-handlers operators)
+  (assoc {}
          'clo/infix infix-call
          'clo/prefix prefix-call
          'if (fn [test yes no] (str "(" (expr test) " ? " (expr yes) " : " (expr no) ")"))
@@ -356,7 +348,10 @@
             (case op
               :decl (cons (nested (list 'decl value)) body)
               :when [(nested (list* 'when value body))]
-              :while (let [test (list 'clo/prefix (:negation *dialect* "!") value)]
+              :while (let [head (some (fn [[head options]] (when (= :not (:logical options)) head))
+                                       (:operators *dialect*))
+                           _ (require-form head "A loop guard requires logical negation" *form*)
+                           test (list (symbol head) value)]
                        (cons (nested (list 'when test '(break))) body)))))
       :else [(nested (list* (first *form*) (vec tail) forms))])))
 

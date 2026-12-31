@@ -177,27 +177,21 @@
          (when (seq init) (str " " (expr (second init)))))))
 
 (defn infix [op a b] (str (expr a) " " op " " (expr b)))
-(defn binary [op a b] (str "(" (infix op a b) ")"))
 
 (def expressions
   (merge
-    (into {} (for [[op token] '{| "|" & "&" << "<<"}]
-               [op (partial binary token)]))
     (into {} (for [[op token] '{set! "=" += "+=" -= "-=" *= "*=" div! "/=" bit-and! "&="}]
                ;; Statements use bare assignments; infix operands need grouping.
                [op (with-meta (partial infix token) {:clo/raw-expression true})]))
     {'clo/infix common/infix-call
      'clo/prefix common/prefix-call
-     (symbol "^") (partial binary "^")
      'for query
      'str (fn [& parts]
             (if (seq parts) (str "string.Concat(new object[] { " (comma (map expr parts)) " })") "\"\""))
      '-> (common/expressions '->)
-     (symbol "~") #(str "(~" (expr %) ")")
      'cs/inc #(str (expr %) "++")
      'cs/pre-inc #(str "++" (expr %))
      'if #(str "(" (expr %1) " ? " (expr %2) " : " (expr %3) ")")
-     '?? (common/binary "??")
      'get #(access %1 [%2])
      'get-in access
      'call (fn [x step & args] (str (access x [step]) (args-text args)))
@@ -334,7 +328,6 @@
 {:id :cs
  :type-arguments {'new #{0} 'typeof #{0} 'as #{1} 'is #{1}
                  'cs/array #{0} ['cs/array-of 2] #{0}}
- :left-infix #{"+"}
  :typed? true
  :declaration (fn [_ {:keys [mods] :as b}]
              (check (or (empty? mods) (and (= [:const] mods) (:type b) (:init? b)))

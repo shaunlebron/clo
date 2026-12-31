@@ -20,10 +20,11 @@ bb compile c square.clo
 bb compile langs/swift.clj square.clo
 ```
 
-Each dialect in [langs/](langs/) pairs a Babashka implementation with notes
-and executable examples. For example, [swift.clj](langs/swift.clj) implements
+Each dialect in [langs/](langs/) pairs a Babashka implementation with notes,
+operator declarations and executable examples. For example, [swift.clj](langs/swift.clj) implements
 the forms in [swift.md](langs/swift.md). Existing commands that pass a `.md`
-path load the sibling `.clj` file.
+path load the sibling `.clj` file. All entry points also read its native
+operator declaration from the Markdown guide.
 
 | Family | Dialects and output IDs |
 | --- | --- |
@@ -108,7 +109,8 @@ even for a single target. For example, use `nil [null]` in Kotlin and
 ```
 
 Fragments and `ns` modules have no substitution table, so use the target
-spellings directly. Module settings such as `:auto-arg-labels? false`
+spellings directly. Native operator calls are available without rows;
+see [operator declarations](langs/_common.md#native-operator-declarations). Module settings such as `:auto-arg-labels? false`
 still use Boolean values.
 
 Define `nil?` and `some?` with call rows when you need them. A `nil` row
@@ -119,7 +121,7 @@ test for absence or presence.
 #clo
 {:langs [               :js                      :py]
  :subs  {(nil? x)      [(clo/infix "==" x null)  (is x None)]
-         (some? x)     [(clo/infix "!=" x null)  (py/is-not x None)]
+         (some? x)     [(clo/infix "!=" x null)  (is-not x None)]
          (and a b ...) [(clo/infix "&&" a b ...) (clo/infix "and" a b ...)]}}
 
 (defn just-set [previous, current]
@@ -135,7 +137,8 @@ When writing a module by hand or with an LLM, start with **Substitutions**
 near the top of each language guide. Each map suggests replacements for
 one language. Pick just the entries the module uses. Write the values
 directly in the target's syntax, such as `<List Foo>` in Java or `[Foo]`
-in Swift. Clo only reads the substitutions in the module header.
+in Swift. Native operators come from the guide's `edn operators` block. Suggested
+aliases only apply when copied into the module header.
 
 In `:subs`, collect the replacements for each key into a vector in
 `:langs` order. These rows come from [JavaScript](langs/javascript.md#substitutions),
@@ -197,12 +200,16 @@ Only plain-symbol substitutions apply within the type DSL, including
 constructors, callback signatures and generic arguments. For example,
 `real [float]` changes `(* real)` to `(* float)`, while a `(* a b ...)`
 call row leaves that pointer type alone. Array dimensions are value
-expressions, so `(+ n 1)` in `[real (+ n 1)]` can use an operator row.
+expressions, so `(+ n 1)` in `[real (+ n 1)]` uses the native operator
+handler and can also use an explicit call row.
 Language-specific type arguments, such as the type in `is` or `cpp/new`,
 follow the same boundary.
 Dialect maps opt these positions in with `:type-arguments`: sets contain
 zero-based argument offsets, keyed by a call head or `[head arity]` for
 an arity-specific rule.
+
+Native `+`, `-`, `*` and comparisons need no rows. Arity-overloaded subs
+remain available for optional conventions and custom vocabulary.
 
 Keep equality aliases as call rows. `(= a b)` never matches the bare
 initializer marker in `[x = value]`; a symbol row for `=` would.
@@ -217,7 +224,7 @@ The symbol `nil` occupies a column. Only an empty column omits a form.
 
 A call pattern binds distinct names and uses each argument once in
 order. Calls with arguments cannot be omitted.
-For example, `(str/= a b)` can map to `[(clo/infix "==" a b) (call a .equals b)]`.
+For example, `(str/= a b)` can map to `[(== a b) (call a .equals b)]`.
 Qualify keyword keys. Symbol keys and call heads may be bare or qualified.
 Replacements do not trigger further substitutions. Write the final
 spelling in each column, even if another row already supplies it.

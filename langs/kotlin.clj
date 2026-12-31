@@ -116,18 +116,14 @@
        (common/braces (syntax/lines #(member 'defobject %) members))))
 
 (def expressions
-  (merge (dissoc common/expressions '& '| '<< '>> (symbol "^"))
+  (merge common/expressions
     {'call method-call
      'fn lambda
      'object object-expression
      'as #(str "(" (expr %1) " as " (type-name %2) ")")
      'str (fn [& parts] (common/string-template #(str "${" (expr %) "}") parts))
      'if (fn [test yes no] (str "(if (" (expr test) ") " (expr yes) " else " (expr no) ")"))
-     'is #(str "(" (expr %1) " is " (type-name %2) ")")
-     (symbol "?:") (common/binary "?:")
-     'bit-and (common/binary "and") 'bit-or (common/binary "or")
-     'bit-xor (common/binary "xor") 'bit-shift-left (common/binary "shl")
-     'bit-shift-right (common/binary "shr")}))
+     'is #(str "(" (expr %1) " is " (type-name %2) ")")}))
 
 (defn body [forms]
   (if (seq forms) (common/block forms) "{}"))

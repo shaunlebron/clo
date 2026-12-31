@@ -7,37 +7,61 @@ extension, such as `Example.clo`.
 
 ## Table of Contents
 
+- [Native operators](#native-operators)
 - [Substitutions](#substitutions)
 - [Properties and functions](#properties-and-functions)
 - [Classes and interfaces](#classes-and-interfaces)
 - [Constructors and callbacks](#constructors-and-callbacks)
 - [Branches and iteration](#branches-and-iteration)
 
+## Native operators
+
+This declaration is the source of truth for native callable operators.
+See the [operator declaration format](_common.md#native-operator-declarations).
+
+```edn operators
+{"!"   {:prefix true :logical :not}
+ "+"   {:prefix true :infix :chain :associativity :left}
+ "-"   {:prefix true :infix :chain :associativity :left}
+ "*"   {:infix :chain :associativity :left}
+ "/"   {:infix :chain :associativity :left}
+ "%"   {:infix 2}
+ "=="  {:infix 2 :condition true}
+ "!="  {:infix 2 :condition true}
+ "<"   {:infix 2 :condition true}
+ "<="  {:infix 2 :condition true}
+ ">"   {:infix 2 :condition true}
+ ">="  {:infix 2 :condition true}
+ "&&"  {:infix :chain :associativity :left :condition true :logical :and}
+ "||"  {:infix :chain :associativity :left :condition true :logical :or}
+ "===" {:infix 2}
+ "!==" {:infix 2}
+ "and" {:infix 2}
+ "or"  {:infix 2}
+ "xor" {:infix 2}
+ "shl" {:infix 2}
+ "shr" {:infix 2}
+ "?:"  {:infix 2}}
+```
+
 ## Substitutions
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:kt` as needed.
 
-Arithmetic, comparisons and logical operations use explicit call rows.
-Copy the rows the module needs; fragments use the primitives directly.
+Native operators above are callable without substitution rows. Optional
+aliases use explicit rows; replacement bodies use final native spellings.
 
 ```clojure
-{(not a)       (clo/prefix "!" a)
- (+ a b ...)   (clo/infix "+" a b ...)
- (- a)         (clo/prefix "-" a)
- (- a b ...)   (clo/infix "-" a b ...)
- (* a b ...)   (clo/infix "*" a b ...)
- (/ a b ...)   (clo/infix "/" a b ...)
- (% a b)       (clo/infix "%" a b)
- (= a b)       (clo/infix "==" a b)
- (not= a b)    (clo/infix "!=" a b)
- (< a b)       (clo/infix "<" a b)
- (<= a b)      (clo/infix "<=" a b)
- (> a b)       (clo/infix ">" a b)
- (>= a b)      (clo/infix ">=" a b)
- (=== a b)     (clo/infix "===" a b)
- (!== a b)     (clo/infix "!==" a b)
- (and a b ...) (clo/infix "&&" a b ...)
- (or a b ...)  (clo/infix "||" a b ...)}
+{(not a)               (! a)
+ (= a b)               (== a b)
+ (not= a b)            (!= a b)
+ (and a b ...)         (&& a b ...)
+ (or a b ...)          (|| a b ...)
+ (bit-and a b)         (and a b)
+ (bit-or a b)          (or a b)
+ (bit-xor a b)         (xor a b)
+ (bit-shift-left a b)  (shl a b)
+ (bit-shift-right a b) (shr a b)}
 ```
 
 ```clojure
@@ -51,22 +75,23 @@ Copy the rows the module needs; fragments use the primitives directly.
 Use `null` for nullable values. The collection rows below assume
 arrays or lists. `first` requires a nonempty collection.
 
-Keep `bit-and`, `bit-or`, `bit-xor`, `bit-shift-left` and `bit-shift-right`
-for Kotlin's infix `and`, `or`, `xor`, `shl` and `shr`. They form one
-bitwise vocabulary. The suggested logical rows above emit `&&` and `||`;
-`clo/infix "and"` and `clo/infix "or"` emit Kotlin bitwise operations.
-Use `%` directly for Kotlin's remainder operator.
+Kotlin's native `and`, `or`, `xor`, `shl` and `shr` calls are bitwise.
+Use `&&` and `||` for logical operations. The optional `and`/`or` logical
+rows above override those native call heads within the module. If a module
+uses those aliases, use the `bit-and`/`bit-or` rows for bitwise calls; their
+replacement bodies resolve directly to native handlers without another
+substitution pass.
 
 ```clojure
-{(inc x)    (clo/infix "+" x 1)
- (dec x)    (clo/infix "-" x 1)
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
  (min ...)  (minOf ...)
  (max ...)  (maxOf ...)
- (zero? x)  (clo/infix "==" x 0)
- (pos? x)   (clo/infix ">" x 0)
- (neg? x)   (clo/infix "<" x 0)
- (nil? x)   (clo/infix "==" x null)
- (some? x)  (clo/infix "!=" x null)
+ (zero? x)  (== x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
+ (nil? x)   (== x null)
+ (some? x)  (!= x null)
  (count xs) (get xs .size)
  (first xs) (get xs 0)}
 ```
@@ -164,7 +189,7 @@ Use `str` to insert an expression into text.
 
 ```clojure input expression
 ;; input expression
-(str "Total: " (clo/infix "+" x y))
+(str "Total: " (+ x y))
 ```
 
 ```kotlin output
@@ -177,7 +202,7 @@ a stable binding in the branch.
 
 ```clojure input expression
 ;; input expression
-(clo/infix "&&" (clo/infix "==" previous null) (clo/infix "!=" current null))
+(&& (== previous null) (!= current null))
 ```
 ```kotlin output
 // output
@@ -298,7 +323,7 @@ loop, omit Java's trailing `break`.
 ```clojure input statement
 ;; input statement
 (doseq [n values
-        :decl [r = (clo/infix "%" n 4)]]
+        :decl [r = (% n 4)]]
   (case r
     0, 2 (even n)
     (odd n)))

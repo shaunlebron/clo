@@ -57,7 +57,11 @@
            "Expected a shader interface type" *form*)))
 
 (defn flag-condition [test]
-  (if (and (seq? test) (= 'clo/infix (first test)) (= ">=" (second test))) (expr test) (c/flag-condition test)))
+  (if (and (seq? test)
+           (or (= '>= (first test))
+               (and (= 'clo/infix (first test)) (= ">=" (second test)))))
+    (expr test)
+    (c/flag-condition test)))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Discard

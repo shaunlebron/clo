@@ -153,8 +153,6 @@
              (check (= marker :clo/type) "Expected cast value : Type" *form*)
              (str "((" (type-name t) ") " (expr x) ")"))
      'instanceof (fn [x t] (str "(" (expr x) " instanceof " (type-name t) ")"))
-     '>>> (common/binary ">>>")
-     (symbol "~") #(str "(~" (expr %) ")")
      'java/inc #(str (expr %) "++")
      'java/dec #(str (expr %) "--")}))
 

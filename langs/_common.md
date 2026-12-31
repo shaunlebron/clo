@@ -9,6 +9,7 @@ C and Swift share calls, member selection and operators. These examples use C.
 - [Grouped names](#grouped-names)
 - [Names and calls](#names-and-calls)
 - [Conditions and operators](#conditions-and-operators)
+  - [Native operator declarations](#native-operator-declarations)
   - [Prefix and infix emission](#prefix-and-infix-emission)
 - [Simple function bodies](#simple-function-bodies)
 - [Assignments and loops](#assignments-and-loops)
@@ -115,20 +116,47 @@ camera.faces[i].width
 
 ## Conditions and operators
 
-Arithmetic, equality, comparisons and logical operations use suggested call
-rows in each language guide. For example, `(% a b)` can map to
-`(clo/infix "%" a b)` and `(- a)` to `(clo/prefix "-" a)`. Copy the
-rows a module uses into its header. Fragments use the primitives directly.
-Replacement bodies also use final primitive forms.
+Native arithmetic, comparisons, logical and bitwise operators are declared
+in each programming language's guide. They are callable directly, including
+in fragments: `(+ a b)`, `(- a)` and `(% a b)` need no module rows.
+Portable aliases such as `=` and C-style logical `and` remain optional subs.
 
-The selected token retains the target's numeric and sign rules. For example,
-`(clo/infix "%" -5 2)` is `-1` in C, Swift and JavaScript, and `1` in
-Python and Lua. Division follows the operand types. These rows do not
-provide portable arithmetic contracts.
+Operators retain the target's numeric, sign and evaluation rules. For
+example, `(% -5 2)` is `-1` in C, Swift and JavaScript, and `1` in Python
+and Lua. Division follows operand types. Python supports native comparison
+chains; most targets keep binary comparisons. Lua's `^` is exponentiation,
+while the targets with native XOR use it for XOR. It is not metadata.
 
-Bitwise `&`, `|`, `<<`, `>>` and `^` retain their existing dialect handlers.
-Java also supports `>>>`; native C-family code, Java and C# use `~` for
-complement. Kotlin keeps its named bitwise forms. The caret is not metadata.
+### Native operator declarations
+
+One `edn operators` fence in each language guide supplies the operator map.
+String keys name callable heads, including punctuation such as `^`.
+The compiler reads the data when loading the sibling dialect and derives
+handlers from it. Operators do not inherit through Clojure handler maps;
+each target declares its own set. Ordinary suggested-substitution fences
+are documentation, not automatically installed aliases.
+
+```edn
+{"+"  {:prefix true :infix :chain :associativity :left}
+ "-"  {:prefix true :infix :chain :associativity :left}
+ "==" {:infix 2 :condition true}}
+```
+
+- `:prefix true` accepts exactly one operand.
+- `:infix 2` accepts exactly two; `:infix :chain` accepts two or more.
+- `:associativity` records native `:left`, `:right` or Python `:comparison` chains.
+- `:token` supplies the emitted spelling when the callable head differs,
+  such as `is-not` for `is not` or `lua/len` for `#`.
+- `:grouping :left` preserves explicit left nesting, as in C# addition.
+- `:signed-operands true` groups signed literals for exponentiation.
+- `:condition true` lets C-family condition emitters use the operator's
+  existing parentheses. `:logical` identifies `:not`, `:and` and `:or` for
+  loop guards and build conditions.
+
+Empty maps explicitly opt out. Duplicate blocks, malformed data, unknown
+options and conflicts with grammar handlers fail when the dialect loads.
+Assignments, casts, increments and type-consuming operators keep dedicated
+language handlers. The target compiler checks operand types and legality.
 
 ### Prefix and infix emission
 
@@ -140,7 +168,7 @@ short-circuiting follows the selected target operator.
 
 ```clojure input expression
 ;; input expression
-(clo/infix "&&" ready enabled)
+(&& ready enabled)
 ```
 
 ```c output
@@ -153,11 +181,12 @@ attaches directly to its operand; a word operator gets a space. Both
 primitives parenthesize their result and group bare assignment operands.
 Prefix emission also separates adjacent signs, as in `(-(-2))`.
 C# preserves its existing left-nested grouping for addition chains.
-The target compiler checks operator availability and operand types.
+These primitives also accept literal operator spellings not registered in
+the declaration; the target compiler checks them.
 
 ```clojure input expression
 ;; input expression
-(clo/prefix "-" (next-value))
+(- (next-value))
 ```
 
 ```c output
@@ -165,7 +194,7 @@ The target compiler checks operator availability and operand types.
 (-next_value())
 ```
 
-Markdown supplies no implicit definitions. Type constructors such as
+Native callables come only from the operator declaration. Type constructors such as
 `(* real)` and `(> real const *)` only receive plain-symbol substitutions;
 call patterns apply in expression positions, including array dimensions.
 Assignment, casts and type tests retain dedicated grammar handlers.

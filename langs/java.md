@@ -8,6 +8,7 @@ For a fragment without `ns`, run `bb compile java fragment.java.clo`.
 
 ## Table of Contents
 
+- [Native operators](#native-operators)
 - [Substitutions](#substitutions)
 - [Annotations and types](#annotations-and-types)
 - [Expressions and callbacks](#expressions-and-callbacks)
@@ -15,29 +16,48 @@ For a fragment without `ns`, run `bb compile java fragment.java.clo`.
 - [Classes and interfaces](#classes-and-interfaces)
 - [Packages and imports](#packages-and-imports)
 
+## Native operators
+
+This declaration is the source of truth for native callable operators.
+See the [operator declaration format](_common.md#native-operator-declarations).
+
+```edn operators
+{"!"   {:prefix true :logical :not}
+ "+"   {:prefix true :infix :chain :associativity :left}
+ "-"   {:prefix true :infix :chain :associativity :left}
+ "*"   {:infix :chain :associativity :left}
+ "/"   {:infix :chain :associativity :left}
+ "%"   {:infix 2}
+ "=="  {:infix 2 :condition true}
+ "!="  {:infix 2 :condition true}
+ "<"   {:infix 2 :condition true}
+ "<="  {:infix 2 :condition true}
+ ">"   {:infix 2 :condition true}
+ ">="  {:infix 2 :condition true}
+ "&&"  {:infix :chain :associativity :left :condition true :logical :and}
+ "||"  {:infix :chain :associativity :left :condition true :logical :or}
+ "&"   {:infix 2}
+ "|"   {:infix 2}
+ "<<"  {:infix 2}
+ ">>"  {:infix 2}
+ "^"   {:infix 2}
+ "~"   {:prefix true}
+ ">>>" {:infix 2}}
+```
+
 ## Substitutions
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:java` as needed.
 
-Arithmetic, comparisons and logical operations use explicit call rows.
-Copy the rows the module needs; fragments use the primitives directly.
+Native operators above are callable without substitution rows. Optional
+aliases use explicit rows; replacement bodies use final native spellings.
 
 ```clojure
-{(not a)       (clo/prefix "!" a)
- (+ a b ...)   (clo/infix "+" a b ...)
- (- a)         (clo/prefix "-" a)
- (- a b ...)   (clo/infix "-" a b ...)
- (* a b ...)   (clo/infix "*" a b ...)
- (/ a b ...)   (clo/infix "/" a b ...)
- (% a b)       (clo/infix "%" a b)
- (= a b)       (clo/infix "==" a b)
- (not= a b)    (clo/infix "!=" a b)
- (< a b)       (clo/infix "<" a b)
- (<= a b)      (clo/infix "<=" a b)
- (> a b)       (clo/infix ">" a b)
- (>= a b)      (clo/infix ">=" a b)
- (and a b ...) (clo/infix "&&" a b ...)
- (or a b ...)  (clo/infix "||" a b ...)}
+{(not a)       (! a)
+ (= a b)       (== a b)
+ (not= a b)    (!= a b)
+ (and a b ...) (&& a b ...)
+ (or a b ...)  (|| a b ...)}
 ```
 
 ```clojure
@@ -52,15 +72,15 @@ Test references against `null`. The collection rows below assume
 arrays. `first` requires a nonempty array.
 
 ```clojure
-{(inc x)    (clo/infix "+" x 1)
- (dec x)    (clo/infix "-" x 1)
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
  (min a b)  (Math.min a b)
  (max a b)  (Math.max a b)
- (zero? x)  (clo/infix "==" x 0)
- (pos? x)   (clo/infix ">" x 0)
- (neg? x)   (clo/infix "<" x 0)
- (nil? x)   (clo/infix "==" x null)
- (some? x)  (clo/infix "!=" x null)
+ (zero? x)  (== x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
+ (nil? x)   (== x null)
+ (some? x)  (!= x null)
  (count xs) (get xs .length)
  (first xs) (get xs 0)}
 ```
@@ -174,7 +194,7 @@ Compare references directly with `null`.
 
 ```clojure input expression
 ;; input expression
-(clo/infix "&&" (clo/infix "==" previous null) (clo/infix "!=" current null))
+(&& (== previous null) (!= current null))
 ```
 ```java output
 // output
@@ -191,7 +211,7 @@ marks an omitted clause.
 
 ```clojure input statement
 ;; input statement
-(doseq [item: String, items :when (clo/infix "!=" item null)]
+(doseq [item: String, items :when (!= item null)]
   (sink.accept item))
 ```
 

@@ -7,39 +7,50 @@ default. Use `| global` for callbacks the host looks up by name.
 
 ## Table of Contents
 
+- [Native operators](#native-operators)
 - [Substitutions](#substitutions)
 - [Tables and methods](#tables-and-methods)
 - [Patterns](#patterns)
 - [Functions and callbacks](#functions-and-callbacks)
 - [Iteration](#iteration)
 
+## Native operators
+
+This declaration is the source of truth for native callable operators.
+See the [operator declaration format](_common.md#native-operator-declarations).
+
+```edn operators
+{"not"     {:prefix true :logical :not}
+ "+"       {:infix :chain :associativity :left}
+ "-"       {:prefix true :infix :chain :associativity :left}
+ "*"       {:infix :chain :associativity :left}
+ "/"       {:infix :chain :associativity :left}
+ "%"       {:infix 2}
+ "=="      {:infix 2 :condition true}
+ "~="      {:infix 2 :condition true}
+ "<"       {:infix 2 :condition true}
+ "<="      {:infix 2 :condition true}
+ ">"       {:infix 2 :condition true}
+ ">="      {:infix 2 :condition true}
+ "and"     {:infix :chain :associativity :left :condition true :logical :and}
+ "or"      {:infix :chain :associativity :left :condition true :logical :or}
+ "^"       {:infix :chain :associativity :right :signed-operands true}
+ "lua/len" {:prefix true :token "#"}}
+```
+
 ## Substitutions
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:lua` as needed.
 
-Arithmetic, comparisons and logical operations use explicit call rows.
-Copy the rows the module needs; fragments use the primitives directly.
+Native operators above are callable without substitution rows. Optional
+aliases use explicit rows; replacement bodies use final native spellings.
 
 ```clojure
-{(not a)       (clo/prefix "not" a)
- (+ a b ...)   (clo/infix "+" a b ...)
- (- a)         (clo/prefix "-" a)
- (- a b ...)   (clo/infix "-" a b ...)
- (* a b ...)   (clo/infix "*" a b ...)
- (^ a b ...)   (clo/infix "^" a b ...)
- (/ a b ...)   (clo/infix "/" a b ...)
- (% a b)       (clo/infix "%" a b)
- (= a b)       (clo/infix "==" a b)
- (not= a b)    (clo/infix "~=" a b)
- (< a b)       (clo/infix "<" a b)
- (<= a b)      (clo/infix "<=" a b)
- (> a b)       (clo/infix ">" a b)
- (>= a b)      (clo/infix ">=" a b)
- (and a b ...) (clo/infix "and" a b ...)
- (or a b ...)  (clo/infix "or" a b ...)}
+{(= a b)    (== a b)
+ (not= a b) (~= a b)}
 ```
 
-The `^` row emits [native exponentiation](https://www.lua.org/manual/5.4/manual.html#3.4.1).
+The `^` call emits [native exponentiation](https://www.lua.org/manual/5.4/manual.html#3.4.1).
 Chains associate to the right: `(^ 2 3 2)` is `512`. Nest the left
 call to compute `64`: `(^ (^ 2 3) 2)`. Negative bases remain
 grouped, so `(^ -2 2)` is `4`.
@@ -55,15 +66,15 @@ For sequences, `lua/len` emits Lua's `#` operator. Use it on dense,
 one-based tables. Missing keys read as `nil`.
 
 ```clojure
-{(inc x)    (clo/infix "+" x 1)
- (dec x)    (clo/infix "-" x 1)
+{(inc x)    (+ x 1)
+ (dec x)    (- x 1)
  (min ...)  (math.min ...)
  (max ...)  (math.max ...)
- (zero? x)  (clo/infix "==" x 0)
- (pos? x)   (clo/infix ">" x 0)
- (neg? x)   (clo/infix "<" x 0)
- (nil? x)   (clo/infix "==" x nil)
- (some? x)  (clo/infix "~=" x nil)
+ (zero? x)  (== x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
+ (nil? x)   (== x nil)
+ (some? x)  (~= x nil)
  (count xs) (lua/len xs)
  (first xs) (get xs 1)}
 ```
@@ -72,8 +83,8 @@ The last argument to `string.find` makes the search literal. Lua's case
 conversion works on bytes and follows the current locale.
 
 ```clojure
-{(str/starts-with? s prefix) (clo/infix "==" (string.find s prefix 1 true) 1)
- (str/includes? s part)      (clo/infix "~=" (string.find s part 1 true) nil)
+{(str/starts-with? s prefix) (== (string.find s prefix 1 true) 1)
+ (str/includes? s part)      (~= (string.find s part 1 true) nil)
  (str/upper-case s)          (string.upper s)
  (str/lower-case s)          (string.lower s)}
 ```
@@ -108,7 +119,7 @@ camera:Apply(camera.pitch)
 
 ```clojure input expression
 ;; input expression
-(str "Total: " (clo/infix "+" x y))
+(str "Total: " (+ x y))
 ```
 
 ```lua output
@@ -120,7 +131,7 @@ Compare a field with `nil` to distinguish a missing field from one set to `false
 
 ```clojure input expression
 ;; input expression
-(clo/infix "and" (clo/infix "==" previous nil) (clo/infix "~=" current nil))
+(and (== previous nil) (~= current nil))
 ```
 ```lua output
 -- output
@@ -195,7 +206,7 @@ local a, b = pair()
 (defn check-swim | global []
   (decl [start | local = (os.clock)])
   (fn []
-    (if (clo/infix "<" (clo/infix "-" (os.clock) start) 2) 1 6)))
+    (if (< (- (os.clock) start) 2) 1 6)))
 ```
 ```lua output
 -- output
@@ -248,7 +259,7 @@ binding. A vector captures results from an explicit iterator such as
 
 ```clojure input
 ;; input
-(doseq [[index angle] (ipairs angles) :when (clo/infix ">" angle 0)]
+(doseq [[index angle] (ipairs angles) :when (> angle 0)]
   (print index angle))
 ```
 ```lua output

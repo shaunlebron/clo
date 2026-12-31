@@ -7,6 +7,7 @@ the function name. The compiler adds no runtime imports.
 
 ## Table of Contents
 
+- [Native operators](#native-operators)
 - [Substitutions](#substitutions)
 - [Modules and callbacks](#modules-and-callbacks)
 - [Objects and destructuring](#objects-and-destructuring)
@@ -14,34 +15,49 @@ the function name. The compiler adds no runtime imports.
 - [Browser interop](#browser-interop)
 - [Loops and statements](#loops-and-statements)
 
+## Native operators
+
+This declaration is the source of truth for native callable operators.
+See the [operator declaration format](_common.md#native-operator-declarations).
+
+```edn operators
+{"!"   {:prefix true :logical :not}
+ "+"   {:prefix true :infix :chain :associativity :left}
+ "-"   {:prefix true :infix :chain :associativity :left}
+ "*"   {:infix :chain :associativity :left}
+ "/"   {:infix :chain :associativity :left}
+ "%"   {:infix 2}
+ "=="  {:infix 2 :condition true}
+ "!="  {:infix 2 :condition true}
+ "<"   {:infix 2 :condition true}
+ "<="  {:infix 2 :condition true}
+ ">"   {:infix 2 :condition true}
+ ">="  {:infix 2 :condition true}
+ "&&"  {:infix :chain :associativity :left :condition true :logical :and}
+ "||"  {:infix :chain :associativity :left :condition true :logical :or}
+ "===" {:infix 2}
+ "!==" {:infix 2}
+ "**"  {:infix :chain :associativity :right :signed-operands true}
+ "&"   {:infix 2}
+ "|"   {:infix 2}
+ "<<"  {:infix 2}
+ ">>"  {:infix 2}
+ "^"   {:infix 2}}
+```
+
 ## Substitutions
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:js` as needed.
 
-Arithmetic, comparisons and logical operations use explicit call rows.
-Copy the rows the module needs; fragments use the primitives directly.
+Native operators above are callable without substitution rows. Optional
+aliases use explicit rows; replacement bodies use final native spellings.
 
 ```clojure
-{(not a)       (clo/prefix "!" a)
- (+ a b ...)   (clo/infix "+" a b ...)
- (- a)         (clo/prefix "-" a)
- (- a b ...)   (clo/infix "-" a b ...)
- (* a b ...)   (clo/infix "*" a b ...)
- (** a b ...)  (clo/infix "**" a b ...)
- (/ a b ...)   (clo/infix "/" a b ...)
- (% a b)       (clo/infix "%" a b)
- (= a b)       (clo/infix "===" a b)
- (not= a b)    (clo/infix "!==" a b)
- (< a b)       (clo/infix "<" a b)
- (<= a b)      (clo/infix "<=" a b)
- (> a b)       (clo/infix ">" a b)
- (>= a b)      (clo/infix ">=" a b)
- (== a b)      (clo/infix "==" a b)
- (!= a b)      (clo/infix "!=" a b)
- (=== a b)     (clo/infix "===" a b)
- (!== a b)     (clo/infix "!==" a b)
- (and a b ...) (clo/infix "&&" a b ...)
- (or a b ...)  (clo/infix "||" a b ...)}
+{(not a)       (! a)
+ (= a b)       (=== a b)
+ (not= a b)    (!== a b)
+ (and a b ...) (&& a b ...)
+ (or a b ...)  (|| a b ...)}
 ```
 
 The `**` row emits [native exponentiation](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Exponentiation).
@@ -68,17 +84,17 @@ forms shown in the replacements directly. Replacement bodies also use
 these final spellings.
 
 ```clojure
-{(= a b)    (clo/infix "===" a b)
- (not= a b) (clo/infix "!==" a b)
- (inc x)    (clo/infix "+" x 1)
- (dec x)    (clo/infix "-" x 1)
+{(= a b)    (=== a b)
+ (not= a b) (!== a b)
+ (inc x)    (+ x 1)
+ (dec x)    (- x 1)
  (min ...)  (Math.min ...)
  (max ...)  (Math.max ...)
- (zero? x)  (clo/infix "==" x 0)
- (pos? x)   (clo/infix ">" x 0)
- (neg? x)   (clo/infix "<" x 0)
- (nil? x)   (clo/infix "==" x null)
- (some? x)  (clo/infix "!=" x null)
+ (zero? x)  (== x 0)
+ (pos? x)   (> x 0)
+ (neg? x)   (< x 0)
+ (nil? x)   (== x null)
+ (some? x)  (!= x null)
  (count xs) (get xs .length)
  (first xs) (get xs 0)}
 ```
@@ -205,7 +221,7 @@ property compares loosely equal to `null` because its value is `undefined`.
 
 ```clojure input expression
 ;; input expression
-(clo/infix "&&" (clo/infix "==" previous null) (clo/infix "!=" current null))
+(&& (== previous null) (!= current null))
 ```
 ```javascript output
 // output
@@ -222,7 +238,7 @@ An assignment can supply a value, as in `(clo/infix "||" cache.item (set! cache.
 ;; input
 (defn pixels | export async [url]
   (decl [response | const = (await (fetch url))])
-  (when (clo/prefix "!" response.ok) (throw (new Error "capture failed")))
+  (when (! response.ok) (throw (new Error "capture failed")))
   (new Uint8Array (await (response.arrayBuffer))))
 ```
 ```javascript output
@@ -242,8 +258,8 @@ Give each declaration its own keyword. A parameter default uses `=`.
 ;; input
 (defn sum [xs, n = 0]
   (doseq [x xs]
-    (decl [y | const = (clo/infix "+" x 1)])
-    (set! n (clo/infix "+" n y)))
+    (decl [y | const = (+ x 1)])
+    (set! n (+ n y)))
   n)
 ```
 
