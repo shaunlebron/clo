@@ -2821,7 +2821,9 @@ int main(void) {
     (assert (= "(x is not None)" (emit :py "(clo/infix \"is not\" x None)")))
     (assert (= "(a .. b)" (emit :lua "(clo/infix \"..\" a b)")))
     (assert (= "((a = b) * c)" (emit :cs "(clo/infix \"*\" (set! a b) c)")))
-    (assert (= "((-2) ** 2)" (emit :py "(clo/infix \"**\" -2 2)")))
+    (doseq [[kind op] [[:js "**"] [:py "**"] [:lua "^"]]]
+      (assert (= (str "((-2) " op " 2)")
+                 (emit kind (str "(clo/infix \"" op "\" -2 2)"))) kind))
     (doseq [bad ["(clo/infix op a b)" "(clo/infix \"\" a b)"
                  "(clo/infix \" + \" a b)" "(clo/infix \"+; run()\" a b)"
                  "(clo/infix \"+\")" "(clo/infix \"+\" a)"]]

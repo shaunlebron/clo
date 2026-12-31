@@ -141,7 +141,9 @@
 
 (defn tables [languages langs text]
   (when text
-    (let [key-reader {:readers {:token (fn [s _] (edn/read-string s))}}
+    ;; Read caret as an operator symbol rather than EDN metadata.
+    (let [key-reader {:readers {:symbol-pattern #"\^"
+                               :token (fn [s _] (edn/read-string s))}}
           rules (reader/with-reader (assoc languages ::key key-reader) text nil
                   (fn [next-token form _] (read-rules next-token form langs)))]
       (into {} (for [[i lang] (map-indexed vector langs)]

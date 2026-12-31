@@ -27,6 +27,7 @@ Copy the rows the module needs; fragments use the primitives directly.
  (- a)         (clo/prefix "-" a)
  (- a b ...)   (clo/infix "-" a b ...)
  (* a b ...)   (clo/infix "*" a b ...)
+ (** a b ...)  (clo/infix "**" a b ...)
  (/ a b ...)   (clo/infix "/" a b ...)
  (% a b)       (clo/infix "%" a b)
  (= a b)       (clo/infix "===" a b)
@@ -42,6 +43,11 @@ Copy the rows the module needs; fragments use the primitives directly.
  (and a b ...) (clo/infix "&&" a b ...)
  (or a b ...)  (clo/infix "||" a b ...)}
 ```
+
+The `**` row emits [native exponentiation](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Exponentiation).
+Chains associate to the right: `(** 2 3 2)` is `512`. Nest the left
+call to compute `64`: `(** (** 2 3) 2)`. Negative bases remain
+grouped, so `(** -2 2)` is `4`.
 
 ```clojure
 {nil      null

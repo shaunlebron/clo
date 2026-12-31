@@ -203,3 +203,23 @@ Compiler checks cover overload precedence/rejection, type and value
 boundaries, initializer markers, grouping and malformed primitives.
 JS/Lua/Python execution checks verify both subtraction arities with
 single evaluation in source order, alongside logical short-circuiting.
+
+## Native exponentiation and comparison chains
+
+The JavaScript and Python guides suggest `(** a b ...)` rows using `**`;
+Lua suggests `(^ a b ...)` using `^`. Chains retain native right
+associativity. Signed bases are grouped, so `(** -2 2)` produces `4`.
+Substitution keys now read caret as a symbol, allowing Lua's explicit
+row without adding an implicit operator handler or restoring metadata.
+
+Python's ordered-comparison rows accept two or more operands. They emit
+native chains such as `(a < b < c)`, preserving single evaluation of the
+middle operand and short-circuiting. Other targets retain binary rows.
+
+Execution tests cover exponent chains, explicit left grouping, negative
+bases/exponents, threading, operand order and single evaluation in all
+three interpreters. Python tests cover all four ordered comparisons,
+comparison chains with side effects and skipped trailing operands.
+
+`bb check` passes. All 1,395 generated project outputs remain byte-identical;
+comparison artifacts are under `/tmp/clo-builtin-audit-6`.

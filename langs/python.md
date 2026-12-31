@@ -25,17 +25,27 @@ Copy the rows the module needs; fragments use the primitives directly.
  (- a)         (clo/prefix "-" a)
  (- a b ...)   (clo/infix "-" a b ...)
  (* a b ...)   (clo/infix "*" a b ...)
+ (** a b ...)  (clo/infix "**" a b ...)
  (/ a b ...)   (clo/infix "/" a b ...)
  (% a b)       (clo/infix "%" a b)
  (= a b)       (clo/infix "==" a b)
  (not= a b)    (clo/infix "!=" a b)
- (< a b)       (clo/infix "<" a b)
- (<= a b)      (clo/infix "<=" a b)
- (> a b)       (clo/infix ">" a b)
- (>= a b)      (clo/infix ">=" a b)
+ (< a b ...)   (clo/infix "<" a b ...)
+ (<= a b ...)  (clo/infix "<=" a b ...)
+ (> a b ...)   (clo/infix ">" a b ...)
+ (>= a b ...)  (clo/infix ">=" a b ...)
  (and a b ...) (clo/infix "and" a b ...)
  (or a b ...)  (clo/infix "or" a b ...)}
 ```
+
+The `**` row emits [native exponentiation](https://docs.python.org/3/reference/expressions.html#the-power-operator).
+Chains associate to the right: `(** 2 3 2)` is `512`. Nest the left
+call to compute `64`: `(** (** 2 3) 2)`. Negative bases remain
+grouped, so `(** -2 2)` is `4`.
+
+The `<`, `<=`, `>` and `>=` rows accept [native comparison chains](https://docs.python.org/3/reference/expressions.html#comparisons).
+For example, `(< a b c)` emits `(a < b < c)`. Python evaluates `b` once
+and skips the last operand if the first comparison fails.
 
 ```clojure
 {nil   None

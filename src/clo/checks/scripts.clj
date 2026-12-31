@@ -312,7 +312,65 @@
     (doseq [kind (keys runtimes)]
       (execute kind (fs/path dest (str "infix." (name kind))) ""))))
 
+(defn exponent-tests [dir]
+  (let [dest (fs/create-dirs (fs/path dir "exponents"))]
+    (doseq [kind (keys runtimes)
+            :let [head (if (= :lua kind) "^" "**")
+                  equal (if (= :js kind) "===" "==")
+                  first-index (if (= :lua kind) 1 0)
+                  power #(str "(" head " " % ")")
+                  verify (fn [value expected]
+                           (str "(verify (clo/infix " (pr-str equal) " " value " " expected "))\n"))
+                  source (fs/file dest (str "power." (name kind) ".clo"))]]
+      (spit source
+        (str "#clo\n{:langs [" kind "]\n :subs {(" head " a b ...) [(clo/infix " (pr-str head) " a b ...)]}}\n"
+             (if (= :js kind)
+               "(defn verify [value] (when (clo/prefix \"!\" value) (throw (new Error \"exponent check failed\"))))\n"
+               "(defn verify [value] (assert value) (return))\n")
+             (verify (power "2 3") 8)
+             (verify (power "2 3 2") 512)
+             (verify (power (str (power "2 3") " 2")) 64)
+             (verify (power "-2 2") 4)
+             (verify (power "2 -3") 0.125)
+             (verify (str "(-> 2 (" head " 3))") 8)
+             "(decl [calls" (when (= :js kind) " | const") " = [0]])\n"
+             "(defn nextValue []\n"
+             "  (set! calls " first-index " (clo/infix \"+\" (get calls " first-index ") 1))\n"
+             "  (get calls " first-index "))\n"
+             (verify (power "(nextValue) (nextValue)") 1)
+             (verify (str "(get calls " first-index ")") 2)))
+      (compiler/compile! source dest #{})
+      (execute kind (fs/path dest (str "power." (name kind))) ""))))
+
+(defn comparison-chain-tests [dir]
+  (let [dest (fs/create-dirs (fs/path dir "comparison-chains"))
+        source (fs/file dest "chains.py.clo")]
+    (spit source
+      "#clo
+       {:langs [:py]
+        :subs {(< a b ...) [(clo/infix \"<\" a b ...)]
+               (<= a b ...) [(clo/infix \"<=\" a b ...)]
+               (> a b ...) [(clo/infix \">\" a b ...)]
+               (>= a b ...) [(clo/infix \">=\" a b ...)]}}
+       (assert (< 1 2 3))
+       (assert (<= 1 1 2))
+       (assert (> 3 2 1))
+       (assert (>= 3 3 2))
+       (decl [calls = [0]])
+       (defn nextValue []
+         (set! calls 0 (clo/infix \"+\" (get calls 0) 1))
+         (get calls 0))
+       (assert (< (nextValue) (nextValue) (nextValue)))
+       (assert (clo/infix \"==\" (get calls 0) 3))
+       (assert (clo/prefix \"not\" (< 3 2 (nextValue))))
+       (assert (clo/infix \"==\" (get calls 0) 3))
+       (assert (-> 0 (< 1 2)))")
+    (compiler/compile! source dest #{})
+    (execute :py (fs/path dest "chains.py") "")))
+
 (defn check! [dir]
+  (exponent-tests dir)
+  (comparison-chain-tests dir)
   (infix-tests dir)
   (result-tests)
   (python-tests)

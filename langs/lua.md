@@ -26,6 +26,7 @@ Copy the rows the module needs; fragments use the primitives directly.
  (- a)         (clo/prefix "-" a)
  (- a b ...)   (clo/infix "-" a b ...)
  (* a b ...)   (clo/infix "*" a b ...)
+ (^ a b ...)   (clo/infix "^" a b ...)
  (/ a b ...)   (clo/infix "/" a b ...)
  (% a b)       (clo/infix "%" a b)
  (= a b)       (clo/infix "==" a b)
@@ -37,6 +38,11 @@ Copy the rows the module needs; fragments use the primitives directly.
  (and a b ...) (clo/infix "and" a b ...)
  (or a b ...)  (clo/infix "or" a b ...)}
 ```
+
+The `^` row emits [native exponentiation](https://www.lua.org/manual/5.4/manual.html#3.4.1).
+Chains associate to the right: `(^ 2 3 2)` is `512`. Nest the left
+call to compute `64`: `(^ (^ 2 3) 2)`. Negative bases remain
+grouped, so `(^ -2 2)` is `4`.
 
 ```clojure
 {nil   nil
