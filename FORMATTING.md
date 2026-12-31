@@ -299,8 +299,14 @@ one value. In this Swift example, only `x` is mutable.
 
 ```clojure
 (decl [x | var = 1,
-       y = 2])
+       y | let = 2])
 ```
+
+Choose binding keywords explicitly in each `decl` group: Swift `let` or
+`var`, Kotlin `val` or `var`, JavaScript `const`, `let` or `var`, and Lua
+`local` or `global`. Clo does not supply these modifiers. Languages with
+ordinary unqualified storage, such as C and Java, need no invented
+mutability modifier. Type inference remains separate from this choice.
 
 Keep field and parameter vectors. Write `[a b c: float]` or
 `[a b c: float | private]`. The same order applies to methods and

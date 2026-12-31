@@ -144,7 +144,7 @@
    (fn [scope {:keys [mods target type init? value]}]
      (check (nil? type) "Unexpected type in declaration" *form*)
      (let [global? (= [:global] mods)]
-       (check (and init? (or (empty? mods) (#{[:local] [:const] [:local :const]} (vec mods))
+       (check (and init? (or (#{[:local] [:local :const]} (vec mods))
                              (and global? (= scope :module))))
               "Expected an initialized Lua binding" *form*)
        (bind (if global? "" "local ") (some #{:const} mods) target value)))

@@ -252,7 +252,10 @@
  :operator-statement common/operator-statement
  :expressions expressions
  :statements statements
- :declaration binding-text
+ :declaration (fn [scope {:keys [mods] :as binding}]
+                (check (= 1 (count (filter #{:val :var} mods)))
+                       "Use val or var on a declaration" *form*)
+                (binding-text scope binding))
  :module {'package #(str "package " (common/variable %))
           'import #(str "import " (common/variable %))
           'decl declaration

@@ -10,27 +10,27 @@
   {:lua
    "(assert (clo/infix \"==\" (clo/infix \"%\" -5 2) 1))
     (defn counter [n]
-      (decl [increment | const = 1])
+      (decl [increment | local const = 1])
       (fn [step] (set! n (clo/infix \"+\" n (clo/infix \"*\" increment step))) n))
     (assert (clo/infix \"==\" (get [7] 1) 7))
-    (decl [n = 0])
+    (decl [n | local = 0])
     (repeat (set! n (clo/infix \"+\" n 1)) :until (clo/infix \">=\" n 2))
     (assert (clo/infix \"==\" n 2))
-    (decl [advance = (counter 0)])
-    (decl [obj = {:value 5 :read (fn [self] self.value)}])
+    (decl [advance | local = (counter 0)])
+    (decl [obj | local = {:value 5 :read (fn [self] self.value)}])
     (assert (clo/infix \"==\" (obj:read) 5))
     (assert (clo/infix \"==\" (call obj :read) 5))
     (assert (clo/infix \"==\" (call obj .read obj) 5))
     (assert (clo/infix \"==\" (get obj :read) obj.read))
     (defn source [] obj)
     (assert (clo/infix \"==\" (clo/-> (source) (call :read)) 5))
-    (decl [pair = (fn [] (10, 20))])
-    (decl [[a b] = (pair)])
+    (decl [pair | local = (fn [] (10, 20))])
+    (decl [[a b] | local = (pair)])
     (assert (clo/infix \"==\" (clo/infix \"+\" a b) 30))
     (defn forward [] (return (pair)))
     (defn swap [flip]
       (decl [[x y] | local = (1, 2)])
-      (decl [[i j] | const = (x, y)])
+      (decl [[i j] | local const = (x, y)])
       (set! [x y] (j, i))
       (if flip (x, y) (return i, j)))
     (set! [a b] (forward))
@@ -39,7 +39,7 @@
     (assert (clo/infix \"and\" (clo/infix \"==\" a 2) (clo/infix \"==\" b 1)))
     (set! [a b] (swap false))
     (assert (clo/infix \"and\" (clo/infix \"==\" a 1) (clo/infix \"==\" b 2)))
-    (decl [chosen = (if true false (error \"eager\"))])
+    (decl [chosen | local = (if true false (error \"eager\"))])
     (assert (clo/infix \"==\" chosen false))
     (doseq [[i value] (ipairs [1 2 3])]
       (assert (clo/infix \"==\" i value))
@@ -178,7 +178,7 @@
        (println "Skipping native execution, missing" runtime)))))
 
 (defn object-tests []
-  (let [source "#?(:js (decl [item | let = {x y z}]) :py (decl [item = {x y}]) :lua (decl [item = {x y}]))"
+  (let [source "#?(:js (decl [item | let = {x y z}]) :py (decl [item = {x y}]) :lua (decl [item | local = {x y}]))"
         emit #(compiler/compile-source (compiler/dialect %1) %2)]
     (assert (= "let item = { x, y, z };\n" (emit :js source)))
     (assert (= "let item = { a: 1, b: 2, \"c\": 3, [key]: 4, value };\n"
@@ -267,7 +267,7 @@
         source "#?(:lua (defn pair [] (x, y)) :py (defn pair [] (x, y)))"]
     (assert (= "local function pair()\n  return x, y\nend\n" (lua source)))
     (assert (= "def pair():\n  return (x, y)\n" (py source)))
-    (assert (= "local a, b = nil, nil\n" (lua "(decl [[a b] = (nil, nil)])")))
+    (assert (= "local a, b = nil, nil\n" (lua "(decl [[a b] | local = (nil, nil)])")))
     (assert (= "return f(x, y), g(), z\n" (lua "(return (f x, y), (g), z)")))
     (assert (= "return x, y\n" (py "(return x, y)")))
     (assert (= "return (x, y)\n" (py "(return (x, y))")))
@@ -335,7 +335,7 @@
              (verify "#?(:js (^ 5 3) :py (^ 5 3) :lua (^ 5 3))"
                      "#?(:js 6 :py 6 :lua 125)")
              (verify (str "(clo/-> 2 (" head " 3))") 8)
-             "(decl [calls" (when (= :js kind) " | const") " = [0]])\n"
+             "(decl [calls" (case kind :js " | const" :lua " | local" "") " = [0]])\n"
              "(defn nextValue []\n"
              "  (set! calls " first-index " (clo/infix \"+\" (get calls " first-index ") 1))\n"
              "  (get calls " first-index "))\n"
@@ -353,7 +353,7 @@
        (assert (<= 1 1 2))
        (assert (> 3 2 1))
        (assert (>= 3 3 2))
-       (decl [calls = [0]])
+       (decl [calls | #?(:lua local) = [0]])
        (defn nextValue []
          (set! calls 0 (clo/infix \"+\" (get calls 0) 1))
          (get calls 0))
@@ -380,7 +380,7 @@
                         :subs {(= a b) [(clo/infix \"===\" a b) (clo/infix \"==\" a b)]
                                (count xs) [(get xs .length) (lua/len xs)]}}
                   #?(:js (decl [n | let = (count (items))])
-                     :lua (decl [n = (count (items))]))
+                     :lua (decl [n | local = (count (items))]))
                   (use (= n 0))
                   (use (clo/-> (items) count))
                   (use (clo/-> (items) (count)))")

@@ -8,7 +8,7 @@
         (?? (color.blended :withFraction 0.22 :of .white) color)
         (?? (color.blended :withFraction 0.32 :of .black) color)))))
 
-(decl [colors: {String NSColor} =
+(decl [colors: {String NSColor} | let =
   {"Declaration" .systemPurple, "Control" .systemPurple, "Builtin" .systemBlue
    "Type" .systemTeal, "Constant" .systemIndigo, "Modifier" .systemPurple}])
 
@@ -22,7 +22,7 @@
 
 ;; Scan uncompiled text, including unfinished strings. Keep ranges in UTF-16
 ;; throughout so emoji and combining marks don't shift subsequent highlights.
-(decl [tokens =
+(decl [tokens | let =
   (try! (NSRegularExpression :pattern
     (clo/infix "+" ";[^\\r\\n]*|[@L]?\"(?:[^\"\\\\]++|\\\\[\\s\\S])*+\"?"
         "|##\\(\\w*|#\\??@?\\(|#\\[|@\\([\\w.]+|@[\\w.]+|\\^"
@@ -46,7 +46,7 @@
     (clo/infix "||" head (call ["<" ">" "<=" ">="] .contains token)) .systemBlue
     :else .labelColor))
 
-(decl [palette: {NSColor NSColor} =
+(decl [palette: {NSColor NSColor} | let =
   {NSColor.systemBlue (accent .systemBlue), NSColor.systemPurple (accent .systemPurple)
    NSColor.systemPink (accent .systemPink), NSColor.systemTeal (accent .systemTeal)
    NSColor.systemIndigo (accent .systemIndigo), NSColor.systemRed (accent .systemRed)}])

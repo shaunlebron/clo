@@ -188,7 +188,7 @@ The `===` and `!==` rows use object identity; `is` retains its type-test handler
 
 ```clojure input
 ;; input
-(decl [message = (str "Open " host "? Total: " (+ subtotal tax))])
+(decl [message | let = (str "Open " host "? Total: " (+ subtotal tax))])
 (when (&& (=== current conn) (!== current old) (is value [String]))
   (show message))
 ```
@@ -213,10 +213,10 @@ literal tuples also work. A string in type position passes through as Swift type
 ;; input
 (import Foundation)
 (deftypealias Words (:breathIn String, :breathOut String))
-(decl [words: {String Words} = {},
-       points: [(Int, Int)] = [(1, 2) (3, 4)],
+(decl [words: {String Words} | let = {},
+       points: [(Int, Int)] | let = [(1, 2) (3, 4)],
        language: String? | var = nil,
-       ids: <Set Int> = (<Set Int>)])
+       ids: <Set Int> | let = (<Set Int>)])
 ```
 
 ```swift output
@@ -229,8 +229,8 @@ var language: String? = nil
 let ids: Set<Int> = Set<Int>()
 ```
 
-`decl` defaults to `let` after each comma. Use `| let` and `| var` to
-choose the native declaration for each binding.
+Each `decl` group requires `| let` or `| var`. The compiler does not choose
+mutability for a storage declaration.
 
 ```clojure input
 ;; input
@@ -391,8 +391,8 @@ with several statements.
 ;; input
 (defn answer: Int [] 42)
 (defn answer: String [_ text: String] text)
-(decl [doubled = (numbers.map #(* % 2)),
-       addOne = (fn: Int [x: Int] (+ x 1))])
+(decl [doubled | let = (numbers.map #(* % 2)),
+       addOne | let = (fn: Int [x: Int] (+ x 1))])
 ```
 
 ```swift output

@@ -721,11 +721,11 @@
    (let [words (syntax/modifier-words mods)
          access (when (= scope :module) (#{:private :fileprivate :internal :package :public} (first words)))
          [mode & more] (if access (next words) words)]
-     (require-form (and (or type init?) (empty? more) (or (nil? mode) (#{:let :var} mode)))
+     (require-form (and (or type init?) (empty? more) (#{:let :var} mode))
                    "Expected a let or var binding" *form*)
      (str (modifiers *form* target)
           (ordered-prefix mods)
-          (apply single-binding (if mode ::explicit :let)
+          (apply single-binding ::explicit
                  (cond-> (syntax/binding-items b) (not init?) (conj '_))))))
  :identifier variable
  :literal literal

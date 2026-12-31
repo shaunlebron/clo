@@ -50,11 +50,11 @@
 (defclass StatusTarget | @MainActor : NSObject []
   (choosePrayer | @objc [_ sender: NSMenuItem] (print sender.title)))
 
-(decl [action = (selector StatusTarget/choosePrayer [_])])
+(decl [action | let = (selector StatusTarget/choosePrayer [_])])
 (precondition (clo/infix "==" (NSStringFromSelector action) "choosePrayer:"))
 (precondition (clo/infix "==" (get (Cross.at :height 16) .width) 7.5))
 (precondition (clo/infix "==" (get (Cross.at :height 96) .width) 5))
-(decl [middle = (Cross.at :height (sqrt (clo/infix "*" 16 96)))])
+(decl [middle | let = (Cross.at :height (sqrt (clo/infix "*" 16 96)))])
 (precondition (clo/infix "<" (abs (clo/infix "-" middle.width 6.25)) 1e-10))
-(decl [bounds = (get (middle.path) .bounds)])
+(decl [bounds | let = (get (middle.path) .bounds)])
 (precondition (clo/infix "&&" (clo/infix "==" bounds.width middle.width) (clo/infix "==" bounds.height Cross.height)))

@@ -9,11 +9,11 @@
 ;; The timing functions from Sqwift's examples/prayer.swift.
 (def breathing
   "(import Foundation)
-   (decl [inhale: TimeInterval = 4])
-   (decl [hold: TimeInterval = 1])
-   (decl [exhale: TimeInterval = 6])
-   (decl [rest: TimeInterval = 1])
-   (decl [breath = (clo/infix \"+\" inhale hold exhale rest)])
+   (decl [inhale: TimeInterval | let = 4])
+   (decl [hold: TimeInterval | let = 1])
+   (decl [exhale: TimeInterval | let = 6])
+   (decl [rest: TimeInterval | let = 1])
+   (decl [breath | let = (clo/infix \"+\" inhale hold exhale rest)])
    (defn inCurve: Double [_ x: Double]
      (clo/infix \"/\" (clo/infix \"-\" 1 (cos (clo/infix \"*\" x .pi))) 2))
    (defn outCurve: Double [_ x: Double]
@@ -32,7 +32,7 @@
      (decl [n: Int | var = 0])
      (repeat (set! n (clo/infix \"+\" n 1)) :while (clo/infix \"<\" n 3))
      n)
-   (decl [names: [Words] = ['(\"one\" \"two\") (:first \"three\", :last \"four\")]])
+   (decl [names: [Words] | let = ['(\"one\" \"two\") (:first \"three\", :last \"four\")]])
    (defn greeting: String | @discardableResult [_ key: String]
      (decl [table: {String Words} | let = {\"pair\" (get names 0)}])
      (decl [(a, b) | let = (get-in table [key ! .self])])
@@ -63,15 +63,15 @@
      (describe: String | override [] self.name))
    (extension Cross (doubledWidth: CGFloat [] (clo/infix \"*\" width 2)))
    (defenum Reply [:case empty, :case missing, :case (message. :code Int :text String)])
-   (decl [reply: Reply = (message. :code 200 :text \"OK\")])
+   (decl [reply: Reply | let = (message. :code 200 :text \"OK\")])
    (defenum Line: String CaseIterable [:case off = \"Off\", :case text = \"Text\"])
    (defn answer: Int [] 42)
    (defn answer: String [_ text: String] text)
-   (decl [numbers = [1 2 3]])
-   (decl [twice = (numbers.map #(clo/infix \"*\" % 2))])
-   (decl [sorted = (numbers.sorted :by #(clo/infix \">\" %1 %2))])
-   (decl [addOne = (fn: Int [x: Int] (clo/infix \"+\" x 1))])
-   (decl [upper = (call [\"a\" \"b\"] .map (fn [s] (s.uppercased)))])")
+   (decl [numbers | let = [1 2 3]])
+   (decl [twice | let = (numbers.map #(clo/infix \"*\" % 2))])
+   (decl [sorted | let = (numbers.sorted :by #(clo/infix \">\" %1 %2))])
+   (decl [addOne | let = (fn: Int [x: Int] (clo/infix \"+\" x 1))])
+   (decl [upper | let = (call [\"a\" \"b\"] .map (fn [s] (s.uppercased)))])")
 
 (def queries
   "(defn extract: String [_ item: Any]
@@ -131,7 +131,7 @@
       (doseq [[type value] [["Bool" "true"] ["Bool" "false"] ["String?" "nil"]]]
         (let [code (emit (str "(defclass A [] (swift/prop value: " type " | override " value "))"))]
           (assert (str/includes? code (str "override var value: " type " {\n    return " value)))))
-      (assert (= "let xs = (true, false, nil)\n" (emit "(decl [xs = (quote (true false nil))])")))
+      (assert (= "let xs = (true, false, nil)\n" (emit "(decl [xs | let = (quote (true false nil))])")))
       (assert (str/includes? (emit "(defclass X [] (run | @MainActor final public async throws []))")
                              "@MainActor final public func run() async throws {}"))
       (assert (str/includes? (emit "(defprotocol P (init | async throws []) (run | async throws []))")
@@ -149,17 +149,17 @@
       (assert (= "struct Settings {\n  static let n: Int = limit\n  var enabled: Bool = false\n}\n"
                  (emit "(defstruct Settings [n: Int | static = limit, enabled: Bool | var = false])")))
       (assert (= "let f = { () -> Bool in return (1 == 1) }\n"
-                 (emit "(decl [f = (fn: Bool [] (clo/infix \"==\" 1 1))])")))
-      (assert (= (emit "(decl [f = (fn [] 1)])") (emit "(decl [f = (fnc [] [] 1)])")))
+                 (emit "(decl [f | let = (fn: Bool [] (clo/infix \"==\" 1 1))])")))
+      (assert (= (emit "(decl [f | let = (fn [] 1)])") (emit "(decl [f | let = (fnc [] [] 1)])")))
       (assert (= "let f = { [unowned target = self.delegate, scale] in target.update(scale) }\n"
-                 (emit "(decl [f = (fnc [target | unowned = self.delegate, scale] [] (target.update scale))])")))
+                 (emit "(decl [f | let = (fnc [target | unowned = self.delegate, scale] [] (target.update scale))])")))
       (assert (= "let notify = { [unowned self, title] in self.update(title) }\n"
-                 (emit "(decl [notify = (fnc [self | unowned, title] [] (self.update title))])")))
+                 (emit "(decl [notify | let = (fnc [self | unowned, title] [] (self.update title))])")))
       (assert (= "let add = { [bias] (n: Int) -> Int in return (n + bias) }\n"
-                 (emit "(decl [add = (fnc: Int [bias] [n: Int] (clo/infix \"+\" n bias))])")))
+                 (emit "(decl [add | let = (fnc: Int [bias] [n: Int] (clo/infix \"+\" n bias))])")))
       (assert (str/includes? (emit "(defn f [:var x: (inout Int)])") "func f(var x: inout Int)"))
       (assert (= "let point = (x: f(a, b), y: g())\n"
-                 (emit "(decl [point = (:x (f a, b), :y (g))])")))
+                 (emit "(decl [point | let = (:x (f a, b), :y (g))])")))
       (assert (= "switch r {\ncase .a(let x), .b(let x): print(x)\ndefault: break\n}\n"
                  (emit "#?(:swift (match r (a. x), (b. x) (print x) (break)) :py (f, x))")))
       (assert (str/includes? (emit "(defstruct X [a: [Int]] (swift/prop x: Int (get (get a 0))))")
@@ -177,7 +177,7 @@
       (assert (str/includes? (emit "(defclass X [handler:(fn: Void [Int]), point: (Int, Int)])")
                              "let handler: (Int) -> Void\n  let point: (Int, Int)"))
       (assert (= "let result = draw((x, y), color)\n"
-                 (emit "(decl [result = (draw (x, y), color)])")))
+                 (emit "(decl [result | let = (draw (x, y), color)])")))
       (assert (= "typealias Pair = (Int, (x: Int, y: Int))\n"
                  (emit "(deftypealias Pair (Int, (:x Int, :y Int)))")
                  (emit "(deftypealias Pair (tuple Int (tuple :x Int :y Int)))"))))
@@ -185,38 +185,38 @@
           read-as #(reader/read-forms languages %1 %2)
           tuples "#?(:py (f, x) :swift (f, x) :js (f, x))"
           source "#?(:c ##(when (defined FLAG) (draw)) :swift ##(when DEBUG (run #(clo/infix \"+\" % 1))))"]
-      (let [choice "#?(:swift (defclass X [n: Int | (private set) var]) :py (decl [x = (get a #[:(inc i)])]))"]
-        (assert (= (read-as choice :py) (read-as "(decl [x = (get a #[:(inc i)])])" :py)))
+      (let [choice "#?(:swift (defclass X [n: Int | (private set) var]) :py (decl [x | let = (get a #[:(inc i)])]))"]
+        (assert (= (read-as choice :py) (read-as "(decl [x | let = (get a #[:(inc i)])])" :py)))
         (assert (str/includes? (compiler/compile-source swift choice) "private(set) var n: Int")))
       (doseq [kind [:py :swift]]
         (assert (= '[(tuple f x)] (read-as tuples kind)) kind))
       (assert (= '[(f x)] (read-as tuples :js)))
       (assert (= 'pp/when (ffirst (read-as source :c))))
       (assert (= "let label = \"\\(now()) \\(String(\"\\(n)\"))\"\n"
-                 (compiler/compile-source swift "(decl [label = (str (now) \" \" (String (str n)))])")))
+                 (compiler/compile-source swift "(decl [label | let = (str (now) \" \" (String (str n)))])")))
       (assert (= "let x = (a !== b)\n"
-                 (compiler/compile-source swift "(decl [x = #?(:swift (clo/infix \"!==\" a b) :c (clo/infix \"!=\" a b))])")))
+                 (compiler/compile-source swift "(decl [x | let = #?(:swift (clo/infix \"!==\" a b) :c (clo/infix \"!=\" a b))])")))
       (assert (= 'swift/short (-> (read-as source :swift) first last last first)))
-      (assert (= (compiler/compile-source swift "(decl [text = (str \"x \" n)])")
-                 (compiler/compile-source swift "#?(:swift (decl [text = (str \"x \" n)]) :c (print 1))")))
+      (assert (= (compiler/compile-source swift "(decl [text | let = (str \"x \" n)])")
+                 (compiler/compile-source swift "#?(:swift (decl [text | let = (str \"x \" n)]) :c (print 1))")))
       (doseq [source ["#?(:swift (print 1) :c \"\\(x)\")" "#?(:swift (print 1) :c #(draw))"
                       "#?(:c (draw) :swift ##(include \"a.h\"))" "#?(:swift (print 1) :c :=)"]]
         (assert (try (read-as source :swift) false (catch clojure.lang.ExceptionInfo _ true)) source)))
     (doseq [invalid ["(defn f [x: Int =])" "(defn f [x y: Int = 1])"
-                     "(decl [p = (1,)])" "(decl [p = (:x 1,)])" "(decl [p = (x,, y)])"
+                     "(decl [p | let = (1,)])" "(decl [p | let = (:x 1,)])" "(decl [p | let = (x,, y)])"
                      "(case n 1, 2)" "(match n .a,, .b (run))"
                      "(defstruct X [n: Int 1])" "(defstruct X [n: Int =])"
                      "(defstruct X [x y: Int = 1])" "(defenum X: Int [:case a 1])"
                      "(defenum X: Int [:case a =])" "(defn f [x :- Int := 2 :-> Int] x)"
                      "(defn f [x: Int -> Bool] true)" "(defn f [] ->)"
-                     "(decl [f = (fn [-> Bool] true)])" "(decl [f = (fn: Bool [])])"
+                     "(decl [f | let = (fn [-> Bool] true)])" "(decl [f | let = (fn: Bool [])])"
                      "(deftypealias Bad (fn [Int -> Bool]))" "(deftypealias Bad (fn [Int] -> Bool))"
-                     "(decl [f = (fn [x: Int] -> Bool true)])" "(decl [f = (fn :block [] true)])"
+                     "(decl [f | let = (fn [x: Int] -> Bool true)])" "(decl [f | let = (fn :block [] true)])"
                      "(defprotocol P (f: Bool [] true))" "(defprotocol P (f [] -> Bool))"
                      "(defn f [] -> Bool true)" "(defclass X [] (f [] -> Bool true))"
                      "(defn f ([] 0) ([x: Int] x))" "(defn f ([] -> Int 0))"
-                     "(decl [f = (fn [x: Int = 1] x)])" "(defprotocol P (f [x: Int = 1]))"
-                     "(decl [a = (.read x)])" "(decl [a = (clo/-> x .read)])" "(decl [a = (clo/-> x (.take 2))])"
+                     "(decl [f | let = (fn [x: Int = 1] x)])" "(defprotocol P (f [x: Int = 1]))"
+                     "(decl [a | let = (.read x)])" "(decl [a | let = (clo/-> x .read)])" "(decl [a | let = (clo/-> x (.take 2))])"
                      "(clo/infix \"===\" a)" "(!== a b c)" "(is x)" "(is x [Int Int])"
                      "\"\\(n)\" \"\\()\"" "\"\\(a\"" "\"\\(a)" "(swift/interpolate x)" "(pp/if X a b)"
                      "##(when DEBUG)" "##(if DEBUG (draw))" "##(when (defined X) (draw))"
@@ -229,26 +229,26 @@
                      "(defn f [x: @autoclosure (fn: Int [Int])])"
                      "(deftypealias Bad @escaping (fn: Int [Int]))"
                      "(defn bad [x: @escaping Int])"
-                     "(decl [f = (fn [:name x: Int] x)])" "(decl [a = (call-in f [?])])"
-                     "(decl [f = #(clo/infix \"+\" % #(clo/infix \"*\" % 2))])" "(decl [f = #(print %&)])"
-                     "(decl [f = ^{:captures [[:weak self]]} (fn [] (run))])"
-                     "(decl [f = (fnc [x y] [] x)])"
-                     "(decl [f = (fnc [x: Int] [] x)])"
-                     "(decl [f = (fnc [x | strong] [] x)])"
-                     "(decl [f = (fnc [x | weak unowned] [] x)])"
-                     "(decl [f = (fnc [=] [] x)])"
-                     "(decl [f = (fnc [x, x] [] x)])"
-                     "(decl [f = (fn :captures [[:weak self]] [] (run))])"
-                     "(decl [f = (fnc self [] (run))])"
-                     "(decl [f = (fnc [self | weak] (run))])"
+                     "(decl [f | let = (fn [:name x: Int] x)])" "(decl [a | let = (call-in f [?])])"
+                     "(decl [f | let = #(clo/infix \"+\" % #(clo/infix \"*\" % 2))])" "(decl [f | let = #(print %&)])"
+                     "(decl [f | let = ^{:captures [[:weak self]]} (fn [] (run))])"
+                     "(decl [f | let = (fnc [x y] [] x)])"
+                     "(decl [f | let = (fnc [x: Int] [] x)])"
+                     "(decl [f | let = (fnc [x | strong] [] x)])"
+                     "(decl [f | let = (fnc [x | weak unowned] [] x)])"
+                     "(decl [f | let = (fnc [=] [] x)])"
+                     "(decl [f | let = (fnc [x, x] [] x)])"
+                     "(decl [f | let = (fn :captures [[:weak self]] [] (run))])"
+                     "(decl [f | let = (fnc self [] (run))])"
+                     "(decl [f | let = (fnc [self | weak] (run))])"
                      "(defenum Bad [:case invalid :other x])" "(defclass A [] (init [] -> Int 1))"
                      "(defn f [] (guard [ready] :else (return)))"
                      "(defn f [] (guard :let x))" "(defn f [] (when [:let :when ok] (print)))"
                      "(defn f [] (when [:case ^:var x y] (print)))"
                      "(defn f [] (doseq [:case x xs :when a b] (print)))"
                      "(defn f [] (when [:case p x y] (print)))"
-                     "(decl [a = '(x 1)])" "(decl [a = [1 :label]])" "(decl [a: [A B] = []])"
-                     "(decl [x = (get-in t [key ?])])" "(defn f [] (let [a] (print a)))"
+                     "(decl [a | let = '(x 1)])" "(decl [a | let = [1 :label]])" "(decl [a: [A B] | let = []])"
+                     "(decl [x | let = (get-in t [key ?])])" "(defn f [] (let [a] (print a)))"
                      "(defstruct X [a :])" "(defstruct X: [])"
                      "(defstruct X [] (swift/prop x: Int))"
                      "(defstruct X [] (swift/prop x: Int (get)))"
@@ -285,8 +285,8 @@
            (init [value: Int = 1] (set! self.base value))
            (scale: Int [x: Int, :by factor: Int] (clo/infix \"*\" (clo/infix \"+\" base x) factor)))
          (defn sum: Int [x y: Int, _ z: Int, :extra extra: Int] (clo/infix \"+\" (clo/infix \"+\" x y) (clo/infix \"+\" z extra)))
-         (decl [add = (fn [x: Int] (sum x 1 2 :extra 3))])
-         (decl [offset = (Offset 2)])
+         (decl [add | let = (fn [x: Int] (sum x 1 2 :extra 3))])
+         (decl [offset | let = (Offset 2)])
          (precondition (clo/infix \"==\" (offset.scale (add 1) :by 2) 18))"))
     (compile-and-run! dir "properties"
       (str (compiler/compile-source swift
@@ -350,8 +350,8 @@
                         (set! valid (clo/infix \"&&\" (clo/infix \"===\" a a) (clo/infix \"!==\" a b) (is x [Int]))))
                     valid)
                   ##(if false
-                      (decl [sample = 0])
-                      (do (decl [sample = 1]) (decl [box = (Box)])))")
+                      (decl [sample | let = 0])
+                      (do (decl [sample | let = 1]) (decl [box | let = (Box)])))")
                "precondition(countSteps() == 3)
                 precondition(snapshot(6)() == 7)
                 var watched: Box? = Box()

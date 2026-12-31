@@ -92,7 +92,7 @@
              (compiler/compile-source (compiler/dialect :c) "(decl [a = 1])\n\n(decl [b c: int])")))
   (assert (= "let a = 1\n\nlet b = 2\nlet c = 3\n"
              (compiler/compile-source (compiler/load-language "swift")
-                                      "(decl [a = 1])\n\n(decl [b = 2])\n(decl [c = 3])")))
+                                      "(decl [a | let = 1])\n\n(decl [b | let = 2])\n(decl [c | let = 3])")))
   (let [source "(decl [a: int = 1])\n;; next declaration\n(decl [b = 2])\n  \n\n(decl [c = 3])"
         expected "int a = 1;\nint b = 2;\n\n\nint c = 3;\n"]
     (doseq [text [source (str/replace source "\n" "\r\n")]]
@@ -150,7 +150,9 @@
                       (defn native-remainder: #?(:swift Int :c int) [] (clo/infix \"%\" -5 2))
                       (defn typed-division: #?(:swift Double :c double) [] (clo/infix \"/\" 5.0 2.0))
                       (defn native-xor: #?(:swift Int :c int) [] (^ 5 3))
-" (str/replace choose ": int" ": #?(:swift Int :c int)")))
+" (-> choose
+       (str/replace "[y: int]" "[y: int | #?(:swift let)]")
+       (str/replace ": int" ": #?(:swift Int :c int)"))))
     (let [sample (:out (p/shell {:out :string :shutdown p/destroy}
                                 "bb" "--config" (str (file "bb.edn")) "compile" (str config) (str input)))]
       (assert (str/includes? sample (if (= id :c) "fmax(" "max(")))
@@ -2522,6 +2524,14 @@ int main(void) {
              [:java "(defclass X (:public run: void []))"]
              [:swift "(defclass X [:var count: int])"]
              [:js "(decl [x: int | const = 1])"]
+             [:swift "(decl [x = 1])"]
+             [:swift "(decl [x | let = 1, y = 2])"]
+             [:kt "(decl [x = 1])"]
+             [:kt "(decl [x | val = 1, y = 2])"]
+             [:kt "(decl [x | val var = 1])"]
+             [:lua "(decl [x = 1])"]
+             [:lua "(decl [x | const = 1])"]
+             [:lua "(decl [x | local = 1, y = 2])"]
              [:lua "(decl [x: int | local = 1])"]
              [:swift "(decl [x: int | var 1])"]
              [:swift "(decl [x | let = 1 | var y = 2])"]
@@ -2563,9 +2573,9 @@ int main(void) {
     (assert (= "let x;\n" (emit :js "(decl [x | let])")))
     (assert (= "[(a == b)]\n" (emit :swift "[(clo/infix \"==\" a b)]")))
     (assert (= "if flag {\n  let x = 1\n} else {\n  let x = 2\n}\n"
-               (emit :swift "(if flag (decl [x = 1]) (decl [x = 2]))")))
+               (emit :swift "(if flag (decl [x | let = 1]) (decl [x | let = 2]))")))
     (assert (str/includes?
-              (emit :swift "(defclass X [] (swift/prop x: Int = 1 (didSet (decl [n = x]) (print n))))")
+              (emit :swift "(defclass X [] (swift/prop x: Int = 1 (didSet (decl [n | let = x]) (print n))))")
               "didSet {\n      let n = x"))
     (doseq [[kind template] [[:c "(defn f: void [] %s)"] [:swift "(defn f [] %s)"]
                              [:java "(defclass A (f: void [] %s))"] [:cs "(defclass A (F: void [] %s))"]
@@ -2603,7 +2613,7 @@ int main(void) {
     (assert (= "const [a, b] = pair;\nlet c = a;\n" (emit :js "(decl [[a b] | const = pair, c | let = a])")))
     (assert (= "def f():\n  x = 1\n" (emit :py "(defn f [] (decl [x = 1]))")))
     (assert (= "def f():\n  return [1, 2]\n" (emit :py "(defn f [] [1, 2])")))
-    (let [source "#?(:py (decl [x: <dict str <list int>> = {}, y = x]) :swift (decl [x | var = 1, y = x]))"]
+    (let [source "#?(:py (decl [x: <dict str <list int>> = {}, y = x]) :swift (decl [x | var = 1, y | let = x]))"]
       (assert (= "x: dict[str, list[int]] = {}\ny = x\n" (emit :py source)))
       (assert (= "var x = 1\nlet y = x\n" (emit :swift source))))
     (doseq [kind [:c :cpp :m :mm :h :glsl :metal]]
@@ -3319,7 +3329,7 @@ int main(void) {
     (assert (= "array<float, 2>{a, b}" (expression :metal "(init [a, b] : <array float 2>)")))
     (assert (= "Box<float>(x)" (expression :metal "(<Box float> x)")))
     (assert (= "let xs: Set<Int> = Set<Int>()\n"
-               (compiler/compile-source swift "(decl [xs: <Set Int> = (<Set Int>)])")))
+               (compiler/compile-source swift "(decl [xs: <Set Int> | let = (<Set Int>)])")))
     (assert (= "typealias ResultSet = Result<Set<Int>, Error>\n"
                (compiler/compile-source swift "(deftypealias ResultSet <Result <Set Int> Error>)")))
     (doseq [kind [:m :mm :h]]
@@ -3331,7 +3341,7 @@ int main(void) {
     (doseq [bad ["#<Box int>" "<Box>" "<Box <Pair>>" "<Box <Pair int>" "<Box int]"]]
       (assert (fails? #(read-forms bad :cpp)) bad))
     (assert (fails? #(emit :m "(typedef Names: <NSArray 1>)")))
-    (assert (fails? #(compiler/compile-source swift "(decl [x: <Set 2> = nil])")))
+    (assert (fails? #(compiler/compile-source swift "(decl [x: <Set 2> | let = nil])")))
     (doseq [kind (keys compiler/dialects)]
       (assert (= '[(< a b) (<= a b) (> a b) (>= a b) (clo/-> x f)]
                  (read-forms "(< a b) (<= a b) (> a b) (>= a b) (clo/-> x f)" kind)) kind))
@@ -3511,7 +3521,7 @@ int main(void) {
                             :else ["i: int rows" "j: int cols"])
             loop-form #(str "(" op " [" outer " " % "] (visit i j))")
             local (case kind :swift "a: Int i" (:lua :py :js) "a i" "a: int i")
-            suffix (case kind (:swift :kt) ": Int" :js " | const" :lua " | local" :py "" ": int")
+            suffix (case kind :swift ": Int | let" :kt ": Int | val" :js " | const" :lua " | local" :py "" ": int")
             decl (str "[a" suffix " = i, b" suffix " = (clo/infix \"+\" a 1)]")
             short (str "(" op " [" outer " :when ready " inner " :while (clo/infix \"<\" j i)] (visit i j))")
             negation (if (#{:lua :py} kind) "not" "!")
@@ -3718,10 +3728,10 @@ int main(void) {
                              (catch Exception e (throw e))
                              (finally (set! line \"done\"))))))
                 #?(:kt (defn main []
-                        (decl [labels = (Labels),
-                               word: String? = \" yes \",
-                               relay = (Relay (fn [text] (check (clo/infix \"==\" text \"ready\")))),
-                               job = (object Runnable (run | override [] (relay.run)))])
+                        (decl [labels | val = (Labels),
+                               word: String? | val = \" yes \",
+                               relay | val = (Relay (fn [text] (check (clo/infix \"==\" text \"ready\")))),
+                               job | val = (object Runnable (run | override [] (relay.run)))])
                         (job.run)
                         (check (clo/infix \"==\" 0u 0U))
                         (check (clo/infix \"==\" 0xFFFF_FFFF_FFFF_FFFFuL 18446744073709551615UL))
@@ -3757,7 +3767,7 @@ int main(void) {
     (assert (str/includes? (:code kt) "@Synchronized @Suppress(\"unused\") fun read")))
   (let [emit #(compiler/compile-source (compiler/dialect :kt) %)]
     (doseq [bad ["0ul" "1Lu" "2uu" "3.0u" "4e2U" "0b2u" "0x_FFu" "1_u" "01u"]]
-      (assert (fails? #(emit (str "(decl [n = " bad "])"))) bad))
+      (assert (fails? #(emit (str "(decl [n | val = " bad "])"))) bad))
     (assert (str/includes? (emit "(defclass C (init [] (print this::init)))") "fun init()"))
     (assert (= "public external fun read(): Int\n" (emit "(decl read: Int | public external [])")))
     (assert (= "@Test custom fun reset()\n" (emit "(decl reset | @Test custom [])")))
@@ -3771,7 +3781,7 @@ int main(void) {
                  "(defclass C [name: String | lateinit])" "(defn f [] (try (run)))"
                  "(defn f [] (try (run) (finally) (catch Exception e)))"
                  "(defn f [] (call (fn [a b] a) .invoke))"
-                 "(decl [n | let = 1])" "(decl [n | val var = 1])" "(decl [n])"
+                 "(decl [n | let = 1])" "(decl [n | val var = 1])" "(decl [n | val])"
                  "(defclass C [x: Int = 1 y: Int = 2])" "(defclass C : [])"
                  "(defn bad [x] (println x))" "(defn bad [x: Int | var] (println x))"
                  "(decl f | expect [] (work))" "(decl f | external [] (work))"

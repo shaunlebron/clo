@@ -1,7 +1,7 @@
 (import AppKit)
 (import QuickLookUI)
 
-(decl [languages =
+(decl [languages | let =
   {"c" "C", "h" "Header", "cpp" "C++", "cs" "C#", "m" "Objective-C", "mm" "Objective-C++"
    "java" "Java", "js" "JavaScript", "lua" "Lua", "py" "Python", "swift" "Swift"
    "metal" "Metal", "glsl" "GLSL"}])

@@ -100,8 +100,8 @@ string key `"Apply"`.
 
 ```clojure input
 ;; input
-(decl [angles = [0 90 180],
-       camera = {:pitch 0}])
+(decl [angles | local = [0 90 180],
+       camera | local = {:pitch 0}])
 (set! camera.pitch (get angles 2))
 (camera:Apply camera.pitch)
 ```
@@ -188,7 +188,7 @@ Use `(return (pair))` to forward all results of a call.
 (defn pair []
   (decl [[x y] | local = (1, 2)])
   (y, x))
-(decl [[a b] = (pair)])
+(decl [[a b] | local = (pair)])
 ```
 ```lua output
 -- output
@@ -222,13 +222,13 @@ function check_swim()
 end
 ```
 
-Bindings default to local. Use
-`| const` for a constant local in Lua 5.4 or later.
+Choose `| local` explicitly, or `| global` for module globals. Use
+`| local const` for a constant local in Lua 5.4 or later.
 
 ```clojure input
 ;; input
-(decl [x | const = 1,
-       y = 2])
+(decl [x | local const = 1,
+       y | local = 2])
 (print x y)
 ```
 

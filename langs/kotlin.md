@@ -203,10 +203,10 @@ longs. Clo preserves the base, digit separators and suffix.
 
 ```clojure input
 ;; input
-(decl [count: UInt = 0u,
-       mask: UInt = 0xFF_00U,
-       flags: ULong = 0b1010uL,
-       size: ULong = 1_024UL])
+(decl [count: UInt | val = 0u,
+       mask: UInt | val = 0xFF_00U,
+       flags: ULong | val = 0b1010uL,
+       size: ULong | val = 1_024UL])
 ```
 
 ```kotlin output
@@ -246,11 +246,14 @@ actual fun vibrate(duration: Int) {
 }
 ```
 
+Each `decl` group requires `| val` or `| var`, including `const val`.
+Parameters and constructor parameters retain their native rules.
+
 ```clojure input
 ;; input
 (package demo)
 
-(decl [limit: Int | private const = 10])
+(decl [limit: Int | private const val = 10])
 
 (defn title: String [name: String?, fallback: String = "Guest"]
   (return (?: (call name ?.trim) fallback)))
@@ -408,7 +411,7 @@ loop, omit Java's trailing `break`.
 ```clojure input statement
 ;; input statement
 (doseq [n values
-        :decl [r = (% n 4)]]
+        :decl [r | val = (% n 4)]]
   (case r
     0, 2 (even n)
     (odd n)))

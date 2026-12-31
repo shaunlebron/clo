@@ -4,12 +4,12 @@
 (defn score [values]
   (decl [total | #?(:lua local :js let) = 0])
   (doseq [value values :when (clo/infix ">" value 0)]
-    (decl [points | #?(:lua const :js const) = (clo/infix "*" value 2)])
+    (decl [points | #?@(:lua [local const] :js [const]) = (clo/infix "*" value 2)])
     (when (clo/prefix #?(:lua "not" :py "not" :js "!") (clo/infix "<" points 10)) (break))
     (set! total (clo/infix "+" total points)))
   total)
 
-(decl [samples | #?(:js let) = [1 -2 3 5 1]])
+(decl [samples | #?(:js let :lua local) = [1 -2 3 5 1]])
 #?(:js (console.log (score samples))
    :py (print (score samples))
    :lua (print (score samples)))

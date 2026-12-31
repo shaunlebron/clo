@@ -11,6 +11,15 @@ When migrating C pointers, replace the old `(const p: int* src)` with
 
 ## Declaration trial
 
+**Why require native binding keywords?** We share a declaration grammar,
+not a default mutability guarantee. `decl` announces a binding, the vector
+puts its name first, and the pipe introduces its native modifiers. This
+makes the name recognizable before types and modifiers obscure it. The
+extra `let`, `val` or `local` is the cost of making that native choice
+visible. Require it where the language needs a binding keyword; do not
+invent a modifier for ordinary C or Java storage. Shared modules can use
+explicit substitution rows for corresponding native keywords.
+
 The [proposed amendment](LANGUAGE.md#philosophy) grew out of two
 different problems. We wanted to recognize a declaration quickly, and
 we wanted to share some Swift and Java code. The first problem has a
