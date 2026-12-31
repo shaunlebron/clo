@@ -36,7 +36,7 @@
 (check ";; comment" "comment" .secondaryLabelColor)
 (check "(new <HashMap>)" "HashMap" .systemTeal)
 (check "(new-proxy Runnable []" "new-proxy" .systemPurple)
-(check "(-> (source) (call .take 2))" "->" .systemPurple)
+(check "(clo/-> (source) (call .take 2))" "clo/->" .systemPurple)
 (check "(call (fetch state) ->update dt)" "->update" .systemBlue)
 (check "(call-in app [?.rows i ?.refresh] x)" "?.refresh" .systemBlue)
 (check "(get-in obj?.foo [.items ! i])" "?.foo" .systemBlue)

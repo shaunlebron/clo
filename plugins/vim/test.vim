@@ -37,7 +37,7 @@ call Check('[x: Int = 42]', '=', 'Marker')
 call Check('[x: Int = 42]', '42', 'Number')
 call Check('(= x 42)', '=', 'Operator')
 call Check('(< a b)', '<', 'Operator')
-call Check('(-> (source) (call .take 2))', '->', 'Control')
+call Check('(clo/-> (source) (call .take 2))', 'clo/->', 'Control')
 call Check('(call (fetch state) ->update dt)', '->update', 'Member')
 call Check('(call-in app [?.rows i ?.refresh] x)', 'call-in', 'Builtin')
 call Check('(call-in app [?.rows i ?.refresh] x)', '?.refresh', 'Member')
@@ -64,12 +64,12 @@ call Check('"; hello" ;; hello', ';;', 'Comment')
 call Check('(set! x nil)', 'set!', 'Builtin')
 enew!
 setlocal filetype=clo
-call setline(1, ['  (-> (source)', '(call .first "(") ;; )', ' (call .second))', '  (foo->bar', '    x)'])
+call setline(1, ['  (clo/-> (source)', '(call .first "(") ;; )', ' (call .second))', '  (foo->bar', '    x)'])
 normal! gg=G
-call assert_equal([2, 6, 6, 2, 4], map(range(1, 5), 'indent(v:val)'))
-call setline(1, '(decl [x = (-> value')
+call assert_equal([2, 10, 10, 2, 4], map(range(1, 5), 'indent(v:val)'))
+call setline(1, '(decl [x = (clo/-> value')
 execute "normal! ggo(call .trim)\<Esc>"
-call assert_equal(15, indent(2))
+call assert_equal(19, indent(2))
 enew!
 file sample.clo
 call setline(1, '\ProvidesFile{sample.clo}')

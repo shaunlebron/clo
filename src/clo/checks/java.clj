@@ -18,7 +18,7 @@
      (next: int | @Override @(SuppressWarnings \"unused\") [n: int | final] (return (clo/infix \"+\" offset (abs n))))
      (main: void | public static [args: [String]]
        (decl [n: int = 1])
-       (when (clo/prefix \"!\" (call (str (java/inc n) (java/inc n) \":\" n) .equals \"12:3\"))
+       (when (clo/prefix \"!\" (call (str (__++ n) (__++ n) \":\" n) .equals \"12:3\"))
          (throw (new AssertionError)))
        (decl [values: [int] = (java/array int 2)])
        (decl [base: Base =
@@ -107,7 +107,7 @@
                  "(definterface X :implements [Y])" "(defclass X (f: void [a: int | static]))"
                  "(defclass X (f: void [] (try (run))))" "(defclass X (f: void [] (var n)))"
                  "(defclass X (f: void [] (java/for [i] (run))))"
-                 "(defclass X (f: void [] (cs/inc i)))"
+                 "(defclass X (f: void [] (__! i)))"
                  "#?(:java #[Override] :cs (defclass X))" "#?(:java (defclass X) :c @A x)"]]
       (assert (try (emit bad) false (catch clojure.lang.ExceptionInfo _ true)) bad))
     (let [out (fs/file dir "java")

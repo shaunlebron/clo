@@ -19,7 +19,7 @@
 ;; The last alternative catches stray characters at their origin.
 (defn token-pattern [atom-pattern]
   (re-pattern (str #"\s+|,|;[^\r\n]*|[@L#]?\"(?:[^\"\\]++|\\.)*+\"|[@L#]?\""
-                   #"|#\?@?\(|##?\(|#\*\*?|#&|#\[|(?<generic><)(?=[A-Za-z_])|[()\[\]{}^]|" atom-pattern "|.")))
+                   #"|#\?@?\(|##?\(|#\*\*?|#&|#\[|\^(?:=|\^)|(?<generic><)(?=[A-Za-z_])|[()\[\]{}^]|" atom-pattern "|.")))
 
 ;; Split adjacent closers in <A <B C>>. Inside ordinary lists, > remains
 ;; part of a symbol. Keep -> intact even in a generic method name.
@@ -94,6 +94,7 @@
       ;; A leading colon marks a keyword. Internal colons belong to the symbol.
       (or (re-matches #"[A-Za-z_.*+!<>=&?-][\w.*+!<>=&?-]*(?::{1,2}[A-Za-z_][\w.?!-]*)*(?:/[A-Za-z_][\w-]*)?" text)
           (= text "/")
+          (= text "clo/->")
           (when-let [pattern (get-in language [:readers :symbol-pattern])]
             (re-matches pattern text)))
       (let [x (symbol text)]

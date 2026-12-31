@@ -168,6 +168,14 @@ left to right. The generated access is `camera->faces[i].width`. A write
 uses the same path, so a computed index occurs once on the left of an
 assignment.
 
+Keep `set!` and `set-in!` as the assignment forms for now. Native compound
+assignment calls such as `(+= x amount)` emit the target operation directly;
+they can have conversion, overloading and in-place behavior that differs
+from a read, arithmetic call and write. Revisit whether ordinary assignment
+should also have a native `(= target value)` spelling, and how that would
+relate to declaration initializers and explicit equality substitutions.
+No native `=` call is installed today.
+
 We borrowed jank’s rule that a type constructor wraps another type.
 For example, jank’s `(:* (:* char))` becomes `(* (* char))` in Clo.
 Shaun suggested combining adjacent stars as in C. Clo accepts `(** char)`
@@ -177,7 +185,8 @@ Clo implements a subset of [jank’s DSL][jank-types]. For function pointers,
 `(* (fn: int [int]))` follows jank’s pointer around a function type.
 
 Shaun proposed threading types from the inside out, inspired by Clojure’s
-`->`. In type position `(> float const *)` means `(* (const float))`.
+`->`. Clo spells expression threading `clo/->` to distinguish its source
+transformation from native operators. In type position `(> float const *)` means `(* (const float))`.
 Moving `const` after the star makes the pointer itself read-only.
 A vector step wraps the previous type in an array. `(> float* [2])` is
 an array of two pointers. `(> float [2] *)` points to an array of two floats.
@@ -369,6 +378,33 @@ Keep details that affect behavior visible in the source.
 Use reader conditionals where the operations genuinely differ. A module
 should produce the same translation for a given output whether that output
 is requested alone or alongside others. See the [module example](DESIGN.md#compile-a-module-or-project).
+
+## Mutation names
+
+Shaun proposed naming suggested mutation aliases after the update function.
+When a native assignment or update operator corresponds to a Clojure core
+function with a word name that could be passed to `swap!`, suggest
+`<name>!` as an explicit `:subs` row in that language's guide. The native
+operator remains the built-in spelling; the alias is a module choice, not
+another compiler handler.
+
+For example, `(inc! x)` maps to `(++ x)` and `(dec! x)` to `(-- x)` where
+supported: both return the updated value, like `inc` and `dec` applied by
+`swap!`. Postfix `__++` and `__--` return the previous value and must not
+use these aliases. Suggested binary updates include `(rem! x n)` for
+`(%= x n)` and `(bit-and! x mask)` for `(&= x mask)`. Use `div!` as the readable exception for division assignment;
+there is no Clojure core function named `div`. Symbolic functions such as
+`+`, `-` and `*` are excluded: use native `+=`, `-=` and `*=` rather than
+introducing `+!`, `-!` or `*!`.
+
+These names describe updates, not atomic operations or portable Clojure
+semantics. Preserve the target's arithmetic, conversion, overloading and
+evaluation rules. Python's `%=` corresponds to `mod!` rather than `rem!`
+for negative operands. A statement-only assignment stays statement-only
+through an alias. Suggest only rows supported by that language, and do
+not expand an update into repeated reads of its target.
+This rule concerns functions, not macros: JavaScript's `&&=` and `||=` do
+not imply `and!` and `or!` aliases for Clojure's logical macros.
 
 ## How a proposal becomes a decision
 

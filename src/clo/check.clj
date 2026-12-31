@@ -112,7 +112,7 @@
     (assert (str/includes? (emit custom "(defn f: void [] (log (plus 1 2)))") "print((1 + 2));"))
     (assert (str/includes? (emit spec "(defn f: int [] (get-in camera [->faces i .width]))")
                            "return camera->faces[i].width;"))
-    (assert (str/includes? (emit spec "(defn f: int [] (cond ready (-> x inc) :else 0))")
+    (assert (str/includes? (emit spec "(defn f: int [] (cond ready (clo/-> x inc) :else 0))")
                            "return (ready ? inc(x) : 0);"))
     (doseq [bad ["(plus 1)" "(when true (run))" "(set! x 1)" "(get-in x [])"
                  "(get-in x i)" "(decl [x = (lookup)]) x" "(if ready x)"]]
@@ -1560,7 +1560,9 @@ int main(void) {
             :let [language (compiler/dialect kind)]]
       (assert (seq (:operators language)) kind)
       (doseq [[head options] (:operators language)]
-        (assert (= options (:clo/operator (meta (get-in language [:expressions (symbol head)])))) [kind head]))
+        (doseq [context (if (= :only (:statement options)) [:statements]
+                           (if (:statement options) [:expressions :statements] [:expressions]))]
+          (assert (= options (:clo/operator (meta (get-in language [context (symbol head)])))) [kind head context])))
       (assert (= "(a + b)" (emit kind "(+ a b)")) kind)
       (assert (= "(-(-2))" (emit kind "(- -2)")) kind)
       (assert (fails? #(emit kind "(+)")))
@@ -1621,6 +1623,173 @@ int main(void) {
     (spit file "```edn operators\n{}\n```\n```edn operators\n{}\n```\n")
     (assert (fails? #(operators/read-table file)))))
 
+(defn mutation-operator-tests [dir]
+  (let [emit #(example-output (compiler/dialect %1) {:context %2 :text %3})
+        mutation-kinds [:c :cpp :h :m :mm :metal :glsl :java :cs :kt :js]
+        programming-kinds (concat mutation-kinds [:swift :py :lua])]
+    (doseq [kind programming-kinds]
+      (assert (not (get-in (compiler/dialect kind) [:operators "="])) kind))
+    (doseq [kind mutation-kinds]
+      (assert (= "(++n)" (emit kind "expression" "(++ n)")) kind)
+      (assert (= "(n++)" (emit kind "expression" "(__++ n)")) kind)
+      (assert (= (str "--n" (:end (compiler/dialect kind))) (emit kind "statement" "(-- n)")) kind)
+      (assert (= (str "n--" (:end (compiler/dialect kind))) (emit kind "statement" "(__-- n)")) kind)
+      (doseq [source ["(++)" "(++ a b)" "(__++)" "(__++ a b)"]]
+        (assert (fails? #(emit kind "expression" source)) [kind source])))
+    (doseq [kind (remove #{:lua} programming-kinds)
+            [head options] (:operators (compiler/dialect kind))
+            :when (and (:statement options) (:infix options))]
+      (let [source (str "(" head " target value)")]
+        (assert (= (str "target " head " value" (:end (compiler/dialect kind)))
+                   (emit kind "statement" source)) [kind source])
+        (if (= :only (:statement options))
+          (assert (fails? #(emit kind "expression" source)) [kind source])
+          (assert (= (str "(target " head " value)") (emit kind "expression" source)) [kind source]))
+        (doseq [args ["" "target" "target value extra"]]
+          (assert (fails? #(emit kind "statement" (str "(" head " " args ")"))) [kind head args]))))
+    (doseq [[kind source] [[:swift "(++ n)"] [:py "(__++ n)"] [:lua "(+= n 1)"]
+                           [:java "(__! value)"] [:cs "(__!! value)"] [:glsl "(-> p field)"]]]
+      (assert (fails? #(emit kind "expression" source)) [kind source]))
+    (doseq [kind [:c :cpp :m :mm :h]]
+      (assert (= "(pointer -> field)" (emit kind "expression" "(-> pointer field)")) kind))
+    (doseq [kind [:c :swift :cs :kt :js :py :lua]]
+      (assert (= "(x + 1)" (emit kind "expression" "(clo/-> x (+ 1))")) kind))
+    (assert (= "((a = b)!)" (emit :cs "expression" "(clo/postfix \"!\" (set! a b))")))
+    (assert (= "((await task)!)" (emit :cs "expression" "(__! (await task))")))
+    (assert (= "((-2)!)" (emit :cs "expression" "(clo/postfix \"!\" -2)")))
+    (doseq [source ["(clo/postfix op x)" "(clo/postfix \"\" x)" "(clo/postfix \"++; f()\" x)"
+                    "(clo/postfix \"word\" x)" "(clo/postfix \"++\")" "(clo/postfix \"++\" a b)"]]
+      (assert (fails? #(emit :js "expression" source)) source))
+    (let [source "#?(:c (^= flags mask) :py (@= matrix rhs) :glsl (^^ a b)
+                     :kt (__!! value) :swift (__! value))"]
+      (doseq [[kind form] [[:c (list (symbol "^=") 'flags 'mask)]
+                           [:py (list (symbol "@=") 'matrix 'rhs)]
+                           [:glsl (list (symbol "^^") 'a 'b)]
+                           [:kt '(__!! value)] [:swift '(__! value)]]]
+        (assert (= [form] (read-forms source kind)) kind)))
+    (assert (= '[value! reset!] (read-forms "value! reset!" :js)))
+    (assert (= '[value! reset!] (read-forms "value! reset!" :swift)))
+    (doseq [table [{"__++" {:token "++" :postfix 2}}
+                   {"__++" {:token "++" :postfix true :prefix true}}
+                   {"__++" {:token "++" :postfix true :infix 2}}
+                   {"__++" {:token "words" :postfix true}}
+                   {"+=" {:infix 2 :statement false}}
+                   {"+=" {:infix 2 :statement :sometimes}}
+                   {"__++" {:token "++" :postfix true} "post" {:token "++" :postfix true}}]]
+      (assert (fails? #(operators/validate table)) table))
+    (let [language (operators/install (compiler/dialect :c) {})]
+      (doseq [context [:expressions :statements], head '[+= ++ __++]]
+        (assert (not (get-in language [context head])) [context head]))
+      (assert (get-in language [:statements 'set!])))
+    (assert (fails? #(operators/install (compiler/dialect :c) {"set!" {:token "+=" :infix 2 :statement :only}})))
+    (assert (fails? #(operators/install (dissoc (compiler/dialect :c) :operator-statement)
+                                       {"+=" {:infix 2 :statement :only}}))))
+  ;; Native punctuation also remains usable in explicit substitution patterns.
+  (doseq [[kind head] [[:c "^="] [:py "@"] [:py "@="] [:glsl "^^"]]]
+    (let [source (str "#clo {:langs [" kind "] :subs {(" head " a b) [(combine a b)]}}"
+                      "(use (" head " left right))")]
+      (assert (= '[(use (combine left right))]
+                 (get-in (compiler/read-module source) [:forms kind])) [kind head])))
+  ;; Native compilation checks old/new values and side effects on computed targets.
+  (let [source "(decl next-index: int [])
+                (decl amount: int [])
+                (defn before: int [value: int*] (++ *value))
+                (defn after: int [value: int*] (__++ *value))
+                (defn change: void [values: int*]
+                  (+= (get values (next-index)) (amount)))"
+        driver "#include <assert.h>
+                static int indices, amounts;
+                int next_index(void) { ++indices; return 0; }
+                int amount(void) { ++amounts; return 4; }
+                int main(void) {
+                  int n = 1, values[] = {3};
+                  assert(before(&n) == 2 && n == 2);
+                  assert(after(&n) == 2 && n == 3);
+                  change(values);
+                  assert(values[0] == 7 && indices == 1 && amounts == 1);
+                  return 0;
+                }"]
+    (doseq [[kind language std] [[:c "c" "c11"] [:cpp "c++" "c++17"]]]
+      (let [file (fs/file dir (str "mutations." (name kind)))
+            exe (str file ".out")]
+        (spit file (str (compiler/compile-source (compiler/dialect kind) source) driver))
+        (run {} "clang" "-x" language (str "-std=" std) "-Wall" "-Werror" (str file) "-o" exe)
+        (run {} exe))))
+  ;; += must preserve Python's in-place protocol and aliases to the same list.
+  (let [file (fs/file dir "mutations.py")]
+    (spit file (str (compiler/compile-source (compiler/dialect :py)
+                      "(defn change [items] (+= (get items (next-index)) (amount)))")
+                   "\nindices = amounts = 0\n"
+                   "def next_index():\n  global indices\n  indices += 1\n  return 0\n"
+                   "def amount():\n  global amounts\n  amounts += 1\n  return [2]\n"
+                   "original = [1]\nitems = [original]\nchange(items)\n"
+                   "assert original == [1, 2] and items[0] is original\nassert indices == amounts == 1\n"))
+    (run {} "python3" (str file)))
+  ;; C++ overloads can give += and the two ++ positions independent behavior.
+  (let [file (fs/file dir "overloaded-mutations.cpp")
+        exe (str file ".out")]
+    (spit file (str "#include <cassert>\n"
+                   "struct Counter {\n  int value;\n"
+                   "  Counter& operator+=(int n) { value += n * 10; return *this; }\n"
+                   "  Counter& operator++() { value += 2; return *this; }\n"
+                   "  Counter operator++(int) { Counter old = *this; value += 3; return old; }\n};\n"
+                   (compiler/compile-source (compiler/dialect :cpp)
+                     "(defn add: void [counter: Counter&] (+= counter 2))
+                      (defn before: Counter [counter: Counter&] (++ counter))
+                      (defn after: Counter [counter: Counter&] (__++ counter))")
+                   "int main() { Counter c{1}; add(c); assert(c.value == 21);\n"
+                   "  assert(before(c).value == 23 && c.value == 23);\n"
+                   "  assert(after(c).value == 23 && c.value == 26); }\n"))
+    (run {} "clang++" "-std=c++17" "-Wall" "-Werror" (str file) "-o" exe)
+    (run {} exe))
+  ;; Logical assignments must keep the target language's short-circuit behavior.
+  (let [file (fs/file dir "logical-mutations.js")]
+    (spit file (str "function verify(value) { if (!value) throw new Error('mutation'); }\n"
+                   (compiler/compile-source (compiler/dialect :js)
+                     "(decl [calls | let = 0, enabled | let = false, fallback | let = null])
+                      (defn step [] (++ calls) 7)
+                      (&&= enabled (step))
+                      (verify (== calls 0))
+                      (||= enabled (step))
+                      (??= enabled (step))
+                      (??= fallback (step))
+                      (verify (&& (== calls 2) (== enabled 7) (== fallback 7)))")))
+    (run {} "node" (str file))))
+
+(defn mutation-substitution-tests []
+  (let [removed '[java/inc java/dec cs/inc cs/pre-inc div! rem! bit-and! bit-or! bit-xor!]
+        stems ["c" "cpp" "objc" "objcpp" "header" "metal" "glsl"
+               "java" "csharp" "javascript" "python" "kotlin" "swift"]]
+    (doseq [stem stems
+            :let [language (compiler/load-language stem)
+                  kind (:id language)
+                  guide (slurp (compiler/language-file (str stem ".md")))
+                  [_ table] (re-find #"(?s)Suggested mutation aliases.*?```clojure\n(.*?)\n```" guide)
+                  rows (re-seq #"(?m)^[{ ](\([^()\n]+\)) +(\([^()\n]+\))\}?$" table)
+                  subs (str "{" (str/join " " (for [[_ pattern replacement] rows]
+                                                (str pattern " [" replacement "]"))) "}")
+                  header (str "#clo {:langs [" kind "] :subs " subs "}\n")
+                  body (fn [value]
+                         (case kind
+                           (:java :cs) (str "(defclass Sample (sample: void [] " value "))")
+                           :swift (str "(defn sample: Void [] " value ")")
+                           :kt (str "(defn sample: Unit [] " value ")")
+                           (:js :py) (str "(defn sample [] " value ")")
+                           (str "(defn sample: void [] " value ")")))]]
+      (assert (seq rows) stem)
+      (doseq [context [:expressions :statements], head removed]
+        (assert (not (get-in language [context head])) [kind head context]))
+      (doseq [[_ pattern replacement] rows
+              :let [alias (second (re-find #"^\((\S+)" pattern))
+                    apply-args #(-> %
+                                    (str/replace #"\bx\b" "(get counts (nextIndex))")
+                                    (str/replace #"\bn\b" "(amount)"))
+                    compile #(mapv :code (compiler/compile-module (compiler/read-module %) "Sample.clo" {}))]]
+        (assert (not (get-in language [:expressions (symbol alias)])) [kind alias])
+        (assert (not (get-in language [:statements (symbol alias)])) [kind alias])
+        (assert (= (compile (str "#clo {:langs [" kind "]}\n" (body (apply-args replacement))))
+                   (compile (str header (body (apply-args pattern))))) [kind alias])))))
+
 (defn operator-substitution-tests []
   (let [emit #(example-output (compiler/dialect %1) {:context "expression" :text %2})]
     (doseq [kind [:c :cpp :h :m :mm :swift :glsl :metal :java :kt :cs :js :py :lua]]
@@ -1629,7 +1798,7 @@ int main(void) {
       (assert (= "(-next())" (emit kind "(clo/prefix \"-\" (next))")) kind)
       (assert (= "(-(-2))" (emit kind "(clo/prefix \"-\" -2)")) kind))
     (assert (= "(not ready)" (emit :py "(clo/prefix \"not\" ready)")))
-    (assert (= "(+(++n))" (emit :cs "(clo/prefix \"+\" (cs/pre-inc n))")))
+    (assert (= "(+(++n))" (emit :cs "(clo/prefix \"+\" (++ n))")))
     (assert (= "(-(a = b))" (emit :cs "(clo/prefix \"-\" (set! a b))")))
     (doseq [bad ["(clo/prefix op x)" "(clo/prefix \"\" x)" "(clo/prefix \"!; f()\" x)"
                  "(clo/prefix \"not in\" x)" "(clo/prefix \"!\")" "(clo/prefix \"!\" a b)"]]
@@ -1643,7 +1812,7 @@ int main(void) {
         forms #(get-in (compiler/read-module (str header %)) [:forms :js])]
     (assert (= '[(use f (one x) (two x y) (many x y z))]
                (forms "(use f (f x) (f x y) (f x y z))")))
-    (assert (= '[(two (next) y)] (forms "(-> (next) (f y))")))
+    (assert (= '[(two (next) y)] (forms "(clo/-> (next) (f y))")))
     (assert (fails? #(forms "(f)"))))
   (doseq [rows ["(f a) [(g a)] (f b) [(h b)]"
                 "(f a ...) [(g a ...)] (f a b ...) [(h a b ...)]"
@@ -2214,7 +2383,7 @@ int main(void) {
 
                   :metal [(decl [gain: float | constant = 1.0f])])
               (defn adjust: float [x: float]
-                (decl [y: float = (-> x (scale #?(:h count :glsl gain :metal gain)) (offset 2.0))])
+                (decl [y: float = (clo/-> x (scale #?(:h count :glsl gain :metal gain)) (offset 2.0))])
                 y)"
         compile-outputs (fn [outputs]
                           (let [source (str "(ns example {:outputs " outputs "}) " body)]
@@ -2482,7 +2651,7 @@ int main(void) {
       (assert (str/includes? (emit (compiler/dialect kind) "(get p ->width)") "p->width"))
       (assert (str/includes? (emit (compiler/dialect kind) "(get p ->link.open)") "p->link.open")))
     (doseq [d [swift (compiler/dialect :glsl) (compiler/dialect :metal)]]
-      (assert (str/includes? (emit d "(-> (get-in p [.values 0]) scale)") "scale(p.values[0])"))
+      (assert (str/includes? (emit d "(clo/-> (get-in p [.values 0]) scale)") "scale(p.values[0])"))
       (doseq [body ["p->width" "(get p ->width)" "(get-in p [.view ->width])"
                     "(set! p ->width 2) 1" "(set-in! p [0 ->width] 2) 1"]]
         (let [error (try (emit d body) nil (catch clojure.lang.ExceptionInfo e e))]
@@ -2856,12 +3025,12 @@ int main(void) {
                  (emit kind "(& 7 (>> 12 1))")) kind))
     (assert (= "(7 and (12 shr 1))" (emit :kt "(and 7 (shr 12 1))")))
     (assert (= "(7 & (1 << 2))" (emit :cs "(& 7 (<< 1 2))")))
-    (assert (fails? #(emit :cs "(>> x 1)")))
-    (assert (fails? #(emit :py "(<< x 1)")))
+    (assert (= "(x >> 1)" (emit :cs "(>> x 1)")))
+    (assert (= "(x << 1)" (emit :py "(<< x 1)")))
     (assert (= "(x >>> 1)" (emit :java "(>>> x 1)")))
-    (doseq [kind [:c :cpp :h :m :mm :java :cs]]
+    (doseq [kind [:c :cpp :h :m :mm :java :cs :py :js :swift :glsl :metal]]
       (assert (= "(~x)" (emit kind "(~ x)")) kind))
-    (doseq [kind [:kt :lua :py :js :swift]]
+    (doseq [kind [:kt :lua]]
       (assert (fails? #(emit kind "(~ x)")) kind))
     (doseq [source ["(& x y)" "(| x y)" "(<< x y)" "(>> x y)"]]
       (assert (fails? #(emit :kt source)) source)))
@@ -2872,7 +3041,7 @@ int main(void) {
                                (bits/xor a b) [(^ a b) (xor a b)]}}
                   (defclass Mask [n: number | private =
                     #?(:java (bits/and (left) (right))
-                       :kt (-> (left) (bits/and (right)))),
+                       :kt (clo/-> (left) (bits/and (right)))),
                     x: number | private = (bits/xor (left) (right))])")
         [java kt] (map :code (compiler/compile-module module "Mask.clo" {}))]
     (assert (str/includes? java "private int n = (left() & right());"))
@@ -3164,8 +3333,8 @@ int main(void) {
     (assert (fails? #(emit :m "(typedef Names: <NSArray 1>)")))
     (assert (fails? #(compiler/compile-source swift "(decl [x: <Set 2> = nil])")))
     (doseq [kind (keys compiler/dialects)]
-      (assert (= '[(< a b) (<= a b) (> a b) (>= a b) (-> x f)]
-                 (read-forms "(< a b) (<= a b) (> a b) (>= a b) (-> x f)" kind)) kind))
+      (assert (= '[(< a b) (<= a b) (> a b) (>= a b) (clo/-> x f)]
+                 (read-forms "(< a b) (<= a b) (> a b) (>= a b) (clo/-> x f)" kind)) kind))
     (assert (= "std::max<int>((a < b), (a > b))"
                (expression :cpp "(<std::max int> (clo/infix \"<\" a b) (clo/infix \">\" a b))")))
     (let [[t & rest] (read-forms "<Box <Pair int>> (clo/infix \">\" x y) (>> x 1) p->x" :cpp)]
@@ -3371,7 +3540,7 @@ int main(void) {
     (assert (= "camera:Apply()" (emit :lua "(camera:Apply)") (emit :lua "(call camera :Apply)")))
     (assert (= "scene.camera:Apply(pitch)" (emit :lua "(scene.camera:Apply pitch)")))
     (assert (= "get_camera():apply_now(pitch):render()"
-               (emit :lua "(-> (get-camera) (call :apply-now pitch) (call :render))")))
+               (emit :lua "(clo/-> (get-camera) (call :apply-now pitch) (call :render))")))
     (assert (= "camera.Apply(\"pitch\")" (emit :lua "(call camera .Apply :pitch)")))
     (assert (= "camera[\"Apply\"]" (emit :lua "(get camera :Apply)")))
     (doseq [name ["a:" "a::" "a:::b"]]
@@ -3387,11 +3556,11 @@ int main(void) {
   (doseq [kind [:java :cs :py :js :lua]]
     (let [emit #(example-output (compiler/dialect kind) {:context "expression" :text %})]
       (assert (= "source().read().take(2)"
-                 (emit "(-> (source) (call .read) (call .take 2))")
+                 (emit "(clo/-> (source) (call .read) (call .take 2))")
                  (emit "(call (call (source) .read) .take 2)")) kind)
-      (assert (= "source().read.take(2)" (emit "(-> (source) (get .read) (call .take 2))")) kind)
+      (assert (= "source().read.take(2)" (emit "(clo/-> (source) (get .read) (call .take 2))")) kind)
       (assert (= "items.take(2)" (emit "(items.take 2)")) kind)
-      (doseq [bad ["(.read x)" "(-> x .read)" "(-> x (.take 2))"]]
+      (doseq [bad ["(.read x)" "(clo/-> x .read)" "(clo/-> x (.take 2))"]]
         (assert (fails? #(emit bad)) [kind bad])))))
 
 (defn optional-access-tests [dir]
@@ -3429,7 +3598,7 @@ int main(void) {
                (Main: int | static []
                  (decl [obj: object = 42])
                  (decl [i = 0])
-                 (decl [text = (?? (call (as obj string) ?.Substring (cs/pre-inc i)) \"ok\")])
+                 (decl [text = (?? (call (as obj string) ?.Substring (++ i)) \"ok\")])
                  (decl [rows = (cs/array-of [text])])
                  (decl [size = (?? (get-in rows [? i ?.Length]) 0)])
                  (return (if (clo/infix \"&&\" (clo/infix \"==\" i 0) (clo/infix \"==\" size 2)) 0 1))))"))
@@ -3622,7 +3791,7 @@ int main(void) {
                             (set! (get xs 0) 0)
                             (decl [actual = (call query .ToArray)])
                             (decl [expected = (cs/array-of [2 3 5])])
-                            (decl [squares = (-> (for [x: int, xs :when (clo/infix \">\" x 0)] (clo/infix \"*\" x x))
+                            (decl [squares = (clo/-> (for [x: int, xs :when (clo/infix \">\" x 0)] (clo/infix \"*\" x x))
                                              (call .ToList))])
                             (return (if (clo/infix \"&&\" (actual.SequenceEqual expected)
                                              (clo/infix \"==\" (squares.Sum) 13)) 0 1))")))]
@@ -3685,8 +3854,8 @@ int main(void) {
                            "const int n = 3;"))
     (assert (= (emit "(defclass X (F: void [] (dotimes [y: long, rows x data.Length] (Visit x y))))")
                (emit "(defclass X (F: void []
-                        (cs/for [(decl [y: long = 0]) (clo/infix \"<\" y rows) (cs/inc y)]
-                          (cs/for [(decl [x: int = 0]) (clo/infix \"<\" x data.Length) (cs/inc x)]
+                        (cs/for [(decl [y: long = 0]) (clo/infix \"<\" y rows) (__++ y)]
+                          (cs/for [(decl [x: int = 0]) (clo/infix \"<\" x data.Length) (__++ x)]
                             (Visit x y)))))")))
     (assert (= (emit "(defclass X | #[A] [])") (emit mixed)))
     (assert (= '((objc/send obj :draw)) (read-forms mixed :m)))
@@ -3839,6 +4008,8 @@ int main(void) {
 
 (defn check! [dir]
   (operator-declaration-tests dir)
+  (mutation-operator-tests dir)
+  (mutation-substitution-tests)
   (operator-substitution-tests)
   (infix-form-tests)
   (native-operator-tests)

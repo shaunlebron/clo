@@ -279,6 +279,7 @@
 (merge s/script
   {:id :py
    :comment "#"
+   :operator-statement common/operator-statement
    :arguments arguments
    :binding binding-target
    :selector selector

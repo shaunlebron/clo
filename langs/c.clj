@@ -232,7 +232,7 @@
 (defn condition [test]
   (cond
     (and (seq? test) (= 'cond (first test))) (recur (s/expand-cond test true))
-    (and (seq? test) (= '-> (first test))) (recur (macroexpand-1 test))
+    (and (seq? test) (= 'clo/-> (first test))) (recur (common/thread-first test))
     (and (seq? test)
          (or (= 'if (first test)) (:condition (common/operator-options (str (first test)))))) (expr test)
     (and (seq? test) (= 'clo/infix (first test))
@@ -630,6 +630,7 @@
                    "pp" "Write a preprocessor directive as ##(...)"}
    :fragment fragment
    :end ";"
+   :operator-statement common/operator-statement
    :definition definition})
 
 (def dialect

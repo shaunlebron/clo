@@ -141,9 +141,10 @@
 
 (defn tables [languages langs text]
   (when text
-    ;; Read caret as an operator symbol rather than EDN metadata.
-    (let [key-reader {:readers {:symbol-pattern #"\^"
-                               :token (fn [s _] (edn/read-string s))}}
+    ;; Native spellings such as ^= and @ are symbols, not EDN reader macros.
+    (let [key-reader {:operators (apply merge (map :operators (vals languages)))
+                      :readers {:symbol-pattern #"\^"
+                                :token (fn [s _] (edn/read-string s))}}
           rules (reader/with-reader (assoc languages ::key key-reader) text nil
                   (fn [next-token form _] (read-rules next-token form langs)))]
       (into {} (for [[i lang] (map-indexed vector langs)]
@@ -233,8 +234,8 @@
                 :else (walk/walk type-form identity x)))
             (rewrite [original]
               ;; Match the original head; replacement rows are final.
-              (let [original (if (and thread? (seq? original) (= '-> (first original)))
-                               (with-meta (macroexpand-1 original) (meta original))
+              (let [original (if (and thread? (seq? original) (= 'clo/-> (first original)))
+                               (with-meta (macroexpand-1 (cons '-> (rest original))) (meta original))
                                original)
                     form (cond
                            (and (record? original) (contains? original :base) (contains? original :args))

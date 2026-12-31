@@ -191,7 +191,7 @@
                                   (empty? rules) (read-forms source kind)
                                   :else (substitutions/expand rules
                                           (reader/read-forms languages source kind (substitutions/aliases rules))
-                                          (contains? (:expressions language) '->)
+                                          (contains? (:expressions language) 'clo/->)
                                           (:type-arguments language {})))]
                        (check (seq body) "Empty module" (or decl config))
                        (when-let [validate (:check-module language)] (validate language decl body))

@@ -10,7 +10,7 @@ C and Swift share calls, member selection and operators. These examples use C.
 - [Names and calls](#names-and-calls)
 - [Conditions and operators](#conditions-and-operators)
   - [Native operator declarations](#native-operator-declarations)
-  - [Prefix and infix emission](#prefix-and-infix-emission)
+  - [Prefix, infix and postfix emission](#prefix-infix-and-postfix-emission)
 - [Simple function bodies](#simple-function-bodies)
 - [Assignments and loops](#assignments-and-loops)
 
@@ -143,7 +143,14 @@ are documentation, not automatically installed aliases.
 ```
 
 - `:prefix true` accepts exactly one operand.
+- `:postfix true` accepts exactly one operand, after which the token is emitted.
+  Give postfix calls an operand placeholder, as in `__++` with `:token "++"`.
 - `:infix 2` accepts exactly two; `:infix :chain` accepts two or more.
+- `:statement true` also installs a statement handler, without the expression's
+  outer parentheses and with the target's statement ending. Use it for native
+  compound assignments and prefix/postfix increments.
+- `:statement :only` installs only the statement handler. Python, Kotlin and
+  Swift compound assignments cannot supply values.
 - `:associativity` records native `:left`, `:right` or Python `:comparison` chains.
 - `:token` supplies the emitted spelling when the callable head differs,
   such as `is-not` for `is not` or `lua/len` for `#`.
@@ -155,10 +162,14 @@ are documentation, not automatically installed aliases.
 
 Empty maps explicitly opt out. Duplicate blocks, malformed data, unknown
 options and conflicts with grammar handlers fail when the dialect loads.
-Assignments, casts, increments and type-consuming operators keep dedicated
+Native compound assignments and increments are declared here, separately
+for each language. Plain assignment keeps `set!` and `set-in!`; `=` is not
+installed as an operator. Casts and type-consuming operators keep dedicated
 language handlers. The target compiler checks operand types and legality.
+Each native token can be declared once per position, so prefix `++` and
+postfix `__++` can share a token without introducing aliases.
 
-### Prefix and infix emission
+### Prefix, infix and postfix emission
 
 Use `(clo/infix "operator" a b ...)` to emit a parenthesized native infix
 expression with at least two operands. The operator must be a literal
@@ -183,6 +194,18 @@ Prefix emission also separates adjacent signs, as in `(-(-2))`.
 C# preserves its existing left-nested grouping for addition chains.
 These primitives also accept literal operator spellings not registered in
 the declaration; the target compiler checks them.
+
+Use `(clo/postfix "operator" a)` for a punctuation operator after one operand.
+It parenthesizes its result and groups bare assignment operands, just like
+prefix emission. For example, `(__++ x)` emits `(x++)` through
+`(clo/postfix "++" x)`. The registered `(__++ x)` call in statement position
+emits `x++;`.
+Postfix `__!` in Swift and C#, and `__!!` in Kotlin, preserve their distinct
+native meanings. No suffix reader shorthand is added.
+
+Expression threading uses `clo/->`. It transforms Clo source before operator
+emission and substitution matching; native `->` remains member access where
+supported. Pointer selectors such as `->field` are unchanged.
 
 ```clojure input expression
 ;; input expression
@@ -228,7 +251,7 @@ In an expression, all three children of `if` must produce values. Nested branche
 
 ```clojure input expression
 ;; input expression
-(cond ready (-> x inc) :else 0)
+(cond ready (clo/-> x inc) :else 0)
 ```
 
 ```c output

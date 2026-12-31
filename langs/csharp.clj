@@ -176,42 +176,36 @@
     (str "new " (type-name t) (when (or (seq params) (empty? init)) (args-text params))
          (when (seq init) (str " " (expr (second init)))))))
 
-(defn infix [op a b] (str (expr a) " " op " " (expr b)))
-
 (def expressions
-  (merge
-    (into {} (for [[op token] '{set! "=" += "+=" -= "-=" *= "*=" div! "/=" bit-and! "&="}]
-               ;; Statements use bare assignments; infix operands need grouping.
-               [op (with-meta (partial infix token) {:clo/raw-expression true})]))
-    {'clo/infix common/infix-call
-     'clo/prefix common/prefix-call
-     'for query
-     'str (fn [& parts]
-            (if (seq parts) (str "string.Concat(new object[] { " (comma (map expr parts)) " })") "\"\""))
-     '-> (common/expressions '->)
-     'cs/inc #(str (expr %) "++")
-     'cs/pre-inc #(str "++" (expr %))
-     'if #(str "(" (expr %1) " ? " (expr %2) " : " (expr %3) ")")
-     'get #(access %1 [%2])
-     'get-in access
-     'call (fn [x step & args] (str (access x [step]) (args-text args)))
-     'call-in (fn [x steps & args] (str (access x steps) (args-text args)))
-     'new construct
-     'cs/array #(str "new " (type-name %1 (str "[" (expr %2) "]")))
-     'cs/array-of (fn ([xs] (str "new[] " (expr xs)))
-                    ([t xs] (str "new " (type-name t "[]") " " (expr xs))))
-     'cast (fn [x marker t]
-             (check (= marker :clo/type) "Expected cast value : Type" *form*)
-             (str "((" (type-name t) ")" (expr x) ")"))
-     'typeof #(str "typeof(" (type-name %) ")")
-     'as #(str "(" (expr %1) " as " (type-name %2) ")")
-     'is (fn [x t & names]
-           (str "(" (expr x) " is " (type-name t) (when (seq names) (str " " (identifier (first names)))) ")"))
-     'fn (fn [params x] (str "(" (comma (map identifier (syntax/untyped-parameters params))) ") => " (expr x)))
-     'await #(str "await " (expr %))
-     'out #(str "out " (expr %))
-     'in #(str "in " (expr %))
-     'ref #(str "ref " (expr %))}))
+  {'set! (with-meta #(str (expr %1) " = " (expr %2)) {:clo/raw-expression true})
+   'clo/infix common/infix-call
+   'clo/prefix common/prefix-call
+   'clo/postfix common/postfix-call
+   'for query
+   'str (fn [& parts]
+          (if (seq parts) (str "string.Concat(new object[] { " (comma (map expr parts)) " })") "\"\""))
+   'clo/-> (common/expressions 'clo/->)
+   'if #(str "(" (expr %1) " ? " (expr %2) " : " (expr %3) ")")
+   'get #(access %1 [%2])
+   'get-in access
+   'call (fn [x step & args] (str (access x [step]) (args-text args)))
+   'call-in (fn [x steps & args] (str (access x steps) (args-text args)))
+   'new construct
+   'cs/array #(str "new " (type-name %1 (str "[" (expr %2) "]")))
+   'cs/array-of (fn ([xs] (str "new[] " (expr xs)))
+                  ([t xs] (str "new " (type-name t "[]") " " (expr xs))))
+   'cast (fn [x marker t]
+           (check (= marker :clo/type) "Expected cast value : Type" *form*)
+           (str "((" (type-name t) ")" (expr x) ")"))
+   'typeof #(str "typeof(" (type-name %) ")")
+   'as #(str "(" (expr %1) " as " (type-name %2) ")")
+   'is (fn [x t & names]
+         (str "(" (expr x) " is " (type-name t) (when (seq names) (str " " (identifier (first names)))) ")"))
+   'fn (fn [params x] (str "(" (comma (map identifier (syntax/untyped-parameters params))) ") => " (expr x)))
+   'await (with-meta #(str "await " (expr %)) {:clo/raw-expression true})
+   'out #(str "out " (expr %))
+   'in #(str "in " (expr %))
+   'ref #(str "ref " (expr %))})
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Statements
@@ -271,7 +265,8 @@
               (fn [i t bound]
                 (str "for (" t " " i " = 0; (" i " < " bound "); " i "++)")))
    'cs/for (fn [[init test step] & xs]
-             (str "for (" (statement init) " " (expr test) "; " (expr step) ") " (body xs)))
+             (str "for (" (statement init) " " (expr test) "; "
+                  (str/replace (statement step) #";$" "") ") " (body xs)))
    'doseq iteration
    'with-open (fn [binding & xs] (str "using (" (local binding " = ") ") " (body xs)))
    'try try-body
@@ -340,6 +335,7 @@
  :identifier value-path
  :literal literal
  :end ";"
+ :operator-statement common/operator-statement
  :call (fn [op args] (str (if (symbol? op) (value-path op) (type-name op)) (args-text args)))
  :expressions expressions
  :statements statements

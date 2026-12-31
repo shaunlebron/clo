@@ -22,7 +22,7 @@ The new native primitives are JS `===`/`!==` and Lua `lua/len` (the `#`
 length operator). Lua length still assumes a suitable dense sequence.
 
 Threading expands before substitution matching in dialects that support
-`->`. Both `(-> (items) count)` and `(-> (items) (count))` therefore use
+`clo/->`. Both `(clo/-> (items) count)` and `(clo/-> (items) (count))` therefore use
 an ordinary `(count xs)` row. Forwarded arguments are evaluated once,
 in their original order. Replacement bodies still receive no further
 substitution pass.
@@ -60,7 +60,7 @@ uses native forms directly rather than adding rows to preserve every alias.
 | `bit-not` | Use `~` in C/C++/Objective-C, headers, Java and C#. |
 | `bit-xor` | Initially kept because the caret introduced reader metadata; the annotation migration below frees native `^`. |
 | Kotlin bitwise forms | Keep the related `bit-and`, `bit-or`, `bit-xor`, `bit-shift-left`, `bit-shift-right` vocabulary. Native `and`/`or` conflict with Clo's logical forms. |
-| Mutation forms such as `bit-and!`, `rem!`, `div!` | Retain assignment handlers; they describe mutation of a target rather than pure value aliases. |
+| Mutation forms such as `bit-and!`, `rem!`, `div!` | Now suggested explicit substitutions for native assignment operators. See [mutation naming](LANGUAGE.md#mutation-names) and the language guides. |
 
 This changes 98 Flex FOV files, Gambit's Swift shell and shared Stories
 fixture, and Parinfer's Lua-specific integer test. No new substitution rows
@@ -235,10 +235,12 @@ Suggested substitution maps remain documentation; they are not installed
 automatically. This supersedes the earlier requirement for native
 arithmetic rows in every module.
 
-`clo/infix` and `clo/prefix` remain lower-level emitters. Native arithmetic,
+`clo/infix`, `clo/prefix` and `clo/postfix` remain lower-level emitters. Native arithmetic,
 comparisons, logical operators, bitwise operators and coalescing operators
-now come from guide declarations. Assignment, increments, casts and
-operators that consume type syntax keep their dedicated grammar handlers.
+now come from guide declarations, as do compound assignments and increments.
+Plain assignment, casts and operators that consume type syntax keep their
+dedicated grammar handlers. Statement declarations control whether an
+operator can supply a value and omit expression parentheses where required.
 The generic compiler contains no target operator inventory. Each language
 opts in explicitly, including C-family derivatives and shader targets.
 
@@ -264,3 +266,26 @@ They cover malformed declarations, duplicate blocks/tokens, grammar
 conflicts, per-language boundaries, type constructors, grouping and
 native exponent/comparison-chain execution. Normal generation recompiles
 from the loaded declarations; no separate operator cache is introduced.
+
+## Mutation operators and qualified threading
+
+Native compound assignments and prefix/postfix operators replace the older
+Java and C# mutation handlers. Prefix calls use `++` and `--`; postfix calls
+use `__++`, `__--`, and language-specific `__!` or `__!!`. Expression
+threading is now `clo/->`, leaving native `->` available for pointer members.
+The [mutation naming rule](LANGUAGE.md#mutation-names) suggests optional
+word aliases such as `inc!`, `div!` and `bit-and!`. Prefer native operators
+unless shared source needs a common form across languages; symbolic
+alternatives such as `+!`, `-!` and `*!` are not suggested.
+
+The consuming-project migration changes 14 Flex FOV modules and two Gambit
+scout-shell modules. Parinfer's source already accepts the new compiler;
+its JavaScript output is regenerated for native `typeof` and `delete`.
+All 27 Flex FOV configurations, 20 Gambit outputs and both Parinfer outputs
+are compared with the saved baseline. Of 1,395 outputs, 1,391 match byte
+for byte. The two changed C# outputs differ in increment grouping and
+compile to byte-identical `Walk.dll` and `FlexCheck.dll` using the same Mono
+flags and retail references. The two JavaScript differences have identical
+parsed syntax trees; Parinfer's 634 tests pass. Normal project generation
+and build checks use the local compiler overrides while compiler pins
+remain unchanged. Comparison artifacts are under `/tmp/clo-mutation-migration`.

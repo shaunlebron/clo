@@ -168,6 +168,7 @@
 (merge s/script
   {:id :js
    :end ";"
+   :operator-statement common/operator-statement
    :binding binding-name
    :declaration
    (fn [scope {:keys [mods target type init? value]}]

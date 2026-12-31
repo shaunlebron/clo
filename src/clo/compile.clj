@@ -108,7 +108,8 @@
   (into clo.common/core-forms
         (concat
           (for [d (vals dialects), head (keys (:operators d))
-                :when (re-matches #"[!#%&*+./:<=>?^|~-]+" head)]
+                :when (or (:postfix (get (:operators d) head))
+                          (re-matches #"[!#%&*+./:<=>?@^|~-]+" head))]
             (symbol head))
           (for [d (vals dialects), context [:statements :module :expressions]
                 op (keys (context d))

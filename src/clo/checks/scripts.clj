@@ -23,7 +23,7 @@
     (assert (clo/infix \"==\" (call obj .read obj) 5))
     (assert (clo/infix \"==\" (get obj :read) obj.read))
     (defn source [] obj)
-    (assert (clo/infix \"==\" (-> (source) (call :read)) 5))
+    (assert (clo/infix \"==\" (clo/-> (source) (call :read)) 5))
     (decl [pair = (fn [] (10, 20))])
     (decl [[a b] = (pair)])
     (assert (clo/infix \"==\" (clo/infix \"+\" a b) 30))
@@ -304,7 +304,7 @@
        (verify (= (get calls FIRST) 0))
        (verify (= (- (nextValue) (nextValue)) -1))
        (verify (= (get calls FIRST) 2))
-       (verify (= (-> true (and (nextValue) (nextValue))) 4))
+       (verify (= (clo/-> true (and (nextValue) (nextValue))) 4))
        (verify (= (get calls FIRST) 4))
        (verify (= (- (nextValue)) -5))
        (verify (= (get calls FIRST) 5))")
@@ -334,7 +334,7 @@
              (verify (power "2 -3") 0.125)
              (verify "#?(:js (^ 5 3) :py (^ 5 3) :lua (^ 5 3))"
                      "#?(:js 6 :py 6 :lua 125)")
-             (verify (str "(-> 2 (" head " 3))") 8)
+             (verify (str "(clo/-> 2 (" head " 3))") 8)
              "(decl [calls" (when (= :js kind) " | const") " = [0]])\n"
              "(defn nextValue []\n"
              "  (set! calls " first-index " (clo/infix \"+\" (get calls " first-index ") 1))\n"
@@ -361,7 +361,7 @@
        (assert (clo/infix \"==\" (get calls 0) 3))
        (assert (clo/prefix \"not\" (< 3 2 (nextValue))))
        (assert (clo/infix \"==\" (get calls 0) 3))
-       (assert (-> 0 (< 1 2)))")
+       (assert (clo/-> 0 (< 1 2)))")
     (compiler/compile! source dest #{})
     (execute :py (fs/path dest "chains.py") "")))
 
@@ -382,8 +382,8 @@
                   #?(:js (decl [n | let = (count (items))])
                      :lua (decl [n = (count (items))]))
                   (use (= n 0))
-                  (use (-> (items) count))
-                  (use (-> (items) (count)))")
+                  (use (clo/-> (items) count))
+                  (use (clo/-> (items) (count)))")
         outputs (compiler/compile-module module "audit.clo" {})]
     (assert (= ["let n = items().length;\nuse((n === 0));\nuse(items().length);\nuse(items().length);\n"
                 "local n = (#items())\nuse((n == 0))\nuse((#items()))\nuse((#items()))\n"]

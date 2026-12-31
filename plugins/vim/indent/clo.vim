@@ -15,7 +15,7 @@ function! s:ThreadIndent() abort
     return -1
   endif
   let parent = strpart(getline(lnum), col - 1)
-  let offset = matchend(parent, '^(->\s\+\ze[^;[:space:]]')
+  let offset = matchend(parent, '^(clo/->\s\+\ze[^;[:space:]]')
   if offset < 0
     return -1
   endif

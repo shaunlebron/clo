@@ -229,8 +229,8 @@ Qualify keyword keys. Symbol keys and call heads may be bare or qualified.
 Replacements do not trigger further substitutions. Write the final
 spelling in each column, even if another row already supplies it.
 
-In dialects that support `->`, Clo expands threading before matching
-substitution rows. Thus `(-> (items) count)` matches `(count xs)` just
+In dialects that support `clo/->`, Clo expands threading before matching
+substitution rows. Thus `(clo/-> (items) count)` matches `(count xs)` just
 like `(count (items))`. Replacement bodies still do not trigger another
 substitution pass.
 

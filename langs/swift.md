@@ -23,29 +23,89 @@ This declaration is the source of truth for native callable operators.
 See the [operator declaration format](_common.md#native-operator-declarations).
 
 ```edn operators
-{"!"   {:prefix true :logical :not}
- "+"   {:prefix true :infix :chain :associativity :left}
- "-"   {:prefix true :infix :chain :associativity :left}
- "*"   {:infix :chain :associativity :left}
- "/"   {:infix :chain :associativity :left}
- "%"   {:infix 2}
- "=="  {:infix 2 :condition true}
- "!="  {:infix 2 :condition true}
- "<"   {:infix 2 :condition true}
- "<="  {:infix 2 :condition true}
- ">"   {:infix 2 :condition true}
- ">="  {:infix 2 :condition true}
- "&&"  {:infix :chain :associativity :left :condition true :logical :and}
- "||"  {:infix :chain :associativity :left :condition true :logical :or}
- "===" {:infix 2}
- "!==" {:infix 2}
- "&"   {:infix 2}
- "|"   {:infix 2}
- "<<"  {:infix 2}
- ">>"  {:infix 2}
- "^"   {:infix 2}
- "??"  {:infix 2}}
+{"!"    {:prefix true :logical :not}
+ "+"    {:prefix true :infix :chain :associativity :left}
+ "-"    {:prefix true :infix :chain :associativity :left}
+ "*"    {:infix :chain :associativity :left}
+ "/"    {:infix :chain :associativity :left}
+ "%"    {:infix 2}
+ "=="   {:infix 2 :condition true}
+ "!="   {:infix 2 :condition true}
+ "<"    {:infix 2 :condition true}
+ "<="   {:infix 2 :condition true}
+ ">"    {:infix 2 :condition true}
+ ">="   {:infix 2 :condition true}
+ "&&"   {:infix :chain :associativity :left :condition true :logical :and}
+ "||"   {:infix :chain :associativity :left :condition true :logical :or}
+ "==="  {:infix 2}
+ "!=="  {:infix 2}
+ "&"    {:infix 2}
+ "|"    {:infix 2}
+ "<<"   {:infix 2}
+ ">>"   {:infix 2}
+ "^"    {:infix 2}
+ "??"   {:infix 2}
+ "+="   {:infix 2 :statement :only}
+ "-="   {:infix 2 :statement :only}
+ "*="   {:infix 2 :statement :only}
+ "/="   {:infix 2 :statement :only}
+ "%="   {:infix 2 :statement :only}
+ "&="   {:infix 2 :statement :only}
+ "|="   {:infix 2 :statement :only}
+ "^="   {:infix 2 :statement :only}
+ "<<="  {:infix 2 :statement :only}
+ ">>="  {:infix 2 :statement :only}
+ "&+="  {:infix 2 :statement :only}
+ "&-="  {:infix 2 :statement :only}
+ "&*="  {:infix 2 :statement :only}
+ "&<<=" {:infix 2 :statement :only}
+ "&>>=" {:infix 2 :statement :only}
+ "&+"   {:infix 2}
+ "&-"   {:infix 2}
+ "&*"   {:infix 2}
+ "&<<"  {:infix 2}
+ "&>>"  {:infix 2}
+ "~"    {:prefix true}
+ "__!"  {:token "!" :postfix true}}
 ```
+
+Compound assignments emit the native operation directly. The target and
+value each appear once; `set!` remains ordinary assignment.
+
+```clojure input statement
+;; input statement
+(+= (get counts (nextIndex)) amount)
+```
+
+```swift output
+// output
+counts[nextIndex()] += amount
+```
+
+Compound assignments are statements and cannot supply a value.
+
+```clojure input expression
+;; input expression
+(__! value)
+```
+
+```swift output
+// output
+(value!)
+```
+
+```clojure input expression
+;; input expression
+(&+ left right)
+```
+
+```swift output
+// output
+(left &+ right)
+```
+
+`(__! value)` force-unwraps an optional and traps if it is nil.
+Bang-suffixed symbols retain their existing reader behavior.
 
 ## Substitutions
 
@@ -53,6 +113,22 @@ Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:swift` as needed.
 
 Native operators above are callable without substitution rows. Optional
 aliases use explicit rows; replacement bodies use final native spellings.
+
+Suggested mutation aliases follow the [update-function naming rule](../LANGUAGE.md#mutation-names).
+Choose these rows explicitly; the aliases are not compiler built-ins.
+
+```clojure
+{(div! x n)             (/= x n)
+ (rem! x n)             (%= x n)
+ (bit-and! x n)         (&= x n)
+ (bit-or! x n)          (|= x n)
+ (bit-xor! x n)         (^= x n)
+ (bit-shift-left! x n)  (<<= x n)
+ (bit-shift-right! x n) (>>= x n)}
+```
+
+These assignments are statement-only. No `inc!` or `dec!` row is suggested
+because this target has no native prefix increment or decrement operator.
 
 ```clojure
 {(not a)       (! a)

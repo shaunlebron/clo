@@ -15,6 +15,30 @@ including Babashka and ClojureScript via Squint.
          '[clo.compiler :as compiler])
 ```
 
+## Parinfer invariants
+
+Format Clojure dialects and Clo forms according to
+[Parinfer's invariants](https://shaunlebron.github.io/parinfer/#the-rules).
+Indentation and delimiters must describe the same nesting: running Indent
+Mode should preserve the form's structure, and Paren Mode should preserve
+its indentation. Balanced delimiters alone are not enough.
+
+- Indent a continuation inside its containing form. Do not indent it past
+  an opening delimiter unless it belongs inside that delimiter.
+- When a containing form closes, dedent the following line far enough to
+  show that it is outside that form. Align sibling forms consistently.
+- Keep closing delimiters in the preceding line's paren trail, before any
+  trailing comment. Do not put closing delimiters on a line of their own.
+- Preserve intentional indentation inside multiline strings; their contents
+  are not code indentation.
+
+```clojure
+(when ready
+  (draw (position x y)
+        color)
+  (present))
+```
+
 ## Clo file headers
 
 In a `#clo` header, write `:langs`, `:subs`, `:globals`, then `:opts`. Omit
@@ -115,6 +139,13 @@ without headings.
 
 Native arithmetic and comparison calls come from the language guide's
 operator declaration. Portable aliases require explicit module rows.
+
+Prefer native operator calls. Use operator `:subs` when a shared module
+needs one source form for different native spellings across its languages.
+Do not add operator aliases to a single-target module just to resemble
+Clojure. Suggested aliases in the language guides are options, not defaults.
+Before sharing a form, check its return value, evaluation behavior and
+whether each target permits it in a value or statement position.
 
 Use `if` for two alternatives. Prefer `cond` for a chain of alternatives
 that would otherwise nest an `if` in the next else branch. Keep an inner
@@ -371,13 +402,13 @@ and pointers. Write `int` when the host requires an integer flag.
 
 ## Clo expression threading
 
-In a multiline `->` form, align each step with the first expression after
-`->`. Keep nested arguments indented relative to their own step.
+In a multiline `clo/->` form, align each step with the first expression after
+`clo/->`. Keep nested arguments indented relative to their own step.
 
 ```clojure
-(-> (field.getText)
-    (call .toString)
-    (call .trim))
+(clo/-> (field.getText)
+        (call .toString)
+        (call .trim))
 ```
 
 ## Clo type threading
@@ -436,12 +467,12 @@ Use `.` for a value and `->` for a pointer, including on assignment.
 | `(cam->update dt)` | `(call cam ->update dt)` |
 
 For a computed receiver, use `(call (fetch id) .complete mask)`. In a
-`->` chain, use `call` to invoke a method and `get` to read a field.
+`clo/->` chain, use `call` to invoke a method and `get` to read a field.
 
 | Clo | Output |
 | --- | --- |
-| `(-> (source) (call .read) (call .take 2))` | `source().read().take(2)` |
-| `(-> (source) (get .read) (call .take 2))` | `source().read.take(2)` |
+| `(clo/-> (source) (call .read) (call .take 2))` | `source().read().take(2)` |
+| `(clo/-> (source) (get .read) (call .take 2))` | `source().read.take(2)` |
 
 In Swift and C#, prefer `obj?.foo` to `(get obj ?.foo)` and `(obj?.foo x)`
 to `(call obj ?.foo x)`. For a computed receiver, use `(get (fetch) ?.foo)`

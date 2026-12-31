@@ -17,7 +17,7 @@
      yield await
      get get-in set! set-in! str
      = not= and or not
-     ->})
+     clo/->})
 
 ;; Targets that use these spellings can recognize them after substitution.
 (def boolean-symbols #{(symbol "true") (symbol "false")})
@@ -191,25 +191,40 @@
         handler (when (seq? x) (get-in *dialect* [:expressions (first x)]))]
     (if (:clo/raw-expression (meta handler)) (str "(" text ")") text)))
 
-(defn prefix-call [op & args]
-  (require-form (and (string? op) (re-matches #"(?:[!#%&*+./:<=>?^|~-]+|[A-Za-z_]\w*)" op))
+(defn prefix-text [op & args]
+  (require-form (and (string? op) (re-matches #"(?:[!#%&*+./:<=>?@^|~-]+|[A-Za-z_]\w*)" op))
                 "Expected a literal prefix operator" *form*)
   (require-form (= 1 (count args)) "Expected one prefix operand" *form*)
   (let [text (operator-operand (first args))
         ;; Keep unary signs from joining into ++ or -- tokens.
         joined? (and (re-find #"[+-]$" op) (re-find #"^[+-]" text)
                      (= (last op) (first text)))]
-    (str "(" op (when (re-find #"\w$" op) " ")
-         (if joined? (str "(" text ")") text) ")")))
+    (str op (when (re-find #"\w$" op) " ")
+         (if joined? (str "(" text ")") text))))
+
+(defn prefix-call [op & args]
+  (str "(" (apply prefix-text op args) ")"))
+
+(defn postfix-text [op & args]
+  (require-form (and (string? op) (re-matches #"[!%&*+./:<=>?@^|~-]+" op))
+                "Expected a literal postfix operator" *form*)
+  (require-form (= 1 (count args)) "Expected one postfix operand" *form*)
+  (let [x (first args)
+        text (operator-operand x)]
+    (str (if (and (reader/numeric-literal? x) (re-find #"^[+-]" text))
+           (str "(" text ")") text) op)))
+
+(defn postfix-call [op & args]
+  (str "(" (apply postfix-text op args) ")"))
 
 (defn operator-options [token]
   (or (get (:operators *dialect*) token)
       (some (fn [[head options]] (when (= token (:token options head)) options))
             (:operators *dialect*))))
 
-(defn infix-call [op & args]
+(defn infix-text [op & args]
   (require-form (and (string? op)
-                    (re-matches #"(?:[!%&*+./:<=>?^|~-]+|[A-Za-z_]\w*(?: [A-Za-z_]\w*)*)" op))
+                    (re-matches #"(?:[!%&*+./:<=>?@^|~-]+|!?[A-Za-z_]\w*(?: [A-Za-z_]\w*)*)" op))
                 "Expected a literal infix operator" *form*)
   (require-form (<= 2 (count args)) "Expected at least two infix operands" *form*)
   (let [options (operator-options op)
@@ -219,22 +234,33 @@
                     (if (and power? (reader/numeric-literal? x) (re-find #"^[+-]" (:text x)))
                       (str "(" text ")")
                       text)))]
-    (let [values (map operand args)]
-      (if (= :left (:grouping options))
-        (reduce #(str "(" %1 " " op " " %2 ")") values)
-        (str "(" (str/join (str " " op " ") values) ")")))))
+    (str/join (str " " op " ") (map operand args))))
+
+(defn infix-call [op & args]
+  (if (= :left (:grouping (operator-options op)))
+    (do (require-form (<= 2 (count args)) "Expected at least two infix operands" *form*)
+        (reduce #(str "(" %1 " " op " " %2 ")") (map operator-operand args)))
+    (str "(" (apply infix-text op args) ")")))
+
+(defn operator-statement [position op args]
+  (str (apply (case position :prefix prefix-text :postfix postfix-text :infix infix-text) op args)
+       (:end *dialect*)))
+
+(defn thread-first [[_ & args]]
+  (macroexpand-1 (list* '-> args)))
 
 (def expressions
   (assoc {}
          'clo/infix infix-call
          'clo/prefix prefix-call
+         'clo/postfix postfix-call
          'if (fn [test yes no] (str "(" (expr test) " ? " (expr yes) " : " (expr no) ")"))
          'cond (fn [& clauses] (expr (branches clauses)))
          'get (fn [x step] (selector (expr x) step))
          'get-in (fn [x path]
                    (require-form (and (vector? path) (seq path)) "Expected a nonempty path" path)
                    (reduce selector (expr x) path))
-         '-> (fn [x & steps] (expr (macroexpand-1 (list* '-> x steps))))))
+         'clo/-> (fn [& args] (expr (thread-first (cons 'clo/-> args))))))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Simple function bodies

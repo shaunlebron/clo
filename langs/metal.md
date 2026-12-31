@@ -17,25 +17,86 @@ This declaration is the source of truth for native callable operators.
 See the [operator declaration format](_common.md#native-operator-declarations).
 
 ```edn operators
-{"!"  {:prefix true :logical :not}
- "+"  {:prefix true :infix :chain :associativity :left}
- "-"  {:prefix true :infix :chain :associativity :left}
- "*"  {:infix :chain :associativity :left}
- "/"  {:infix :chain :associativity :left}
- "%"  {:infix 2}
- "==" {:infix 2 :condition true}
- "!=" {:infix 2 :condition true}
- "<"  {:infix 2 :condition true}
- "<=" {:infix 2 :condition true}
- ">"  {:infix 2 :condition true}
- ">=" {:infix 2 :condition true}
- "&&" {:infix :chain :associativity :left :condition true :logical :and}
- "||" {:infix :chain :associativity :left :condition true :logical :or}
- "&"  {:infix 2}
- "|"  {:infix 2}
- "<<" {:infix 2}
- ">>" {:infix 2}
- "^"  {:infix 2}}
+{"!"    {:prefix true :logical :not}
+ "+"    {:prefix true :infix :chain :associativity :left}
+ "-"    {:prefix true :infix :chain :associativity :left}
+ "*"    {:infix :chain :associativity :left}
+ "/"    {:infix :chain :associativity :left}
+ "%"    {:infix 2}
+ "=="   {:infix 2 :condition true}
+ "!="   {:infix 2 :condition true}
+ "<"    {:infix 2 :condition true}
+ "<="   {:infix 2 :condition true}
+ ">"    {:infix 2 :condition true}
+ ">="   {:infix 2 :condition true}
+ "&&"   {:infix :chain :associativity :left :condition true :logical :and}
+ "||"   {:infix :chain :associativity :left :condition true :logical :or}
+ "&"    {:infix 2}
+ "|"    {:infix 2}
+ "<<"   {:infix 2}
+ ">>"   {:infix 2}
+ "^"    {:infix 2}
+ "+="   {:infix 2 :statement true}
+ "-="   {:infix 2 :statement true}
+ "*="   {:infix 2 :statement true}
+ "/="   {:infix 2 :statement true}
+ "%="   {:infix 2 :statement true}
+ "&="   {:infix 2 :statement true}
+ "|="   {:infix 2 :statement true}
+ "^="   {:infix 2 :statement true}
+ "<<="  {:infix 2 :statement true}
+ ">>="  {:infix 2 :statement true}
+ "++"   {:prefix true :statement true}
+ "--"   {:prefix true :statement true}
+ "__++" {:token "++" :postfix true :statement true}
+ "__--" {:token "--" :postfix true :statement true}
+ "~"    {:prefix true}}
+```
+
+Compound assignments emit the native operation directly. The target and
+value each appear once; `set!` remains ordinary assignment.
+
+```clojure input statement
+;; input statement
+(+= (get counts (next-index)) amount)
+```
+
+```metal output
+// output
+counts[next_index()] += amount;
+```
+
+Prefix calls use the bare operator; postfix calls put `__` before it.
+Statements omit expression parentheses.
+
+```clojure input expression
+;; input expression
+(++ count)
+```
+
+```metal output
+// output
+(++count)
+```
+
+```clojure input expression
+;; input expression
+(__++ count)
+```
+
+```metal output
+// output
+(count++)
+```
+
+```clojure input statement
+;; input statement
+(__-- count)
+```
+
+```metal output
+// output
+count--;
 ```
 
 ## Substitutions
@@ -44,6 +105,24 @@ Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:metal` as needed.
 
 Native operators above are callable without substitution rows. Optional
 aliases use explicit rows; replacement bodies use final native spellings.
+
+Suggested mutation aliases follow the [update-function naming rule](../LANGUAGE.md#mutation-names).
+Choose these rows explicitly; the aliases are not compiler built-ins.
+
+```clojure
+{(inc! x)               (++ x)
+ (dec! x)               (-- x)
+ (div! x n)             (/= x n)
+ (rem! x n)             (%= x n)
+ (bit-and! x n)         (&= x n)
+ (bit-or! x n)          (|= x n)
+ (bit-xor! x n)         (^= x n)
+ (bit-shift-left! x n)  (<<= x n)
+ (bit-shift-right! x n) (>>= x n)}
+```
+
+`inc!` and `dec!` use prefix operators and return the updated value.
+Keep `__++` and `__--` explicit when the previous value is needed.
 
 ```clojure
 {(not a)       (! a)

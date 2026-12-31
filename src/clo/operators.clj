@@ -8,13 +8,17 @@
 
 (defn validate [table]
   (check (map? table) "Expected an operator map" table)
-  (doseq [[head {:keys [token prefix infix associativity grouping signed-operands condition logical] :as options}] table]
+  (doseq [[head {:keys [token prefix postfix infix statement associativity grouping signed-operands condition logical] :as options}] table]
     (check (and (string? head) (re-matches #"\S+" head)) "Expected a callable operator spelling" head)
     (check (and (map? options)
-                (every? #{:token :prefix :infix :associativity :grouping :signed-operands :condition :logical} (keys options)))
+                (every? #{:token :prefix :postfix :infix :statement :associativity :grouping :signed-operands :condition :logical} (keys options)))
            "Unknown operator options" options)
-    (check (or prefix infix) "Expected a prefix or infix operator" options)
+    (check (or prefix postfix infix) "Expected a prefix, postfix or infix operator" options)
     (check (or (nil? prefix) (true? prefix)) "Prefix operators take one operand" options)
+    (check (or (nil? postfix) (and (true? postfix) (not prefix) (not infix)))
+           "Postfix operators take one operand and have a separate callable head" options)
+    (check (or (nil? statement) (true? statement) (= :only statement))
+           "Expected statement support as true or :only" options)
     (check (or (nil? infix) (= :chain infix) (and (integer? infix) (<= 2 infix)))
            "Expected an infix arity of at least two or :chain" options)
     (check (if (= :chain infix) (#{:left :right :comparison} associativity) (nil? associativity))
@@ -30,12 +34,19 @@
            "Logical roles require matching prefix or infix operators" options)
     (when token (check (string? token) "Expected a literal operator token" token))
     (when prefix
-      (check (re-matches #"(?:[!#%&*+./:<=>?^|~-]+|[A-Za-z_]\w*)" (or token head))
+      (check (re-matches #"(?:[!#%&*+./:<=>?@^|~-]+|[A-Za-z_]\w*)" (or token head))
              "Expected a single prefix operator token" (or token head)))
-    (check (re-matches #"(?:[!#%&*+./:<=>?^|~-]+|[A-Za-z_]\w*(?: [A-Za-z_]\w*)*)" (or token head))
+    (when postfix
+      (check (re-matches #"[!%&*+./:<=>?@^|~-]+" (or token head))
+             "Expected a punctuation postfix operator token" (or token head)))
+    (check (re-matches #"(?:[!#%&*+./:<=>?@^|~-]+|!?[A-Za-z_]\w*(?: [A-Za-z_]\w*)*)" (or token head))
            "Expected a native operator token" (or token head)))
-  (check (= (count table) (count (set (map (fn [[head options]] (:token options head)) table))))
-         "Declare each native token once; use subs for aliases" table)
+  (let [uses (for [[head options] table
+                   position [:prefix :postfix :infix]
+                   :when (get options position)]
+               [(:token options head) position])]
+    (check (= (count uses) (count (set uses)))
+           "Declare each native token once per position; use subs for aliases" table))
   table)
 
 (defn read-table [file]
@@ -50,33 +61,45 @@
         (catch Exception e
           (throw (ex-info (str file ":" line " " (ex-message e)) (ex-data e) e)))))))
 
-(defn fixity [{:keys [prefix infix]} n]
+(defn fixity [{:keys [prefix postfix infix]} n]
   (cond
     (and prefix (= 1 n)) :prefix
+    (and postfix (= 1 n)) :postfix
     (and infix (if (= :chain infix) (<= 2 n) (= infix n))) :infix))
+
+(defn without-operators [handlers]
+  (into {} (remove (fn [[_ handler]] (:clo/operator (meta handler))) handlers)))
 
 (defn install
   ([language table] (install language table (constantly nil)))
   ([language table current-form]
-    (if (nil? table)
-      language
-      (let [old (for [[head handler] (:expressions language) :when (:clo/operator (meta handler))] head)
-            expressions (apply dissoc (:expressions language) old)
-            prefix-call (expressions 'clo/prefix)
-            infix-call (expressions 'clo/infix)]
-        (check (or (empty? table) (and prefix-call infix-call)) "Operator declarations require expression emitters" (:id language))
-        (assoc language :operators table
-          :expressions
-          (into expressions
-            (for [[spelling {:keys [token] :as options}] table
-                  :let [head (symbol spelling)]]
-              (do
-                (check (not (contains? expressions head)) "Operator conflicts with a grammar handler" head)
-                [head (with-meta
-                        (fn [& args]
-                          (case (fixity options (count args))
-                            :prefix (apply prefix-call (or token spelling) args)
-                            :infix (apply infix-call (or token spelling) args)
-                            (check false (str "Invalid operator " head " with " (count args) " operands")
-                                   (or (current-form) (apply list head args)))))
-                        {:clo/operator options})]))))))))
+   (if (nil? table)
+     language
+     (let [expressions (without-operators (:expressions language))
+           statements (without-operators (:statements language))
+           emitters {:prefix (expressions 'clo/prefix)
+                     :postfix (expressions 'clo/postfix)
+                     :infix (expressions 'clo/infix)}
+           emit-statement (:operator-statement language)]
+       (reduce
+         (fn [result [spelling {:keys [token statement] :as options}]]
+           (let [head (symbol spelling)
+                 emit (fn [statement? args]
+                        (let [position (fixity options (count args))]
+                          (check position (str "Invalid operator " head " with " (count args) " operands")
+                                 (or (current-form) (apply list head args)))
+                          (if statement?
+                            (emit-statement position (or token spelling) args)
+                            (apply (emitters position) (or token spelling) args))))
+                 handler #(with-meta % {:clo/operator options})]
+             (check (not (or (contains? expressions head) (contains? statements head)))
+                    "Operator conflicts with a grammar handler" head)
+             (doseq [position [:prefix :postfix :infix] :when (get options position)]
+               (check (emitters position) "Operator declarations require matching expression emitters" head))
+             (when statement
+               (check emit-statement "Operator declarations require a statement emitter" head))
+             (cond-> result
+               (not= :only statement) (assoc-in [:expressions head] (handler (fn [& args] (emit false args))))
+               statement (assoc-in [:statements head] (handler (fn [& args] (emit true args)))))))
+         (assoc language :operators table :expressions expressions :statements statements)
+         table)))))

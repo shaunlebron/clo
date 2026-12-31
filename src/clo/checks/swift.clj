@@ -216,7 +216,7 @@
                      "(defn f [] -> Bool true)" "(defclass X [] (f [] -> Bool true))"
                      "(defn f ([] 0) ([x: Int] x))" "(defn f ([] -> Int 0))"
                      "(decl [f = (fn [x: Int = 1] x)])" "(defprotocol P (f [x: Int = 1]))"
-                     "(decl [a = (.read x)])" "(decl [a = (-> x .read)])" "(decl [a = (-> x (.take 2))])"
+                     "(decl [a = (.read x)])" "(decl [a = (clo/-> x .read)])" "(decl [a = (clo/-> x (.take 2))])"
                      "(clo/infix \"===\" a)" "(!== a b c)" "(is x)" "(is x [Int Int])"
                      "\"\\(n)\" \"\\()\"" "\"\\(a\"" "\"\\(a)" "(swift/interpolate x)" "(pp/if X a b)"
                      "##(when DEBUG)" "##(if DEBUG (draw))" "##(when (defined X) (draw))"

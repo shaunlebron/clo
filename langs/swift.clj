@@ -737,6 +737,7 @@
  :prefixes {"'" 'quote "@" 'swift/attribute}
  :call call
  :end ""
+ :operator-statement common/operator-statement
  :scope "do "
  :fragment fragment
  :check-options (fn [opts]

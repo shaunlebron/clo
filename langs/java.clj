@@ -80,7 +80,7 @@
 (defn body [forms] (block (syntax/spaced forms (map statement forms))))
 (defn branch [x] (if (and (seq? x) (= 'do (first x))) (body (rest x)) (body [x])))
 
-(declare members assignments)
+(declare members)
 
 (defn construct [t & args]
   (check (or (simple-symbol? t) (common/generic? t)) "Expected a Java constructor type" t)
@@ -98,7 +98,9 @@
          (cond
            (or (not= 1 (count forms)) (syntax/decl-form? x)) (body forms)
            (and (seq? x) (= 'do (first x))) (body (rest x))
-           (and (seq? x) (assignments (first x))) (body forms)
+           (and (seq? x)
+                (or (= 'set! (first x))
+                    (get-in compiler/*dialect* [:operators (str (first x)) :statement]))) (body forms)
            (and (seq? x) (get-in compiler/*dialect* [:statements (first x)])
                 (not (get-in compiler/*dialect* [:expressions (first x)]))) (body forms)
            :else (expr x)))))
@@ -124,17 +126,10 @@
          "Expected .method" member)
   (str (common/member (expr owner) member *form*) (args-text args)))
 
-(def assignments
-  (into {} (for [[op token] '{set! "=" += "+=" -= "-=" *= "*=" div! "/=" rem! "%="
-                              bit-or! "|=" bit-and! "&=" bit-xor! "^="
-                              >>= ">>=" <<= "<<=" >>>= ">>>="}]
-             [op (fn [target value] (str (expr target) " " token " " (expr value)))])))
-
 (def expressions
   (merge common/expressions
-    (into {} (for [[op emit] assignments]
-               [op (fn [target value] (str "(" (emit target value) ")"))]))
-    {'str (fn [& parts]
+    {'set! (fn [target value] (str "(" (expr target) " = " (expr value) ")"))
+     'str (fn [& parts]
             (let [xs (if (string? (first parts)) parts (cons "" parts))]
               (if (next xs) (str "(" (str/join " + " (map expr xs)) ")") (expr (first xs)))))
      'new construct
@@ -152,9 +147,7 @@
      'cast (fn [x marker t]
              (check (= marker :clo/type) "Expected cast value : Type" *form*)
              (str "((" (type-name t) ") " (expr x) ")"))
-     'instanceof (fn [x t] (str "(" (expr x) " instanceof " (type-name t) ")"))
-     'java/inc #(str (expr %) "++")
-     'java/dec #(str (expr %) "--")}))
+     'instanceof (fn [x t] (str "(" (expr x) " instanceof " (type-name t) ")"))}))
 
 ;;——————————————————————————————————————————————————————————————————————————————
 ;; Control flow
@@ -213,8 +206,6 @@
 
 (def statements
   (merge common/statements
-    (into {} (for [[op emit] (dissoc assignments 'set!)]
-               [op (fn [target value] (str (emit target value) ";"))]))
     {'throw #(str "throw " (expr %) ";")
      'do (fn [& forms] (body forms))
      'when (fn [test & forms] (str "if (" (expr test) ") " (body forms)))
@@ -310,6 +301,7 @@
  :identifier value-name
  :literal literal
  :end ";"
+ :operator-statement common/operator-statement
  :call common/call
  :expressions expressions
  :statements statements

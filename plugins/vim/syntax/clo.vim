@@ -13,7 +13,7 @@ unlet s:line s:words s:group
 syntax match cloDelimiter /[()[\]{}]/
 syntax match cloCall /(\@<=[a-zA-Z_]\%([[:alnum:]_*]\|[!?]\.\@!\|->\@!\)*/
 syntax match cloOperator /[-+*/<>=!&|?]\+/
-syntax match cloControl /(\@<=->\ze\%([[:space:],(]\|$\)/
+syntax match cloControl /(\@<=clo\/->\ze\%([[:space:],(]\|$\)/
 syntax match cloMember /\%([?!]\?\.\|->\)\h\w*/
 syntax match cloMember /\w\@<=\.\ze\%([[:space:],)]\|$\)/
 syntax match cloMarker /\%([[:space:],[]\)\@<=[?!]\ze[[:space:],\]]/

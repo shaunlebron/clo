@@ -249,6 +249,7 @@
  :literal literal
  :call call
  :end ""
+ :operator-statement common/operator-statement
  :expressions expressions
  :statements statements
  :declaration binding-text

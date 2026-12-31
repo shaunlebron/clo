@@ -42,7 +42,58 @@ See the [operator declaration format](_common.md#native-operator-declarations).
  "is"     {:infix 2}
  "in"     {:infix 2}
  "is-not" {:infix 2 :token "is not"}
- "not-in" {:infix 2 :token "not in"}}
+ "not-in" {:infix 2 :token "not in"}
+ "+="     {:infix 2 :statement :only}
+ "-="     {:infix 2 :statement :only}
+ "*="     {:infix 2 :statement :only}
+ "/="     {:infix 2 :statement :only}
+ "%="     {:infix 2 :statement :only}
+ "&="     {:infix 2 :statement :only}
+ "|="     {:infix 2 :statement :only}
+ "^="     {:infix 2 :statement :only}
+ "<<="    {:infix 2 :statement :only}
+ ">>="    {:infix 2 :statement :only}
+ "//="    {:infix 2 :statement :only}
+ "**="    {:infix 2 :statement :only}
+ "@="     {:infix 2 :statement :only}
+ "<<"     {:infix 2}
+ "@"      {:infix 2}
+ "~"      {:prefix true}}
+```
+
+Compound assignments emit the native operation directly. The target and
+value each appear once; `set!` remains ordinary assignment.
+
+```clojure input statement
+;; input statement
+(+= (get counts (next-index)) amount)
+```
+
+```python output
+# output
+counts[next_index()] += amount
+```
+
+Compound assignments are statements and cannot supply a value.
+
+```clojure input statement
+;; input statement
+(@= matrix rhs)
+```
+
+```python output
+# output
+matrix @= rhs
+```
+
+```clojure input expression
+;; input expression
+(@ left right)
+```
+
+```python output
+# output
+(left @ right)
 ```
 
 ## Substitutions
@@ -51,6 +102,25 @@ Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:py` as needed.
 
 Native operators above are callable without substitution rows. Optional
 aliases use explicit rows; replacement bodies use final native spellings.
+
+Suggested mutation aliases follow the [update-function naming rule](../LANGUAGE.md#mutation-names).
+Choose these rows explicitly; the aliases are not compiler built-ins.
+
+```clojure
+{(div! x n)             (/= x n)
+ (mod! x n)             (%= x n)
+ (bit-and! x n)         (&= x n)
+ (bit-or! x n)          (|= x n)
+ (bit-xor! x n)         (^= x n)
+ (bit-shift-left! x n)  (<<= x n)
+ (bit-shift-right! x n) (>>= x n)}
+```
+
+These assignments are statement-only. No `inc!` or `dec!` row is suggested
+because this target has no native prefix increment or decrement operator.
+
+Use `mod!` for Python’s modulo assignment; `rem!` would suggest different
+behavior for negative operands.
 
 ```clojure
 {(= a b)            (== a b)
