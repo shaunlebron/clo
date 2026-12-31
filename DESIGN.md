@@ -89,17 +89,19 @@ The field becomes `let items: [String] = []` in Swift and
 
 ### Substitution rows
 
-Use `nil`, `true` and `false` in `#clo` module bodies. The reader treats them as
-ordinary symbols. Put their target spellings in `:subs` when they differ,
-even for a single target. For example, use `nil [null]` in Kotlin and
-`nil [nil null]` for `:langs [:swift :kt]`. Both let you write `(return nil)`.
+Use native literal spellings in single-target modules, such as `null` in
+Kotlin and `None`, `True` and `False` in Python. Literal names are ordinary
+source symbols; they need no translation when already native. In shared
+modules, use explicit `:subs` rows when targets need different spellings.
+For example, `nil [nil null]` for `:langs [:swift :kt]` lets both targets
+share `(return nil)`.
 
 ```clojure
 #clo
-{:langs [       :py]
- :subs  {nil   [None]
-         true  [True]
-         false [False]}}
+{:langs [       :kt   :py]
+ :subs  {nil   [null  None]
+         true  [true  True]
+         false [false False]}}
 
 (defn parse-switch [text]
   (cond

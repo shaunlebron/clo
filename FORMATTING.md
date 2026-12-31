@@ -106,6 +106,11 @@ under their language headings. Use the same alignment for call patterns.
          (str/ends-with? s x) [(call s .hasSuffix x) (call s .endsWith x)]}
 ```
 
+Use native literal spellings in single-target modules, such as `null` in
+Kotlin or `None`, `True` and `False` in Python. Use literal `:subs` when a
+shared module needs one source spelling for different native literals.
+Explicit rows keep translations visible; native spellings need no legend.
+
 ## Generated code
 
 Use two spaces per indentation level in every target language. The shared
