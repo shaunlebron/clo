@@ -113,6 +113,10 @@ without headings.
 
 ## Clo conditionals
 
+Arithmetic and comparison examples assume the corresponding suggested
+operator rows in the module header. Standalone fragments use `clo/infix`
+and `clo/prefix` directly.
+
 Use `if` for two alternatives. Prefer `cond` for a chain of alternatives
 that would otherwise nest an `if` in the next else branch. Keep an inner
 decision inside its branch when it depends on that branch's setup.

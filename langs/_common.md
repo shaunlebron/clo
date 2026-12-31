@@ -9,7 +9,7 @@ C and Swift share calls, member selection and operators. These examples use C.
 - [Grouped names](#grouped-names)
 - [Names and calls](#names-and-calls)
 - [Conditions and operators](#conditions-and-operators)
-  - [Infix emission](#infix-emission)
+  - [Prefix and infix emission](#prefix-and-infix-emission)
 - [Simple function bodies](#simple-function-bodies)
 - [Assignments and loops](#assignments-and-loops)
 
@@ -115,25 +115,22 @@ camera.faces[i].width
 
 ## Conditions and operators
 
-Use native `%`, `&`, `|`, `<<` and `>>` where the dialect supports them.
-Java also supports `>>>`. C-family native code, Java and C# use `~` for
-bitwise complement. Use `^` for XOR in C-family dialects, Swift, Java,
-C#, JavaScript and Python. It no longer introduces reader metadata.
-Kotlin keeps its named bitwise forms. Logical `and` and `or` are now
-explicit substitution conventions rather than implicit value handlers.
+Arithmetic, equality, comparisons and logical operations use suggested call
+rows in each language guide. For example, `(% a b)` can map to
+`(clo/infix "%" a b)` and `(- a)` to `(clo/prefix "-" a)`. Copy the
+rows a module uses into its header. Fragments use the primitives directly.
+Replacement bodies also use final primitive forms.
 
-`%` retains the target's sign and numeric rules. For example, `(% -5 2)`
-is `-1` in C, Swift and JavaScript, and `1` in Python and Lua. It does not
-provide a portable remainder contract. Write native `/` for division;
-the operand types still determine whether it is integer or floating-point.
+The selected token retains the target's numeric and sign rules. For example,
+`(clo/infix "%" -5 2)` is `-1` in C, Swift and JavaScript, and `1` in
+Python and Lua. Division follows the operand types. These rows do not
+provide portable arithmetic contracts.
 
-The former `rem`, C-family `quot` and punctuation aliases have no implicit
-handlers. Native forms usually read better in a single-target module.
-If a module benefits from a named convention, define a call row such as
-`(rem a b) [(% a b)]` or `(quot a b) [(/ a b)]` in its header. Call rows
-retain an exact argument count; native `/` also accepts infix chains.
+Bitwise `&`, `|`, `<<`, `>>` and `^` retain their existing dialect handlers.
+Java also supports `>>>`; native C-family code, Java and C# use `~` for
+complement. Kotlin keeps its named bitwise forms. The caret is not metadata.
 
-### Infix emission
+### Prefix and infix emission
 
 Use `(clo/infix "operator" a b ...)` to emit a parenthesized native infix
 expression with at least two operands. The operator must be a literal
@@ -151,11 +148,28 @@ short-circuiting follows the selected target operator.
 (ready && enabled)
 ```
 
-The language guides suggest `and`/`or` call rows using this primitive.
-Copy the rows a module needs into `:subs`; Markdown supplies no implicit
-definitions. Fragments use `clo/infix` directly. Prefix `not` and the
-existing native arithmetic forms are unchanged. CSS query conditions
-and preprocessor flag conditions retain their structural grammar.
+Use `(clo/prefix "operator" a)` for exactly one operand. Punctuation
+attaches directly to its operand; a word operator gets a space. Both
+primitives parenthesize their result and group bare assignment operands.
+Prefix emission also separates adjacent signs, as in `(-(-2))`.
+C# preserves its existing left-nested grouping for addition chains.
+The target compiler checks operator availability and operand types.
+
+```clojure input expression
+;; input expression
+(clo/prefix "-" (next-value))
+```
+
+```c output
+// output
+(-next_value())
+```
+
+Markdown supplies no implicit definitions. Type constructors such as
+`(* real)` and `(> real const *)` only receive plain-symbol substitutions;
+call patterns apply in expression positions, including array dimensions.
+Assignment, casts and type tests retain dedicated grammar handlers.
+CSS query conditions and preprocessor flag conditions keep their own grammar.
 
 In an expression, all three children of `if` must produce values. Nested branches follow the same rule. See [C statements](c.md#if-as-a-statement) for the other context.
 

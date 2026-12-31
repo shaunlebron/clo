@@ -24,7 +24,7 @@
 
   (accept: void | private [sample: int]
     (set! average (if initialized
-                    (+ average (* weight (- sample average)))
+                    (clo/infix "+" average (clo/infix "*" weight (clo/infix "-" sample average)))
                     sample))
     (set! initialized true)
     (doseq [listener: IntConsumer, listeners]
@@ -32,7 +32,7 @@
 
   (read: void | public [data: [byte]] :throws [IOException]
     (try [in: ByteArrayInputStream (new ByteArrayInputStream data)]
-      (java/for [(decl [n: int = (in.read)]) (not= n -1) (set! n (in.read))]
+      (java/for [(decl [n: int = (in.read)]) (clo/infix "!=" n -1) (set! n (in.read))]
         (accept n))))
 
   (defclass Total | private static final :implements [IntConsumer]
@@ -46,5 +46,5 @@
     (meter.listeners.add total::accept)
     (meter.listeners.add (fn [n] (System.out.println n)))
     (meter.read (java/array-of byte [4 8 10]))
-    (when (clo/infix "||" (not= total.sum 22) (not= (meter.value) 8.0))
+    (when (clo/infix "||" (clo/infix "!=" total.sum 22) (clo/infix "!=" (meter.value) 8.0))
       (throw (new AssertionError (meter.value))))))

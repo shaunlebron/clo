@@ -13,44 +13,44 @@
    (decl [hold: TimeInterval = 1])
    (decl [exhale: TimeInterval = 6])
    (decl [rest: TimeInterval = 1])
-   (decl [breath = (+ inhale hold exhale rest)])
+   (decl [breath = (clo/infix \"+\" inhale hold exhale rest)])
    (defn inCurve: Double [_ x: Double]
-     (/ (- 1 (cos (* x .pi))) 2))
+     (clo/infix \"/\" (clo/infix \"-\" 1 (cos (clo/infix \"*\" x .pi))) 2))
    (defn outCurve: Double [_ x: Double]
      (decl [k | let = 3.0])
-     (/ (- 1 (exp (* (- k) x))) (- 1 (exp (- k)))))
+     (clo/infix \"/\" (clo/infix \"-\" 1 (exp (clo/infix \"*\" (clo/prefix \"-\" k) x))) (clo/infix \"-\" 1 (exp (clo/prefix \"-\" k)))))
    (defn lungs: Double [:at time: TimeInterval]
-     (decl [t | let = (- time (* breath (floor (/ time breath))))])
-     (when (< t inhale) (return (inCurve (/ t inhale))))
-     (when (< t (+ inhale hold)) (return 1))
-     (when (< t (+ inhale hold exhale)) (return (- 1 (outCurve (/ (- t inhale hold) exhale)))))
+     (decl [t | let = (clo/infix \"-\" time (clo/infix \"*\" breath (floor (clo/infix \"/\" time breath))))])
+     (when (clo/infix \"<\" t inhale) (return (inCurve (clo/infix \"/\" t inhale))))
+     (when (clo/infix \"<\" t (clo/infix \"+\" inhale hold)) (return 1))
+     (when (clo/infix \"<\" t (clo/infix \"+\" inhale hold exhale)) (return (clo/infix \"-\" 1 (outCurve (clo/infix \"/\" (clo/infix \"-\" t inhale hold) exhale)))))
      0)")
 
 (def values
   "(deftypealias Words (:first String, :last String))
    (defn countSteps: Int []
      (decl [n: Int | var = 0])
-     (repeat (set! n (+ n 1)) :while (< n 3))
+     (repeat (set! n (clo/infix \"+\" n 1)) :while (clo/infix \"<\" n 3))
      n)
    (decl [names: [Words] = ['(\"one\" \"two\") (:first \"three\", :last \"four\")]])
    (defn greeting: String | @discardableResult [_ key: String]
      (decl [table: {String Words} | let = {\"pair\" (get names 0)}])
      (decl [(a, b) | let = (get-in table [key ! .self])])
-     (+ a b))
+     (clo/infix \"+\" a b))
    (defn optional: Int [_ maybe: \"(Int, Int)?\"]
-     (if [:let [(tuple a b) maybe]] (+ a b) 0))
+     (if [:let [(tuple a b) maybe]] (clo/infix \"+\" a b) 0))
    (defn length: Int [_ text: String?]
      (decl [upper | let = (call text ?.uppercased)])
      (?? (get upper ?.count) 0))
-   (defn mutate [_ x: (inout Int)] (set! x (+ x 1)))
+   (defn mutate [_ x: (inout Int)] (set! x (clo/infix \"+\" x 1)))
    (defn register [_ handler: @escaping @Sendable (fn: Void [(inout Int) :async :throws])])
    (defn change: Int []
      (decl [start | let = 1])
      (decl [x | var = start])
      (decl [y: Int | var = 2])
-     (set! x (+ x y))
+     (set! x (clo/infix \"+\" x y))
      (set! y 4)
-     (+ x y))")
+     (clo/infix \"+\" x y))")
 
 (def declarations
   "(defprotocol Named
@@ -61,29 +61,29 @@
    (defclass Child: Base Named [name: String]
      (init [name: String] (set! self.name name))
      (describe: String | override [] self.name))
-   (extension Cross (doubledWidth: CGFloat [] (* width 2)))
+   (extension Cross (doubledWidth: CGFloat [] (clo/infix \"*\" width 2)))
    (defenum Reply [:case empty, :case missing, :case (message. :code Int :text String)])
    (decl [reply: Reply = (message. :code 200 :text \"OK\")])
    (defenum Line: String CaseIterable [:case off = \"Off\", :case text = \"Text\"])
    (defn answer: Int [] 42)
    (defn answer: String [_ text: String] text)
    (decl [numbers = [1 2 3]])
-   (decl [twice = (numbers.map #(* % 2))])
-   (decl [sorted = (numbers.sorted :by #(> %1 %2))])
-   (decl [addOne = (fn: Int [x: Int] (+ x 1))])
+   (decl [twice = (numbers.map #(clo/infix \"*\" % 2))])
+   (decl [sorted = (numbers.sorted :by #(clo/infix \">\" %1 %2))])
+   (decl [addOne = (fn: Int [x: Int] (clo/infix \"+\" x 1))])
    (decl [upper = (call [\"a\" \"b\"] .map (fn [s] (s.uppercased)))])")
 
 (def queries
   "(defn extract: String [_ item: Any]
-     (when [:case text: String item :when (not text.isEmpty)] (return text))
+     (when [:case text: String item :when (clo/prefix \"!\" text.isEmpty)] (return text))
      \"missing\")
    (defn parse: Int [_ maybe: String?]
-     (guard :let maybe [n (Int maybe)] :when (> n 0) :else (return 0))
+     (guard :let maybe [n (Int maybe)] :when (clo/infix \">\" n 0) :else (return 0))
      n)
    (defn countOK: Int [_ replies: [Reply]]
      (decl [total | var = 0])
-     (doseq [:case (message. :code c :text text) replies :when (= c 200)]
-       (set! total (+ total text.count)))
+     (doseq [:case (message. :code c :text text) replies :when (clo/infix \"==\" c 200)]
+       (set! total (clo/infix \"+\" total text.count)))
      total)
    (defn code: Int [_ r: Reply]
      (match r (message. c _) (return c) .empty, .missing (return 0)))
@@ -91,13 +91,13 @@
      (case n 0 (return \"zero\") 1, 2 (return \"small\") (return \"other\")))
    (defn countdown: Int [_ n: Int]
      (decl [remaining | var = n])
-     (while [(> remaining 0) :when true] (set! remaining (- remaining 1)))
+     (while [(clo/infix \">\" remaining 0) :when true] (set! remaining (clo/infix \"-\" remaining 1)))
      remaining)
    (defn invoke: Int [_ key: String]
      (decl [handlers: \"[String: (Int) -> Int]\" | let = {\"increment\" addOne}])
      (?? (call-in handlers [key ?] 4) -1))
    (defn firstValue: Int [_ values: [Int]]
-     (cond [:let [x values.first] :when (> x 1)] (return x)
+     (cond [:let [x values.first] :when (clo/infix \">\" x 1)] (return x)
            values.isEmpty (return 0)
            :else (return 1)))")
 
@@ -149,14 +149,14 @@
       (assert (= "struct Settings {\n  static let n: Int = limit\n  var enabled: Bool = false\n}\n"
                  (emit "(defstruct Settings [n: Int | static = limit, enabled: Bool | var = false])")))
       (assert (= "let f = { () -> Bool in return (1 == 1) }\n"
-                 (emit "(decl [f = (fn: Bool [] (= 1 1))])")))
+                 (emit "(decl [f = (fn: Bool [] (clo/infix \"==\" 1 1))])")))
       (assert (= (emit "(decl [f = (fn [] 1)])") (emit "(decl [f = (fnc [] [] 1)])")))
       (assert (= "let f = { [unowned target = self.delegate, scale] in target.update(scale) }\n"
                  (emit "(decl [f = (fnc [target | unowned = self.delegate, scale] [] (target.update scale))])")))
       (assert (= "let notify = { [unowned self, title] in self.update(title) }\n"
                  (emit "(decl [notify = (fnc [self | unowned, title] [] (self.update title))])")))
       (assert (= "let add = { [bias] (n: Int) -> Int in return (n + bias) }\n"
-                 (emit "(decl [add = (fnc: Int [bias] [n: Int] (+ n bias))])")))
+                 (emit "(decl [add = (fnc: Int [bias] [n: Int] (clo/infix \"+\" n bias))])")))
       (assert (str/includes? (emit "(defn f [:var x: (inout Int)])") "func f(var x: inout Int)"))
       (assert (= "let point = (x: f(a, b), y: g())\n"
                  (emit "(decl [point = (:x (f a, b), :y (g))])")))
@@ -184,7 +184,7 @@
     (let [languages (assoc compiler/dialects :swift swift)
           read-as #(reader/read-forms languages %1 %2)
           tuples "#?(:py (f, x) :swift (f, x) :js (f, x))"
-          source "#?(:c ##(when (defined FLAG) (draw)) :swift ##(when DEBUG (run #(+ % 1))))"]
+          source "#?(:c ##(when (defined FLAG) (draw)) :swift ##(when DEBUG (run #(clo/infix \"+\" % 1))))"]
       (let [choice "#?(:swift (defclass X [n: Int | (private set) var]) :py (decl [x = (get a #[:(inc i)])]))"]
         (assert (= (read-as choice :py) (read-as "(decl [x = (get a #[:(inc i)])])" :py)))
         (assert (str/includes? (compiler/compile-source swift choice) "private(set) var n: Int")))
@@ -195,7 +195,7 @@
       (assert (= "let label = \"\\(now()) \\(String(\"\\(n)\"))\"\n"
                  (compiler/compile-source swift "(decl [label = (str (now) \" \" (String (str n)))])")))
       (assert (= "let x = (a !== b)\n"
-                 (compiler/compile-source swift "(decl [x = #?(:swift (!== a b) :c (not= a b))])")))
+                 (compiler/compile-source swift "(decl [x = #?(:swift (clo/infix \"!==\" a b) :c (clo/infix \"!=\" a b))])")))
       (assert (= 'swift/short (-> (read-as source :swift) first last last first)))
       (assert (= (compiler/compile-source swift "(decl [text = (str \"x \" n)])")
                  (compiler/compile-source swift "#?(:swift (decl [text = (str \"x \" n)]) :c (print 1))")))
@@ -217,7 +217,7 @@
                      "(defn f ([] 0) ([x: Int] x))" "(defn f ([] -> Int 0))"
                      "(decl [f = (fn [x: Int = 1] x)])" "(defprotocol P (f [x: Int = 1]))"
                      "(decl [a = (.read x)])" "(decl [a = (-> x .read)])" "(decl [a = (-> x (.take 2))])"
-                     "(=== a)" "(!== a b c)" "(is x)" "(is x [Int Int])"
+                     "(clo/infix \"===\" a)" "(!== a b c)" "(is x)" "(is x [Int Int])"
                      "\"\\(n)\" \"\\()\"" "\"\\(a\"" "\"\\(a)" "(swift/interpolate x)" "(pp/if X a b)"
                      "##(when DEBUG)" "##(if DEBUG (draw))" "##(when (defined X) (draw))"
                      "##(if DEBUG (do) (draw))" "##(include \"a.h\")"
@@ -230,7 +230,7 @@
                      "(deftypealias Bad @escaping (fn: Int [Int]))"
                      "(defn bad [x: @escaping Int])"
                      "(decl [f = (fn [:name x: Int] x)])" "(decl [a = (call-in f [?])])"
-                     "(decl [f = #(+ % #(* % 2))])" "(decl [f = #(print %&)])"
+                     "(decl [f = #(clo/infix \"+\" % #(clo/infix \"*\" % 2))])" "(decl [f = #(print %&)])"
                      "(decl [f = ^{:captures [[:weak self]]} (fn [] (run))])"
                      "(decl [f = (fnc [x y] [] x)])"
                      "(decl [f = (fnc [x: Int] [] x)])"
@@ -283,11 +283,11 @@
          (defprotocol Scaler (scale: Int [x: Int, :by factor: Int]))
          (defclass Offset: Scaler [base: Int]
            (init [value: Int = 1] (set! self.base value))
-           (scale: Int [x: Int, :by factor: Int] (* (+ base x) factor)))
-         (defn sum: Int [x y: Int, _ z: Int, :extra extra: Int] (+ (+ x y) (+ z extra)))
+           (scale: Int [x: Int, :by factor: Int] (clo/infix \"*\" (clo/infix \"+\" base x) factor)))
+         (defn sum: Int [x y: Int, _ z: Int, :extra extra: Int] (clo/infix \"+\" (clo/infix \"+\" x y) (clo/infix \"+\" z extra)))
          (decl [add = (fn [x: Int] (sum x 1 2 :extra 3))])
          (decl [offset = (Offset 2)])
-         (precondition (= (offset.scale (add 1) :by 2) 18))"))
+         (precondition (clo/infix \"==\" (offset.scale (add 1) :by 2) 18))"))
     (compile-and-run! dir "properties"
       (str (compiler/compile-source swift
              "(defprotocol Sized (swift/prop size: Int :get :set))
@@ -301,7 +301,7 @@
                   (willSet [incoming] (set! pending incoming))
                   (didSet
                     (set! previous oldValue)
-                    (set! changes (+ changes 1))))
+                    (set! changes (clo/infix \"+\" changes 1))))
                 (swift/prop size: Int
                   (get
                     (decl [values | let = [value]])
@@ -336,18 +336,18 @@
                (compiler/compile-source swift
                  "(defclass Box []
                     (watch: (fn: Bool []) []
-                      (fnc [self | weak] [] (not= self nil)))
-                    ##(when (not false)
-                        (text: String [:for n: Int = (+ 1 2), enabled: Bool = false]
+                      (fnc [self | weak] [] (clo/infix \"!=\" self nil)))
+                    ##(when (clo/prefix \"!\" false)
+                        (text: String [:for n: Int = (clo/infix \"+\" 1 2), enabled: Bool = false]
                           ##(if true
-                              (str \"n=\" n \", next=\" (+ n 1) \", \" enabled \", \" (String \"ok\") \", \\\\(literal)\")
+                              (str \"n=\" n \", next=\" (clo/infix \"+\" n 1) \", \" enabled \", \" (String \"ok\") \", \\\\(literal)\")
                               \"other\"))))
                   (defn snapshot: (fn: Int []) [_ x: Int]
-                    (fnc: Int [saved = (+ x 1)] [] saved))
+                    (fnc: Int [saved = (clo/infix \"+\" x 1)] [] saved))
                   (defn checkBox: Bool [_ a: Box, _ b: Box, _ x: Any]
                     (decl [valid | var = false])
-                    ##(when (clo/infix \"&&\" true (not false))
-                        (set! valid (clo/infix \"&&\" (=== a a) (!== a b) (is x [Int]))))
+                    ##(when (clo/infix \"&&\" true (clo/prefix \"!\" false))
+                        (set! valid (clo/infix \"&&\" (clo/infix \"===\" a a) (clo/infix \"!==\" a b) (is x [Int]))))
                     valid)
                   ##(if false
                       (decl [sample = 0])

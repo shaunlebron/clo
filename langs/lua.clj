@@ -90,9 +90,7 @@
 
 (def expressions
   (merge s/expressions
-    {'not= (common/binary "~=")
-     'lua/len #(str "(#" (expr %) ")")
-     'not #(str "(not " (expr %) ")")
+    {'lua/len #(str "(#" (expr %) ")")
      'if choice
      'str concat-text
      'call method-call
@@ -143,6 +141,7 @@
 
 (merge s/script
   {:id :lua
+   :negation "not"
    :declaration
    (fn [scope {:keys [mods target type init? value]}]
      (check (nil? type) "Unexpected type in declaration" *form*)

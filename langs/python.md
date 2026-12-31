@@ -16,10 +16,24 @@ and `set!` for reassignment. Python loops keep the enclosing scope.
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:py` as needed.
 
-Logical `and` and `or` are supplied by explicit call rows:
+Arithmetic, comparisons and logical operations use explicit call rows.
+Copy the rows the module needs; fragments use the primitives directly.
 
 ```clojure
-{(and a b ...) (clo/infix "and" a b ...)
+{(not a)       (clo/prefix "not" a)
+ (+ a b ...)   (clo/infix "+" a b ...)
+ (- a)         (clo/prefix "-" a)
+ (- a b ...)   (clo/infix "-" a b ...)
+ (* a b ...)   (clo/infix "*" a b ...)
+ (/ a b ...)   (clo/infix "/" a b ...)
+ (% a b)       (clo/infix "%" a b)
+ (= a b)       (clo/infix "==" a b)
+ (not= a b)    (clo/infix "!=" a b)
+ (< a b)       (clo/infix "<" a b)
+ (<= a b)      (clo/infix "<=" a b)
+ (> a b)       (clo/infix ">" a b)
+ (>= a b)      (clo/infix ">=" a b)
+ (and a b ...) (clo/infix "and" a b ...)
  (or a b ...)  (clo/infix "or" a b ...)}
 ```
 
@@ -36,13 +50,13 @@ identity tests preserve false values. `first` needs a nonempty
 sequence.
 
 ```clojure
-{(inc x)    (+ x 1)
- (dec x)    (- x 1)
+{(inc x)    (clo/infix "+" x 1)
+ (dec x)    (clo/infix "-" x 1)
  (min ...)  (min ...)
  (max ...)  (max ...)
- (zero? x)  (= x 0)
- (pos? x)   (> x 0)
- (neg? x)   (< x 0)
+ (zero? x)  (clo/infix "==" x 0)
+ (pos? x)   (clo/infix ">" x 0)
+ (neg? x)   (clo/infix "<" x 0)
  (nil? x)   (is x None)
  (some? x)  (py/is-not x None)
  (count xs) (len xs)
@@ -54,7 +68,7 @@ Using `find` keeps `s` before `part` and counts a match at index zero.
 ```clojure
 {(str/starts-with? s prefix) (call s .startswith prefix)
  (str/ends-with? s suffix)   (call s .endswith suffix)
- (str/includes? s part)      (>= (call s .find part) 0)
+ (str/includes? s part)      (clo/infix ">=" (call s .find part) 0)
  (str/trim s)                (call s .strip)
  (str/upper-case s)          (call s .upper)
  (str/lower-case s)          (call s .lower)}
@@ -102,7 +116,7 @@ An untyped `(decl [x = value])` emits the same assignment as `(set! x value)`.
 (decl [xs: <list int> = [1 2]])
 (defn names: <list str> [n: int, label: str = "x"]
   (decl [out: <list str> = [label]])
-  (* out n))
+  (clo/infix "*" out n))
 ```
 
 ```python output
@@ -145,11 +159,11 @@ accepts `None` or `nil` for an omitted endpoint.
 ;; input
 (decl [prefix = (get xs #[:end]),
        backwards = (get xs #[::-1]),
-       middle = (get xs #[(+ i 1) : (- n 2)]),
+       middle = (get xs #[(clo/infix "+" i 1) : (clo/infix "-" n 2)]),
        block = (get matrix #[: 1:4]),
        column = (get matrix #[: 0]),
-       prefix-at = (get xs #[: (+ i 1)]),
-       column-at = (get matrix #[:, (+ i 1)]),
+       prefix-at = (get xs #[: (clo/infix "+" i 1)]),
+       column-at = (get matrix #[:, (clo/infix "+" i 1)]),
        row = (get matrix #[i,]),
        trimmed = (get-in xs [#[1:] #[::2]])])
 (set! xs #[start:stop] values)
@@ -187,14 +201,14 @@ The older `py/list` and `py/gen` forms still work.
 ```clojure input
 ;; input
 (defn positives [values]
-  (for :list [x values :when (> x 0)] (* x x)))
+  (for :list [x values :when (clo/infix ">" x 0)] (clo/infix "*" x x)))
 (defn names | async [pages]
   (for :list [:async page pages user page] user.name))
 (decl [projections = (for :list [camera.fov angles] camera.projection),
        samples = (for :list [(get a 0) values] (get a 0)),
        totals = (for [row rows] (sum row)),
        unique = (for :set [row rows x row] x),
-       squares = (for :dict [x values] {x (* x x)}),
+       squares = (for :dict [x values] {x (clo/infix "*" x x)}),
        merged = (for :dict [m maps] **m),
        flat = (for :list [row rows] *row),
        options = {**defaults :width 1920},

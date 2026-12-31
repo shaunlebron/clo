@@ -181,24 +181,18 @@
 
 (def expressions
   (merge
-    (into {} (for [[op token] '{* "*" / "/" % "%" = "==" not= "!="
-                               < "<" > ">" <= "<=" >= ">="
-                               | "|" & "&" << "<<"}]
+    (into {} (for [[op token] '{| "|" & "&" << "<<"}]
                [op (partial binary token)]))
     (into {} (for [[op token] '{set! "=" += "+=" -= "-=" *= "*=" div! "/=" bit-and! "&="}]
                ;; Statements use bare assignments; infix operands need grouping.
                [op (with-meta (partial infix token) {:clo/raw-expression true})]))
     {'clo/infix common/infix-call
+     'clo/prefix common/prefix-call
      (symbol "^") (partial binary "^")
      'for query
      'str (fn [& parts]
             (if (seq parts) (str "string.Concat(new object[] { " (comma (map expr parts)) " })") "\"\""))
      '-> (common/expressions '->)
-     '+ (fn [a b & more]
-          (reduce (fn [left x] (str "(" left " + " (expr x) ")"))
-                  (binary "+" a b) more))
-     '- (fn ([x] (str "(-" (expr x) ")")) ([a b] (binary "-" a b)))
-     'not #(str "(!" (expr %) ")")
      (symbol "~") #(str "(~" (expr %) ")")
      'cs/inc #(str (expr %) "++")
      'cs/pre-inc #(str "++" (expr %))
@@ -338,6 +332,9 @@
          (block member-text (if base? (drop 2 tail) tail)))))
 
 {:id :cs
+ :type-arguments {'new #{0} 'typeof #{0} 'as #{1} 'is #{1}
+                 'cs/array #{0} ['cs/array-of 2] #{0}}
+ :left-infix #{"+"}
  :typed? true
  :declaration (fn [_ {:keys [mods] :as b}]
              (check (or (empty? mods) (and (= [:const] mods) (:type b) (:init? b)))

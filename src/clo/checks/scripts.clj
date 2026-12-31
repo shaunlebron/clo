@@ -8,25 +8,25 @@
 
 (def examples
   {:lua
-   "(assert (= (% -5 2) 1))
+   "(assert (clo/infix \"==\" (clo/infix \"%\" -5 2) 1))
     (defn counter [n]
       (decl [increment | const = 1])
-      (fn [step] (set! n (+ n (* increment step))) n))
-    (assert (= (get [7] 1) 7))
+      (fn [step] (set! n (clo/infix \"+\" n (clo/infix \"*\" increment step))) n))
+    (assert (clo/infix \"==\" (get [7] 1) 7))
     (decl [n = 0])
-    (repeat (set! n (+ n 1)) :until (>= n 2))
-    (assert (= n 2))
+    (repeat (set! n (clo/infix \"+\" n 1)) :until (clo/infix \">=\" n 2))
+    (assert (clo/infix \"==\" n 2))
     (decl [advance = (counter 0)])
     (decl [obj = {:value 5 :read (fn [self] self.value)}])
-    (assert (= (obj:read) 5))
-    (assert (= (call obj :read) 5))
-    (assert (= (call obj .read obj) 5))
-    (assert (= (get obj :read) obj.read))
+    (assert (clo/infix \"==\" (obj:read) 5))
+    (assert (clo/infix \"==\" (call obj :read) 5))
+    (assert (clo/infix \"==\" (call obj .read obj) 5))
+    (assert (clo/infix \"==\" (get obj :read) obj.read))
     (defn source [] obj)
-    (assert (= (-> (source) (call :read)) 5))
+    (assert (clo/infix \"==\" (-> (source) (call :read)) 5))
     (decl [pair = (fn [] (10, 20))])
     (decl [[a b] = (pair)])
-    (assert (= (+ a b) 30))
+    (assert (clo/infix \"==\" (clo/infix \"+\" a b) 30))
     (defn forward [] (return (pair)))
     (defn swap [flip]
       (decl [[x y] | local = (1, 2)])
@@ -34,32 +34,32 @@
       (set! [x y] (j, i))
       (if flip (x, y) (return i, j)))
     (set! [a b] (forward))
-    (assert (clo/infix \"and\" (= a 10) (= b 20)))
+    (assert (clo/infix \"and\" (clo/infix \"==\" a 10) (clo/infix \"==\" b 20)))
     (set! [a b] (swap true))
-    (assert (clo/infix \"and\" (= a 2) (= b 1)))
+    (assert (clo/infix \"and\" (clo/infix \"==\" a 2) (clo/infix \"==\" b 1)))
     (set! [a b] (swap false))
-    (assert (clo/infix \"and\" (= a 1) (= b 2)))
+    (assert (clo/infix \"and\" (clo/infix \"==\" a 1) (clo/infix \"==\" b 2)))
     (decl [chosen = (if true false (error \"eager\"))])
-    (assert (= chosen false))
+    (assert (clo/infix \"==\" chosen false))
     (doseq [[i value] (ipairs [1 2 3])]
-      (assert (= i value))
+      (assert (clo/infix \"==\" i value))
       (advance value))
     (print (advance 2))"
 
    :py
-   "(assert (= (% -5 2) 1))
-    (assert (= (^ 5 3) 6))
+   "(assert (clo/infix \"==\" (clo/infix \"%\" -5 2) 1))
+    (assert (clo/infix \"==\" (^ 5 3) 6))
     (import math :as m)
     (defn pair [x, y] (return x, y))
-    (assert (= (pair 1 2) (1, 2)))
+    (assert (clo/infix \"==\" (pair 1 2) (1, 2)))
     (defn scale [x, [by 2]]
       (set! [value factor] [x by])
-      (set! value (* value factor))
+      (set! value (clo/infix \"*\" value factor))
       value)
     (defn positive [items]
-      (doseq [x items :when (> x 0)] (yield x)))
+      (doseq [x items :when (clo/infix \">\" x 0)] (yield x)))
     (defclass Scale []
-      (defn twice | classmethod [cls, x] (* 2 x)))
+      (defn twice | classmethod [cls, x] (clo/infix \"*\" 2 x)))
     (decl [[single] = [1]])
     (decl [[[first *tail] last] = [[1 2 3] 4]])
     (import asyncio)
@@ -69,76 +69,76 @@
     (defn items | async [row]
       (doseq [n row] (yield n)))
     (defn collect | async []
-      (assert (= (for :list [row [[1] [2]] :async n (items row)] n) [1 2]))
-      (assert (= (for :dict [:async row (pages) :when row :async n (items row)]
-                   {n (* n n)}) {1 1 2 4 3 9}))
+      (assert (clo/infix \"==\" (for :list [row [[1] [2]] :async n (items row)] n) [1 2]))
+      (assert (clo/infix \"==\" (for :dict [:async row (pages) :when row :async n (items row)]
+                   {n (clo/infix \"*\" n n)}) {1 1 2 4 3 9}))
       (defn flatten | async [rows]
-        (for :list [:async row rows n row :when (> n 1)] n))
+        (for :list [:async row rows n row :when (clo/infix \">\" n 1)] n))
       (await (flatten (for [:async page (pages)] page))))
-    (assert (= (asyncio.run (collect)) [2 3]))
+    (assert (clo/infix \"==\" (asyncio.run (collect)) [2 3]))
     (defn forward [f, *args, **opts] (f *args **opts))
     (decl [opts = {:by 3}])
     (decl [args = [2]])
-    (assert (= (forward scale *args **opts) 6))
-    (assert (= (forward scale #*[2] #**{:by 3}) 6))
-    (assert (= (max #*(for [x tail] (* x 2))) 6))
-    (assert (= {#**(dict :x 1) :y 2} {:x 1 :y 2}))
-    (assert (= {**opts :by 4} {:by 4}))
+    (assert (clo/infix \"==\" (forward scale *args **opts) 6))
+    (assert (clo/infix \"==\" (forward scale #*[2] #**{:by 3}) 6))
+    (assert (clo/infix \"==\" (max #*(for [x tail] (clo/infix \"*\" x 2))) 6))
+    (assert (clo/infix \"==\" {#**(dict :x 1) :y 2} {:x 1 :y 2}))
+    (assert (clo/infix \"==\" {**opts :by 4} {:by 4}))
     (decl [[head *rest] = [first *tail]])
-    (assert (= rest tail))
-    (assert (= (list (for [x rest] (* x x))) [4 9]))
-    (assert (= (for :list [x rest :when (> x 1) y rest :when (< x y)] (+ x y)) [5]))
-    (assert (= (for :set [x rest] x) (set tail)))
-    (assert (= (for :dict [[x *ys] [[1 2 3]]] {x ys}) {1 [2 3]}))
+    (assert (clo/infix \"==\" rest tail))
+    (assert (clo/infix \"==\" (list (for [x rest] (clo/infix \"*\" x x))) [4 9]))
+    (assert (clo/infix \"==\" (for :list [x rest :when (clo/infix \">\" x 1) y rest :when (clo/infix \"<\" x y)] (clo/infix \"+\" x y)) [5]))
+    (assert (clo/infix \"==\" (for :set [x rest] x) (set tail)))
+    (assert (clo/infix \"==\" (for :dict [[x *ys] [[1 2 3]]] {x ys}) {1 [2 3]}))
     (decl [xs = [0 1 2 3 4]])
     (decl [stop = 4])
-    (assert (= (get xs #[1:stop:2]) [1 3]))
-    (assert (= (get-in xs [#[1:] #[::-1]]) [4 3 2 1]))
-    (assert (= (get xs #[(+ 0 1) : (- stop 1)]) [1 2]))
-    (assert (= (get xs #[:]) xs))
+    (assert (clo/infix \"==\" (get xs #[1:stop:2]) [1 3]))
+    (assert (clo/infix \"==\" (get-in xs [#[1:] #[::-1]]) [4 3 2 1]))
+    (assert (clo/infix \"==\" (get xs #[(clo/infix \"+\" 0 1) : (clo/infix \"-\" stop 1)]) [1 2]))
+    (assert (clo/infix \"==\" (get xs #[:]) xs))
     (decl [lookup = {(tuple 1) 42}])
-    (assert (= (get lookup #[1,]) 42))
-    (assert (= (get lookup (1,)) 42))
-    (assert (= () (tuple)))
+    (assert (clo/infix \"==\" (get lookup #[1,]) 42))
+    (assert (clo/infix \"==\" (get lookup (1,)) 42))
+    (assert (clo/infix \"==\" () (tuple)))
     (set! xs #[1:4] [7])
-    (assert (= xs [0 7 4]))
-    (assert (= (for :list [(get xs #[:]) [[1 2] [3 4]]] (sum xs)) [3 7]))
-    (assert (= xs [3 4]))
+    (assert (clo/infix \"==\" xs [0 7 4]))
+    (assert (clo/infix \"==\" (for :list [(get xs #[:]) [[1 2] [3 4]]] (sum xs)) [3 7]))
+    (assert (clo/infix \"==\" xs [3 4]))
     (decl [obj = (Scale)])
     (decl [cells = [[0]]])
-    (assert (= (for :list [obj.x tail] obj.x) [2 3]))
-    (assert (= obj.x 3))
-    (assert (= (for :list [(get-in cells [0 0]) tail] (get-in cells [0 0])) [2 3]))
-    (assert (= cells [[3]]))
-    (doseq [[obj.x [(get cells 0) *obj.more]] [[4 [5 6 7]]]] (assert (= obj.x 4)))
-    (assert (= cells [5]))
-    (assert (= obj.more [6 7]))
-    (assert (= (Scale.twice first) (py/floor-div last 2)))
-    (assert (= (py/list [x tail y tail :when (< x y)] (+ x y)) [5]))
+    (assert (clo/infix \"==\" (for :list [obj.x tail] obj.x) [2 3]))
+    (assert (clo/infix \"==\" obj.x 3))
+    (assert (clo/infix \"==\" (for :list [(get-in cells [0 0]) tail] (get-in cells [0 0])) [2 3]))
+    (assert (clo/infix \"==\" cells [[3]]))
+    (doseq [[obj.x [(get cells 0) *obj.more]] [[4 [5 6 7]]]] (assert (clo/infix \"==\" obj.x 4)))
+    (assert (clo/infix \"==\" cells [5]))
+    (assert (clo/infix \"==\" obj.more [6 7]))
+    (assert (clo/infix \"==\" (Scale.twice first) (py/floor-div last 2)))
+    (assert (clo/infix \"==\" (py/list [x tail y tail :when (clo/infix \"<\" x y)] (clo/infix \"+\" x y)) [5]))
     (assert (py/is-not (py/bind n (^ 4 2)) None))
-    (assert (= (>> (| n 1) 1) 3))
+    (assert (clo/infix \"==\" (>> (| n 1) 1) 3))
     (decl [nums = (py/list [x (positive [-1 single 3])] (scale x :by 2))])
     (decl [[a b] = ((get nums 0), (get nums 1))])
     (try
       (raise (ValueError \"expected\"))
-      (catch ValueError err (print (+ a b))))"
+      (catch ValueError err (print (clo/infix \"+\" a b))))"
 
    :js
-   "(when (!== (% -5 2) -1) (throw (new Error \"remainder sign\")))
-    (when (!== (^ 5 3) 6) (throw (new Error \"xor\")))
+   "(when (clo/infix \"!==\" (clo/infix \"%\" -5 2) -1) (throw (new Error \"remainder sign\")))
+    (when (clo/infix \"!==\" (^ 5 3) 6) (throw (new Error \"xor\")))
     (defn positive | export generator [items]
-      (doseq [x items :when (> x 0)] (yield x)))
+      (doseq [x items :when (clo/infix \">\" x 0)] (yield x)))
     (defn run | export async []
-      (defn pick [{v}, ...rest] (+ v (get rest 0)))
+      (defn pick [{v}, ...rest] (clo/infix \"+\" v (get rest 0)))
       (decl [n | let = 0])
       (defn once [ok]
-        (if ok (do (set! n (+ n 1)) :while false) (do (set! n 0) 3)))
-      (when (clo/infix \"||\" (!== (once false) 3) (!= (once true) null) (!== n 1))
+        (if ok (do (set! n (clo/infix \"+\" n 1)) :while false) (do (set! n 0) 3)))
+      (when (clo/infix \"||\" (clo/infix \"!==\" (once false) 3) (clo/infix \"!=\" (once true) null) (clo/infix \"!==\" n 1))
         (throw (new Error \"post-test loop\")))
       (decl [pair | const = [2 6]])
       (decl [sparse | const = [2, , 6, ,]])
       (decl [[lo, , hi] | let = sparse])
-      (when (clo/infix \"||\" (!== sparse.length 4) (!== (+ lo hi) 8) (sparse.hasOwnProperty 1))
+      (when (clo/infix \"||\" (clo/infix \"!==\" sparse.length 4) (clo/infix \"!==\" (clo/infix \"+\" lo hi) 8) (sparse.hasOwnProperty 1))
         (throw (new Error \"array holes\")))
       (decl [[a b] | let = pair])
       (decl [key | const = \"x\"])
@@ -146,25 +146,25 @@
       (decl [{[key] left :items [head ...tail] ...others} | const = data])
       (decl [{:keys [first second]} | const = data])
       (decl [copy | const = {left head ...others [key] first :items [head ...tail]}])
-      (when (clo/infix \"||\" (!== copy.left 2) (!== copy.x 2) (!== copy.y 6)
-                (!== second 6) (!== (get copy.items 1) 6))
+      (when (clo/infix \"||\" (clo/infix \"!==\" copy.left 2) (clo/infix \"!==\" copy.x 2) (clo/infix \"!==\" copy.y 6)
+                (clo/infix \"!==\" second 6) (clo/infix \"!==\" (get copy.items 1) 6))
         (throw (new Error \"object fields\")))
       (set! {:x b :y a} data)
-      (when (clo/infix \"||\" (!== a 6) (!== b 2)) (throw (new Error \"assignment pattern\")))
+      (when (clo/infix \"||\" (clo/infix \"!==\" a 6) (clo/infix \"!==\" b 2)) (throw (new Error \"assignment pattern\")))
       (set! [a b] pair)
       (doseq [{:items [x y]} [data]]
-        (when (!== (+ x y) 8) (throw (new Error \"loop pattern\"))))
+        (when (clo/infix \"!==\" (clo/infix \"+\" x y) 8) (throw (new Error \"loop pattern\"))))
       (decl [obj | var = {}])
-      (when (== obj.v null) (set! obj.v a))
-      (when (!== (pick obj b) 8) (throw (new Error \"binding\")))
-      (when (== (set! obj.v 0) null) (throw (new Error \"assignment\")))
+      (when (clo/infix \"==\" obj.v null) (set! obj.v a))
+      (when (clo/infix \"!==\" (pick obj b) 8) (throw (new Error \"binding\")))
+      (when (clo/infix \"==\" (set! obj.v 0) null) (throw (new Error \"assignment\")))
       (decl [pixels | var = (new Uint8Array [2 6])])
       (decl [total | let = 0])
-      (dotimes [i (get pixels .length)] (set! total (+ total (get pixels i))))
+      (dotimes [i (get pixels .length)] (set! total (clo/infix \"+\" total (get pixels i))))
       (try
         (throw (new Error \"expected\"))
         (catch {message}
-          (when (!== message \"expected\") (throw (new Error \"catch pattern\")))
+          (when (clo/infix \"!==\" message \"expected\") (throw (new Error \"catch pattern\")))
           (console.log (await (Promise.resolve total))))))
     (run)"})
 
@@ -216,7 +216,7 @@
                      (.startsWith (ex-message e) "Destructuring defaults are unsupported")))
               code))
     (assert (= "let { [(a === b)]: x } = data;\nlet copy = { ok: (a === b), xs: [(x = 0)] };\n"
-               (emit :js "(decl [{[(=== a b)] x} | let = data]) (decl [copy | let = {:ok (=== a b) :xs [(set! x 0)]}])")))
+               (emit :js "(decl [{[(clo/infix \"===\" a b)] x} | let = data]) (decl [copy | let = {:ok (clo/infix \"===\" a b) :xs [(set! x 0)]}])")))
     (doseq [pattern ["{:x}" "{[] x}" "{[a b] x}" "[...]" "{...}"]]
       (assert (try (emit :js (str "(defn f [] (decl [" pattern " | const = data]))")) false
                    (catch clojure.lang.ExceptionInfo _ true))
@@ -236,8 +236,8 @@
                               ["::" "::"] ["::-1" "::-1"] ["lo:hi:step-size" "lo:hi:step_size"]
                               [":end" ":end"] ["1:4 : 0" "1:4, :, 0"]
                               ["i," "i,"] ["1:4, :" "1:4, :"] ["i,j," "i, j,"]
-                              [":, (+ i 1)" ":, (i + 1)"] [": (+ i 1)" ":(i + 1)"]
-                              ["(+ i 1) :, : (+ j 1)" "(i + 1):, :(j + 1)"]
+                              [":, (clo/infix \"+\" i 1)" ":, (i + 1)"] [": (clo/infix \"+\" i 1)" ":(i + 1)"]
+                              ["(clo/infix \"+\" i 1) :, : (clo/infix \"+\" j 1)" "(i + 1):, :(j + 1)"]
                               ["(f a, b), :" "f(a, b), :"] ["(get ys #[i,]), j" "ys[i,], j"]
                               ["\"a:b\"" "\"a:b\""] [": (len xs)" ":len(xs)"]]]
       (assert (= (str "xs[" expected "]\n") (emit (str "(get xs #[" index "])"))) index))
@@ -246,7 +246,7 @@
     (assert (= "xs[:4]\n" (emit "(py/slice xs nil 4)") (emit "(py/slice xs None 4)")))
     (assert (= "(*row for row in rows)\n" (emit "(for [row rows] *row)")))
     (assert (= "{*row for row in rows}\n" (emit "(for :set [row rows] *row)")))
-    (assert (= "(f() * x)\n" (emit "(*(f) x)")))
+    (assert (= "(f() * x)\n" (emit "(clo/infix \"*\"(f) x)")))
     (doseq [code ["(f #&(x))" "(f (py/spread xs))" "(f (py/kwargs opts))" "#*"
                   "(get x #[])" "(get x #[1:2:3:4])" "(get x #[:::])" "(decl [x = #[1:2]])"
                   "(get x #[,])" "(get x #[,i])" "(get x #[i,,j])"
@@ -257,7 +257,7 @@
                   "(for :async [x xs] x)" "(for [:async] x)" "(for [:async x] x)"
                   "(for [x xs :async] x)" "(for [:async :when x] x)"
                   "(for [:async :async x xs] x)" "(for :other [x xs] x)" "(for [:when x] x)"
-                  "(for [(+ x 1) xs] x)" "(for [[x (f)] xs] x)" "(doseq [42 xs] (f))"
+                  "(for [(clo/infix \"+\" x 1) xs] x)" "(for [[x (f)] xs] x)" "(doseq [42 xs] (f))"
                   "(decl [[*a *b] = xs])" "(decl [[**opts] = xs])" "(decl [x = {**opts :key}])"]]
       (assert (try (emit code) false (catch clojure.lang.ExceptionInfo _ true)) code))))
 
@@ -287,23 +287,27 @@
              :subs {false [false false False]
                     true [true true True]
                     FIRST [0 1 0]
-                    (= a b) [(=== a b) (= a b) (= a b)]
+                    (= a b) [(clo/infix \"===\" a b) (clo/infix \"==\" a b) (clo/infix \"==\" a b)]
                     (and a b ...) [(clo/infix \"&&\" a b ...)
                                    (clo/infix \"and\" a b ...)
                                    (clo/infix \"and\" a b ...)]
+                    (- a) [(clo/prefix \"-\" a) (clo/prefix \"-\" a) (clo/prefix \"-\" a)]
+                    (- a b ...) [(clo/infix \"-\" a b ...) (clo/infix \"-\" a b ...) (clo/infix \"-\" a b ...)]
                     (verify x) [(verify x) (assert x) (assert x)]}}
        #?(:js (defn verify [value]
-                (when (not value) (throw (new Error \"infix check failed\")))))
+                (when (clo/prefix \"!\" value) (throw (new Error \"infix check failed\")))))
        (decl [calls | #?(:js let :lua local) = [0]])
        (defn nextValue []
-         (set! calls FIRST (+ (get calls FIRST) 1))
+         (set! calls FIRST (clo/infix \"+\" (get calls FIRST) 1))
          (get calls FIRST))
        (verify (= (and false (nextValue)) false))
        (verify (= (get calls FIRST) 0))
-       (verify (= (clo/infix \"-\" (nextValue) (nextValue)) -1))
+       (verify (= (- (nextValue) (nextValue)) -1))
        (verify (= (get calls FIRST) 2))
        (verify (= (-> true (and (nextValue) (nextValue))) 4))
-       (verify (= (get calls FIRST) 4))")
+       (verify (= (get calls FIRST) 4))
+       (verify (= (- (nextValue)) -5))
+       (verify (= (get calls FIRST) 5))")
     (compiler/compile! source dest #{})
     (doseq [kind (keys runtimes)]
       (execute kind (fs/path dest (str "infix." (name kind))) ""))))
@@ -318,7 +322,7 @@
     (assert (not (get-in (compiler/dialect kind) [:expressions head])) [kind head]))
   (let [module (compiler/read-module
                  "#clo {:langs [:js :lua]
-                        :subs {(= a b) [(=== a b) (= a b)]
+                        :subs {(= a b) [(clo/infix \"===\" a b) (clo/infix \"==\" a b)]
                                (count xs) [(get xs .length) (lua/len xs)]}}
                   #?(:js (decl [n | let = (count (items))])
                      :lua (decl [n = (count (items))]))
@@ -329,14 +333,14 @@
     (assert (= ["let n = items().length;\nuse((n === 0));\nuse(items().length);\nuse(items().length);\n"
                 "local n = (#items())\nuse((n == 0))\nuse((#items()))\nuse((#items()))\n"]
                (mapv :code outputs))))
-  (let [source "#?(:js (use (=== (left) (right)) (!== x null))
+  (let [source "#?(:js (use (clo/infix \"===\" (left) (right)) (clo/infix \"!==\" x null))
                    :lua (use (lua/len (items))))"
         emit #(compiler/compile-source (compiler/dialect %1) %2)]
     (assert (= "use((left() === right()), (x !== null));\n" (emit :js source)))
     (assert (= "use((#items()))\n" (emit :lua source))))
-  (let [source "#?(:js (use (== x null) (!= x null) (=== x null) (!== x null))
+  (let [source "#?(:js (use (clo/infix \"==\" x null) (clo/infix \"!=\" x null) (clo/infix \"===\" x null) (clo/infix \"!==\" x null))
                    :py (use (is x None) (py/is-not x None))
-                   :lua (use (= x nil) (not= x nil)))"
+                   :lua (use (clo/infix \"==\" x nil) (clo/infix \"~=\" x nil)))"
         emit #(compiler/compile-source (compiler/dialect %1) %2)]
     (assert (= "use((x == null), (x != null), (x === null), (x !== null));\n" (emit :js source)))
     (assert (= "use((x is None), (x is not None))\n" (emit :py source)))
@@ -369,7 +373,7 @@
                            :js "(defn bad [] (py/slice a 0 1))"
                            :py "(defn bad [] (lua/call x .read))")]
                   (not= kind :js) (conj "(defn bad [] (var n 1) n)" "(== x y)" "(!= x y)")
-                  (= kind :js) (conj "(== x)" "(!= x y z)" "(= x y)" "(not= x y)")
+                  (= kind :js) (conj "(== x)" "(!= x y z)" "(== x y)" "(!= x y)")
                   (= kind :py) (conj "(f #\"abc\")"))]
       (assert (try (compiler/compile-source (compiler/dialect kind) bad) false
                    (catch clojure.lang.ExceptionInfo _ true))

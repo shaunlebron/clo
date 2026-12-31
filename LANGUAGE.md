@@ -80,8 +80,11 @@ prefers native remainder, division and bitwise punctuation. Declaration
 annotations now use native forms, freeing `^` for XOR. Kotlin's bitwise
 vocabulary remains an explicit exception. See the [audit record](BUILTINS.md)
 for the decisions and tests.
-Logical `and` and `or` now use suggested call rows with `clo/infix`,
-keeping target operators explicit without an operator registry.
+Arithmetic, equality, comparisons and logical operations now use suggested
+call rows with `clo/infix` or `clo/prefix`. Unary and multi-operand `-`
+use arity overloads. Only plain-symbol rows apply in the type DSL;
+array dimensions remain expressions. This keeps operators explicit without
+an operator registry and preserves pointer/type constructors.
 
 ## Where the syntax comes from
 
@@ -328,7 +331,7 @@ form is an error. For example, Swift supports `(await (load))` while
 use both forms. Neither form requires a language prefix.
 
 The `str` form keeps expressions in the ordinary grammar. For example,
-`(str "Total: " (+ subtotal tax))` needs no special string reader, and
+`(str "Total: " (clo/infix "+" subtotal tax))` needs no special string reader, and
 substitutions and reader conditionals work as they do in other calls.
 Swift and Kotlin can still emit native interpolation. The common contract
 covers building a string. The target determines how a value is printed.

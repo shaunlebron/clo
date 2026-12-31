@@ -124,7 +124,6 @@
      'str (fn [& parts] (common/string-template #(str "${" (expr %) "}") parts))
      'if (fn [test yes no] (str "(if (" (expr test) ") " (expr yes) " else " (expr no) ")"))
      'is #(str "(" (expr %1) " is " (type-name %2) ")")
-     '=== (common/binary "===") '!== (common/binary "!==")
      (symbol "?:") (common/binary "?:")
      'bit-and (common/binary "and") 'bit-or (common/binary "or")
      'bit-xor (common/binary "xor") 'bit-shift-left (common/binary "shl")
@@ -241,6 +240,7 @@
     (function :module *form*)))
 
 {:id :kt
+ :type-arguments {'as #{1} 'is #{1}}
  :typed? true
  :prefixes {"@" 'kt/annotation}
  :reader-errors {'kt/annotation "Write a Kotlin annotation with @"}

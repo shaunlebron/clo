@@ -106,6 +106,20 @@
                 row)
             (recur row (= text ","))))))))
 
+(defn arity [pattern]
+  (when (list? pattern)
+    (let [args (rest pattern)]
+      [(if (= '... (last args)) :variadic :exact)
+       (count (remove #{'...} args))])))
+
+(defn check-overload [patterns pattern]
+  (doseq [existing patterns]
+    (check (and (list? existing) (list? pattern)) "Duplicate substitution name" pattern)
+    (check (not= (arity existing) (arity pattern)) "Duplicate substitution arity" pattern)
+    (check (not (and (= :variadic (first (arity existing)))
+                     (= :variadic (first (arity pattern)))))
+           "Ambiguous variadic substitution" pattern)))
+
 (defn read-rules [next-token form langs]
   (loop [rules {}, start (second (next-token ::key))]
     (let [[token loc :as key-token] (next-token ::key)]
@@ -118,12 +132,12 @@
               id (rule-name pattern)
               row (try
                     (check-pattern pattern)
-                    (check (not (contains? rules id)) "Duplicate substitution name" pattern)
+                    (check-overload (map first (rules id)) pattern)
                     (read-row next-token form langs pattern)
                     (catch Exception e
                       (throw (ex-info (str "Substitution " (pr-str pattern) " — " (ex-message e))
                                       (merge loc (ex-data e)) e))))]
-          (recur (assoc rules id [pattern row]) start))))))
+          (recur (update rules id (fnil conj []) [pattern row]) start))))))
 
 (defn tables [languages langs text]
   (when text
@@ -131,11 +145,12 @@
           rules (reader/with-reader (assoc languages ::key key-reader) text nil
                   (fn [next-token form _] (read-rules next-token form langs)))]
       (into {} (for [[i lang] (map-indexed vector langs)]
-                 [lang (into {} (for [[id [pattern row]] rules]
-                                  [id [pattern (nth row i)]]))])))))
+                 [lang (into {} (for [[id rows] rules]
+                                  [id (mapv (fn [[pattern row]] [pattern (nth row i)]) rows)]))])))))
 
 (defn aliases [rules]
-  (into {} (for [[id [pattern value]] rules]
+  (into {} (for [[id rows] rules
+                   :let [[pattern value] (first rows)]]
              [(str id) (if (keyword? pattern) (when-not (= omitted value) value) id)])))
 
 (defn drop-omissions [form]
@@ -169,31 +184,73 @@
         (with-meta (fill template) (meta form)))
       template)))
 
+(defn call-rule [rows form]
+  (when (list? (ffirst rows))
+    (or (some (fn [[pattern :as row]]
+                (when (= [:exact (count (rest form))] (arity pattern)) row)) rows)
+        (some (fn [[pattern :as row]]
+                (let [[kind n] (arity pattern)]
+                  (when (and (= :variadic kind) (<= n (count (rest form)))) row))) rows)
+        (check false (str "Expected arguments for " (str/join " or " (map first rows))) form))))
+
 (defn expand
   ([rules forms] (expand rules forms false))
-  ([rules forms thread?]
-    (letfn [(rewrite [original]
-              ;; Match the original head. Renaming a symbol to another rule's
-              ;; name must not trigger that rule on the surrounding call.
+  ([rules forms thread?] (expand rules forms thread? {}))
+  ([rules forms thread? type-arguments]
+    (letfn [(items [xs call?]
+              ;; The reader's type marker owns exactly the following form.
+              (let [positions (when call?
+                                (or (type-arguments [(first xs) (count (rest xs))])
+                                    (type-arguments (first xs))))]
+                (loop [[x & more :as xs] (seq xs), result []]
+                  (cond
+                    (empty? xs) result
+                    (= :clo/type x)
+                    (recur (next more) (conj result x (type-form (first more))))
+                    :else (recur more (conj result (if (contains? positions (dec (count result)))
+                                                     (type-form x)
+                                                     (rewrite x))))))))
+            (rebuild [original values]
+              (with-meta (if (vector? original) (vec values) (apply list values)) (meta original)))
+            (type-form [x]
+              (cond
+                ;; Array dimensions remain value expressions.
+                (vector? x) (rebuild x (cons (type-form (first x)) (map rewrite (rest x))))
+                ;; Generic arguments can contain both types and constant expressions.
+                (and (record? x) (contains? x :base) (contains? x :args))
+                (assoc x :base (rewrite (:base x)) :args (map type-form (:args x)))
+                (seq? x)
+                (rebuild x (map (fn [item]
+                                  (cond
+                                    (and (= 'fn (first x)) (vector? item))
+                                    (rebuild item (map type-form item))
+                                    (and (= '> (first x)) (vector? item))
+                                    (rebuild item (map rewrite item))
+                                    :else (type-form item))) x))
+                (symbol? x) (rewrite x)
+                :else (walk/walk type-form identity x)))
+            (rewrite [original]
+              ;; Match the original head; replacement rows are final.
               (let [original (if (and thread? (seq? original) (= '-> (first original)))
                                (with-meta (macroexpand-1 original) (meta original))
                                original)
-                    form (walk/walk rewrite identity original)
+                    form (cond
+                           (and (record? original) (contains? original :base) (contains? original :args))
+                           (type-form original)
+                           (sequential? original) (rebuild original (items original (seq? original)))
+                           :else (walk/walk rewrite identity original))
                     x (drop-omissions form)]
                 (when (seq? form)
                   (check (not= omitted (first form)) "Cannot omit a call head" form))
                 (cond
                   (seq? x)
-                  (let [[pattern template] (rules (first original))]
-                    (if (list? pattern)
-                      (expand-call pattern template x)
-                      x))
-
+                  (if-let [[pattern template] (call-rule (rules (first original)) x)]
+                    (expand-call pattern template x)
+                    x)
                   (symbol? x)
-                  (let [[pattern value] (rules x)]
+                  (let [[pattern value] (first (rules x))]
                     (if (symbol? pattern)
                       (if (symbol? value) (with-meta value (meta x)) value)
                       x))
-
                   :else x)))]
       (rewrite forms))))

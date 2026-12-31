@@ -44,14 +44,14 @@
            :else (handler (CocoaError .fileReadUnknown)) (return))
     (defer (set! _ (try? (file.close))))
     (decl [limit | let = 262144])
-    (guard :let [data (try? (?? (file.read :upToCount (+ limit 1)) (Data)))]
+    (guard :let [data (try? (?? (file.read :upToCount (clo/infix "+" limit 1)) (Data)))]
            :else (handler (CocoaError .fileReadUnknown)) (return))
     (decl [source | let = (String :decoding (data.prefix limit) :as UTF8.self),
            ext | let = (get (url.deletingPathExtension) .pathExtension),
            language | let = (?? (get languages ext) ext),
-           suffix | let = (if language.isEmpty "" (+ " / " language)),
-           note | let = (if (> data.count limit) "    ·    First 256 KiB" "")])
-    (set! titleLabel.stringValue (+ "Clo" suffix "    ·    " url.lastPathComponent note))
+           suffix | let = (if language.isEmpty "" (clo/infix "+" " / " language)),
+           note | let = (if (clo/infix ">" data.count limit) "    ·    First 256 KiB" "")])
+    (set! titleLabel.stringValue (clo/infix "+" "Clo" suffix "    ·    " url.lastPathComponent note))
     (guard :let [path (Bundle.main.url :forResource "words" :withExtension "txt")]
            [words (try? (String :contentsOf path :encoding .utf8))]
            :else (handler (CocoaError .fileNoSuchFile)) (return))

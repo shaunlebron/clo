@@ -19,10 +19,24 @@ For a fragment without `ns`, run `bb compile java fragment.java.clo`.
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:java` as needed.
 
-Logical `and` and `or` are supplied by explicit call rows:
+Arithmetic, comparisons and logical operations use explicit call rows.
+Copy the rows the module needs; fragments use the primitives directly.
 
 ```clojure
-{(and a b ...) (clo/infix "&&" a b ...)
+{(not a)       (clo/prefix "!" a)
+ (+ a b ...)   (clo/infix "+" a b ...)
+ (- a)         (clo/prefix "-" a)
+ (- a b ...)   (clo/infix "-" a b ...)
+ (* a b ...)   (clo/infix "*" a b ...)
+ (/ a b ...)   (clo/infix "/" a b ...)
+ (% a b)       (clo/infix "%" a b)
+ (= a b)       (clo/infix "==" a b)
+ (not= a b)    (clo/infix "!=" a b)
+ (< a b)       (clo/infix "<" a b)
+ (<= a b)      (clo/infix "<=" a b)
+ (> a b)       (clo/infix ">" a b)
+ (>= a b)      (clo/infix ">=" a b)
+ (and a b ...) (clo/infix "&&" a b ...)
  (or a b ...)  (clo/infix "||" a b ...)}
 ```
 
@@ -38,15 +52,15 @@ Test references against `null`. The collection rows below assume
 arrays. `first` requires a nonempty array.
 
 ```clojure
-{(inc x)    (+ x 1)
- (dec x)    (- x 1)
+{(inc x)    (clo/infix "+" x 1)
+ (dec x)    (clo/infix "-" x 1)
  (min a b)  (Math.min a b)
  (max a b)  (Math.max a b)
- (zero? x)  (= x 0)
- (pos? x)   (> x 0)
- (neg? x)   (< x 0)
- (nil? x)   (= x null)
- (some? x)  (not= x null)
+ (zero? x)  (clo/infix "==" x 0)
+ (pos? x)   (clo/infix ">" x 0)
+ (neg? x)   (clo/infix "<" x 0)
+ (nil? x)   (clo/infix "==" x null)
+ (some? x)  (clo/infix "!=" x null)
  (count xs) (get xs .length)
  (first xs) (get xs 0)}
 ```
@@ -160,7 +174,7 @@ Compare references directly with `null`.
 
 ```clojure input expression
 ;; input expression
-(clo/infix "&&" (= previous null) (not= current null))
+(clo/infix "&&" (clo/infix "==" previous null) (clo/infix "!=" current null))
 ```
 ```java output
 // output
@@ -177,7 +191,7 @@ marks an omitted clause.
 
 ```clojure input statement
 ;; input statement
-(doseq [item: String, items :when (not= item null)]
+(doseq [item: String, items :when (clo/infix "!=" item null)]
   (sink.accept item))
 ```
 

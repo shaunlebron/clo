@@ -17,10 +17,24 @@ Start with [C](c.md) and extend its handler maps.
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:cpp` as needed.
 
-Logical `and` and `or` are supplied by explicit call rows:
+Arithmetic, comparisons and logical operations use explicit call rows.
+Copy the rows the module needs; fragments use the primitives directly.
 
 ```clojure
-{(and a b ...) (clo/infix "&&" a b ...)
+{(not a)       (clo/prefix "!" a)
+ (+ a b ...)   (clo/infix "+" a b ...)
+ (- a)         (clo/prefix "-" a)
+ (- a b ...)   (clo/infix "-" a b ...)
+ (* a b ...)   (clo/infix "*" a b ...)
+ (/ a b ...)   (clo/infix "/" a b ...)
+ (% a b)       (clo/infix "%" a b)
+ (= a b)       (clo/infix "==" a b)
+ (not= a b)    (clo/infix "!=" a b)
+ (< a b)       (clo/infix "<" a b)
+ (<= a b)      (clo/infix "<=" a b)
+ (> a b)       (clo/infix ">" a b)
+ (>= a b)      (clo/infix ">=" a b)
+ (and a b ...) (clo/infix "&&" a b ...)
  (or a b ...)  (clo/infix "||" a b ...)}
 ```
 
@@ -36,15 +50,15 @@ Use `nullptr` for pointers. `std::min` and `std::max` need `<algorithm>`.
 `first` assumes a nonempty indexed container.
 
 ```clojure
-{(inc x)    (+ x 1)
- (dec x)    (- x 1)
+{(inc x)    (clo/infix "+" x 1)
+ (dec x)    (clo/infix "-" x 1)
  (min a b)  (std::min a b)
  (max a b)  (std::max a b)
- (zero? x)  (= x 0)
- (pos? x)   (> x 0)
- (neg? x)   (< x 0)
- (nil? x)   (= x nullptr)
- (some? x)  (not= x nullptr)
+ (zero? x)  (clo/infix "==" x 0)
+ (pos? x)   (clo/infix ">" x 0)
+ (neg? x)   (clo/infix "<" x 0)
+ (nil? x)   (clo/infix "==" x nullptr)
+ (some? x)  (clo/infix "!=" x nullptr)
  (first xs) (get xs 0)}
 ```
 
@@ -53,7 +67,7 @@ Use `std::string` from `<string>`. Prefix and suffix checks need C++20.
 ```clojure
 {(str/starts-with? s prefix) (call s .starts_with prefix)
  (str/ends-with? s suffix)   (call s .ends_with suffix)
- (str/includes? s part)      (not= (call s .find part) std::string::npos)}
+ (str/includes? s part)      (clo/infix "!=" (call s .find part) std::string::npos)}
 ```
 
 ## Namespaces
@@ -211,7 +225,7 @@ new Point<float>(x, y)
 
 ```clojure input expression
 ;; input expression
-(fn: int [x: int] (+ x 1))
+(fn: int [x: int] (clo/infix "+" x 1))
 ```
 
 ```cpp output
@@ -231,7 +245,7 @@ for an initialized capture. Plain `fn` keeps its `[=]` default.
 ```clojure input expression
 ;; input expression
 (fnc: int [=, &total, initial = total] []
-  (- total initial))
+  (clo/infix "-" total initial))
 ```
 
 ```cpp output

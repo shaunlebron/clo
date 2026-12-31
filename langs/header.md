@@ -12,10 +12,24 @@ Standalone headers use `#pragma once` unless the project specifies a guard.
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:h` as needed.
 
-Logical `and` and `or` are supplied by explicit call rows:
+Arithmetic, comparisons and logical operations use explicit call rows.
+Copy the rows the module needs; fragments use the primitives directly.
 
 ```clojure
-{(and a b ...) (clo/infix "&&" a b ...)
+{(not a)       (clo/prefix "!" a)
+ (+ a b ...)   (clo/infix "+" a b ...)
+ (- a)         (clo/prefix "-" a)
+ (- a b ...)   (clo/infix "-" a b ...)
+ (* a b ...)   (clo/infix "*" a b ...)
+ (/ a b ...)   (clo/infix "/" a b ...)
+ (% a b)       (clo/infix "%" a b)
+ (= a b)       (clo/infix "==" a b)
+ (not= a b)    (clo/infix "!=" a b)
+ (< a b)       (clo/infix "<" a b)
+ (<= a b)      (clo/infix "<=" a b)
+ (> a b)       (clo/infix ">" a b)
+ (>= a b)      (clo/infix ">=" a b)
+ (and a b ...) (clo/infix "&&" a b ...)
  (or a b ...)  (clo/infix "||" a b ...)}
 ```
 
@@ -32,18 +46,18 @@ available to each including language. `first` reads element zero
 of a nonempty array.
 
 ```clojure
-{(inc x)    (+ x 1)
- (dec x)    (- x 1)
- (zero? x)  (= x 0)
- (pos? x)   (> x 0)
- (neg? x)   (< x 0)
- (nil? x)   (= x NULL)
- (some? x)  (not= x NULL)
+{(inc x)    (clo/infix "+" x 1)
+ (dec x)    (clo/infix "-" x 1)
+ (zero? x)  (clo/infix "==" x 0)
+ (pos? x)   (clo/infix ">" x 0)
+ (neg? x)   (clo/infix "<" x 0)
+ (nil? x)   (clo/infix "==" x NULL)
+ (some? x)  (clo/infix "!=" x NULL)
  (first xs) (get xs 0)}
 ```
 
 Use `<string.h>` for null-terminated strings.
 
 ```clojure
-{(str/includes? s part) (not= (strstr s part) NULL)}
+{(str/includes? s part) (clo/infix "!=" (strstr s part) NULL)}
 ```

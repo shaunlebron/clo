@@ -715,6 +715,7 @@
 (def statement-directive (partial build-directive #(body % false)))
 
 {:id :swift
+ :type-arguments {'as? #{1} 'as! #{1} 'is #{1}}
  :typed? true
  :declaration
  (fn [scope {:keys [mods target type init?] :as b}]
@@ -766,7 +767,6 @@
                  'swift/short short-closure 'if if-value
                  'str (fn [& parts]
                         (common/string-template #(if (= (symbol "nil") %) "nil" (str "\\(" (expr %) ")")) parts))
-                 '=== (common/binary "===") '!== (common/binary "!==")
                  'is (fn [x t] (str "(" (expr x) " is " (swift-type t) ")"))})
  :statements
  (merge common/statements

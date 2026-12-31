@@ -3,10 +3,10 @@
 ;; The same filtering and early exit run in all three interpreters.
 (defn score [values]
   (decl [total | #?(:lua local :js let) = 0])
-  (doseq [value values :when (> value 0)]
-    (decl [points | #?(:lua const :js const) = (* value 2)])
-    (when (not (< points 10)) (break))
-    (set! total (+ total points)))
+  (doseq [value values :when (clo/infix ">" value 0)]
+    (decl [points | #?(:lua const :js const) = (clo/infix "*" value 2)])
+    (when (clo/prefix #?(:lua "not" :py "not" :js "!") (clo/infix "<" points 10)) (break))
+    (set! total (clo/infix "+" total points)))
   total)
 
 (decl [samples | #?(:js let) = [1 -2 3 5 1]])
@@ -16,17 +16,17 @@
 
 #?@(:js
     [(decl [entry | const = #"(?ims)^item/\d+;.+done$"])
-     (when (not (entry.test "skip\nITEM/42;\ndone"))
+     (when (clo/prefix "!" (entry.test "skip\nITEM/42;\ndone"))
        (throw (new Error "Expected a multiline match")))
      (decl [quoted | const = #"^\"a\/b\"$"])
-     (when (not (quoted.test "\"a/b\""))
+     (when (clo/prefix "!" (quoted.test "\"a/b\""))
        (throw (new Error "Expected escaped quotes and slash")))])
 
 #?@(:lua
-    [(assert (= (string.match "id_1 42%" #"^\w+\s+\d+%$") "id_1 42%"))
-     (assert (= (string.match "a-1." #"^[a-z]-\d+\.$") "a-1."))
-     (assert (= (string.match "x\r\n" #"\r?\n") "\r\n"))
-     (assert (= (string.match "x\n" #"\r?\n") "\n"))
-     (assert (not (string.match "\n" #".")))
-     (assert (= (string.match "(a(b))" "%b()") "(a(b))"))
-     (assert (= (string.match "%d" #"%d") "%d"))])
+    [(assert (clo/infix "==" (string.match "id_1 42%" #"^\w+\s+\d+%$") "id_1 42%"))
+     (assert (clo/infix "==" (string.match "a-1." #"^[a-z]-\d+\.$") "a-1."))
+     (assert (clo/infix "==" (string.match "x\r\n" #"\r?\n") "\r\n"))
+     (assert (clo/infix "==" (string.match "x\n" #"\r?\n") "\n"))
+     (assert (clo/prefix "not" (string.match "\n" #".")))
+     (assert (clo/infix "==" (string.match "(a(b))" "%b()") "(a(b))"))
+     (assert (clo/infix "==" (string.match "%d" #"%d") "%d"))])

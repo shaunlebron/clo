@@ -151,6 +151,9 @@
   (cond
     (and (seq? form) (= 'not (first form)) (= 2 (count form)))
     (str "!" (build-condition leaf (second form)))
+    (and (seq? form) (= 'clo/prefix (first form))
+         (#{"!" "not"} (second form)) (= 3 (count form)))
+    (str "!" (build-condition leaf (nth form 2)))
     (and (seq? form) (#{'and 'or} (first form)) (<= 3 (count form)))
     (str "(" (str/join (if (= 'and (first form)) " && " " || ")
                        (map #(build-condition leaf %) (rest form))) ")")
@@ -180,6 +183,22 @@
   (fn [a b & more]
     (str "(" (str/join (str " " op " ") (map expr (list* a b more))) ")")))
 
+(defn operator-operand [x]
+  (let [text (expr x)
+        handler (when (seq? x) (get-in *dialect* [:expressions (first x)]))]
+    (if (:clo/raw-expression (meta handler)) (str "(" text ")") text)))
+
+(defn prefix-call [op & args]
+  (require-form (and (string? op) (re-matches #"(?:[!%&*+./:<=>?^|~-]+|[A-Za-z_]\w*)" op))
+                "Expected a literal prefix operator" *form*)
+  (require-form (= 1 (count args)) "Expected one prefix operand" *form*)
+  (let [text (operator-operand (first args))
+        ;; Keep unary signs from joining into ++ or -- tokens.
+        joined? (and (re-find #"[+-]$" op) (re-find #"^[+-]" text)
+                     (= (last op) (first text)))]
+    (str "(" op (when (re-find #"\w$" op) " ")
+         (if joined? (str "(" text ")") text) ")")))
+
 (defn infix-call [op & args]
   (require-form (and (string? op)
                     (re-matches #"(?:[!%&*+./:<=>?^|~-]+|[A-Za-z_]\w*(?: [A-Za-z_]\w*)*)" op))
@@ -187,13 +206,14 @@
   (require-form (<= 2 (count args)) "Expected at least two infix operands" *form*)
   (let [power? (or (= "**" op) (and (= :lua (:id *dialect*)) (= "^" op)))
         operand (fn [x]
-                  (let [text (expr x)
-                        handler (when (seq? x) (get-in *dialect* [:expressions (first x)]))]
-                    (if (or (:clo/raw-expression (meta handler))
-                            (and power? (reader/numeric-literal? x) (re-find #"^[+-]" (:text x))))
+                  (let [text (operator-operand x)]
+                    (if (and power? (reader/numeric-literal? x) (re-find #"^[+-]" (:text x)))
                       (str "(" text ")")
                       text)))]
-    (str "(" (str/join (str " " op " ") (map operand args)) ")")))
+    (let [values (map operand args)]
+      (if (contains? (:left-infix *dialect*) op)
+        (reduce #(str "(" %1 " " op " " %2 ")") values)
+        (str "(" (str/join (str " " op " ") values) ")")))))
 
 (defn operator-handlers [table]
   (into {}
@@ -208,18 +228,14 @@
                 :else (or unary chain))]))))
 
 (def operators
-  (assoc '{not {:prefix "!"}
-           - {:prefix "-" :infix "-"}
-           + {:infix "+"}  * {:infix "*"}  / {:infix "/"}
-           = {:binary "=="}  not= {:binary "!="}  % {:binary "%"}
-           < {:binary "<"}  > {:binary ">"}  <= {:binary "<="}  >= {:binary ">="}
-           & {:binary "&"}  | {:binary "|"}
+  (assoc '{& {:binary "&"}  | {:binary "|"}
            << {:binary "<<"}  >> {:binary ">>"}}
          (symbol "^") {:binary "^"}))
 
 (def expressions
   (assoc (operator-handlers operators)
          'clo/infix infix-call
+         'clo/prefix prefix-call
          'if (fn [test yes no] (str "(" (expr test) " ? " (expr yes) " : " (expr no) ")"))
          'cond (fn [& clauses] (expr (branches clauses)))
          'get (fn [x step] (selector (expr x) step))
@@ -340,7 +356,8 @@
             (case op
               :decl (cons (nested (list 'decl value)) body)
               :when [(nested (list* 'when value body))]
-              :while (cons (nested (list 'when (list 'not value) '(break))) body))))
+              :while (let [test (list 'clo/prefix (:negation *dialect* "!") value)]
+                       (cons (nested (list 'when test '(break))) body)))))
       :else [(nested (list* (first *form*) (vec tail) forms))])))
 
 (defn counted-loop [header]

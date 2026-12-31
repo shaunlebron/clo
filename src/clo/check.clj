@@ -84,7 +84,7 @@
 (defn fragment-tests []
   (doseq [before ["" "\n" "\n\n"]
           after ["" "\n" "\n\n"]]
-    (let [source (str "(decl [a = 1])\n" before "(defn square: int [x: int] (* x x))\n" after "(decl [b = 2])")
+    (let [source (str "(decl [a = 1])\n" before "(defn square: int [x: int] (clo/infix \"*\" x x))\n" after "(decl [b = 2])")
           expected (str "int a = 1;\n" before "int square(int x) {\n  return (x * x);\n}\n" after "int b = 2;\n")]
       (assert (= expected (compiler/compile-source (compiler/dialect :c) source)))))
   (assert (= "int a = 1;\n\nint b;\nint c;\n"
@@ -136,18 +136,18 @@
     (assert choose)
     (spit input (str "(defn sum-squares: #?(:swift Int :c int) [n: #?(:swift Int :c int)]
                         (decl [total | #?(:swift var) = 0])
-                        (dotimes [i n] (when (> i 0) (set! total (+ total (* i i)))))
+                        (dotimes [i n] (when (clo/infix \">\" i 0) (set! total (clo/infix \"+\" total (clo/infix \"*\" i i)))))
                         total)
                       (defn loop-total: #?(:swift Int :c int) []
                         (decl [total | #?(:swift var) = 0])
-                        (dotimes [i 5 :when (not= i 2)
-                                  j 5 :while (< j i)]
-                          (set! total (+ total j 1)))
+                        (dotimes [i 5 :when (clo/infix \"!=\" i 2)
+                                  j 5 :while (clo/infix \"<\" j i)]
+                          (set! total (clo/infix \"+\" total j 1)))
                         total)
                       (defn positive-root: #?(:swift Double :c double) [x: #?(:swift Double :c double)]
                         (sqrt (#?(:c fmax :swift max) x 0.0)))
-                      (defn native-remainder: #?(:swift Int :c int) [] (% -5 2))
-                      (defn typed-division: #?(:swift Double :c double) [] (/ 5.0 2.0))
+                      (defn native-remainder: #?(:swift Int :c int) [] (clo/infix \"%\" -5 2))
+                      (defn typed-division: #?(:swift Double :c double) [] (clo/infix \"/\" 5.0 2.0))
                       (defn native-xor: #?(:swift Int :c int) [] (^ 5 3))
 " (str/replace choose ": int" ": #?(:swift Int :c int)")))
     (let [sample (:out (p/shell {:out :string :shutdown p/destroy}
@@ -305,7 +305,7 @@
         compile-file #(p/shell {:continue true :shutdown p/destroy :out :string :err :string}
                                "bb" "--config" (str (file "bb.edn")) "compile" (str %) (str out))
         invoke #(compile-file source)
-        function "(defn half-angle: float [x: float] (* x 0.5))"
+        function "(defn half-angle: float [x: float] (clo/infix \"*\" x 0.5))"
         module (str "(ns flex.camera {:outputs [:h :c :cpp :m :mm :glsl :metal]})\n" function)]
     (doseq [bad [""
                  "(ns flex.camera {:outputs []})"
@@ -349,10 +349,10 @@
                             (:plist :mobileconfig) (plist-source "{:Name \"Example\"}")
                             :html "[!DOCTYPE html] [html [body [script (log 1)]]]"
                             :css "[body {:margin 0}]"
-                            :kt "(defn half-angle: Float [x: Float] (return (* x 0.5f)))"
-                            :swift "(defn half-angle: Float [x: Float] (* x 0.5))"
-                            (:lua :py :js) "(defn half-angle [x] (* x 0.5))"
-                            (:java :cs) "(defclass Camera (HalfAngle: float [x: float] (return (* x 0.5f))))"
+                            :kt "(defn half-angle: Float [x: Float] (return (clo/infix \"*\" x 0.5f)))"
+                            :swift "(defn half-angle: Float [x: Float] (clo/infix \"*\" x 0.5))"
+                            (:lua :py :js) "(defn half-angle [x] (clo/infix \"*\" x 0.5))"
+                            (:java :cs) "(defclass Camera (HalfAngle: float [x: float] (return (clo/infix \"*\" x 0.5f))))"
                             function)))
         ;; The multi-output fixture above already generated the C-family files.
         (when (#{:lua :py :js :cs :java :kt :swift :css :html :plist :mobileconfig} kind) (assert (zero? (:exit (compile-file single)))))
@@ -393,14 +393,14 @@
                    "(defn count-up: int [limit: int]
                       (decl [i = 0])
                       (decl [seen = 0])
-                      (while (< i limit)
-                        (set! i (+ i 1))
-                        (when (< i 2) (continue))
-                        (do (decl [step: int | const = 1]) (set! seen (+ seen step)))
-                        (when (< 4 seen) (break)))
-                      (if (< seen limit) seen limit))
+                      (while (clo/infix \"<\" i limit)
+                        (set! i (clo/infix \"+\" i 1))
+                        (when (clo/infix \"<\" i 2) (continue))
+                        (do (decl [step: int | const = 1]) (set! seen (clo/infix \"+\" seen step)))
+                        (when (clo/infix \"<\" 4 seen) (break)))
+                      (if (clo/infix \"<\" seen limit) seen limit))
                     (defn active-frame: bool [n: unsigned]
-                      (clo/infix \"&&\" (>= n 12) (<= n 20) (not= n 16)))
+                      (clo/infix \"&&\" (clo/infix \">=\" n 12) (clo/infix \"<=\" n 20) (clo/infix \"!=\" n 16)))
                     (defn choose: int [n: int]
                       (decl [value = 0])
                       (case n
@@ -411,14 +411,14 @@
                     (defn grid: int []
                       (decl [total: int = 0])
                       (dotimes [i 2 j 3 k 4]
-                        (when (< k 1) (continue))
-                        (when (> k 2) (break))
-                        (set! total (+ total 1))
-                        (set! total (+ total k)))
+                        (when (clo/infix \"<\" k 1) (continue))
+                        (when (clo/infix \">\" k 2) (break))
+                        (set! total (clo/infix \"+\" total 1))
+                        (set! total (clo/infix \"+\" total k)))
                       total)
                     (defn twice: int [n: int]
                       (decl [x = 1])
-                      (while (< x n) (set! x (* 2 x)))
+                      (while (clo/infix \"<\" x n) (set! x (clo/infix \"*\" 2 x)))
                       x)"))
     (assert (pos? (:exit (invoke "--check"))))
     (assert (not (fs/exists? out)))
@@ -470,12 +470,12 @@
                               " return update_sample(&p) != 4 || calls != 1 || indices != 1 || p.pos.last_ms != 4 || p.points[1].x != 4; }"))))]
     ;; The explicit selector forms must emit the same code as direct access.
     (compile-body "(decl [old: int = (get p->pos .last-ms)])
-                   (set! p->pos .last-ms (+ old 1))
+                   (set! p->pos .last-ms (clo/infix \"+\" old 1))
                    (set-in! (fetch p) [->points (next-index) .x] p->pos.last-ms)
                    (get-in p [->points 1 .x])")
     (let [explicit (slurp client)]
       (compile-body "(decl [old: int = p->pos.last-ms])
-                     (set! p->pos.last-ms (+ old 1))
+                     (set! p->pos.last-ms (clo/infix \"+\" old 1))
                      (set-in! (fetch p) [->points (next-index) .x] p->pos.last-ms)
                      (get-in p->points [1 .x])")
       (assert (= explicit (slurp client))))
@@ -489,8 +489,8 @@
                  "(dotimes [i 1 j 2] (break)) j"
                  "(dotimes [i 1] (decl [sampled: int = 0])) sampled"
                  "(dotimes [i 2] (continue)) i"
-                 "(if (< 1 2) (decl [i: int = 1]) (decl [i: int = 2])) i"
-                 "(while (< 0 1) (decl [i: int = 0]) (break)) i"
+                 "(if (clo/infix \"<\" 1 2) (decl [i: int = 1]) (decl [i: int = 2])) i"
+                 "(while (clo/infix \"<\" 0 1) (decl [i: int = 0]) (break)) i"
                  "p->missing" "p.pos.last-ms" "(misspelled p)" "(fetch p p)" "(set! p->fixed 1)\n0"
                  "(get missing-table 0)" "(get-in host-table [0 1 2])"
                  "(set-in! host-table [0 1] 2)\n0"]]
@@ -516,7 +516,7 @@
                     (decl [colors: [\"uniform vec4\" 8]])
                     (decl [color: \"layout(location = 0) out highp vec4\"])
                     (defn tint: void [value: \"inout vec4\"]
-                      (set! value (* value uv.x)))
+                      (set! value (clo/infix \"*\" value uv.x)))
                     (defn main: void []
                       (set! color (get colors 0)))")
           code (:code (first (compiler/compile-module module "example.glsl.clo" {:standalone true})))]
@@ -616,10 +616,10 @@ static_assert(std::is_same_v<decltype(Test::names), const char **>);
 static_assert(std::is_same_v<decltype(Test::cb), void (*)(int)>);
 static_assert(std::is_same_v<decltype(Test::items), std::vector<int> *>);
 static_assert(std::is_same_v<decltype(Test::item), const Item *>);
-" (emit "(defn step: int [p: (> int const *)] (-> (get p 0) (+ 1)))
+" (emit "(defn step: int [p: (> int const *)] (clo/infix \"+\" (get p 0) 1))
          (defn main: int []
            (decl [xs: (> int const [2]) = [1 2]])
-           (if (> (step (cast xs : (> int const *))) 1) 0 1))")))
+           (if (clo/infix \">\" (step (cast xs : (> int const *))) 1) 0 1))")))
       (run {} "clang++" "-x" "c++" "-std=c++17" "-Wall" "-Werror" (str client) "-o" exe)
       (run {} exe))
     ;; Qualify the chosen type layer. Clang checks the emitted declarators.
@@ -690,7 +690,7 @@ static int verify(uint64_t high, uint64_t mask) {
     (let [forms (read-forms
                   "(decl [current: int | static _Thread_local])
                    (defn advance: int []
-                     (set! current (+ current 1))
+                     (set! current (clo/infix \"+\" current 1))
                      current)")
           code (compiler/emit :c forms {})]
       (assert (str/includes? code "static _Thread_local int current;"))
@@ -712,7 +712,7 @@ int main(void) {
                   "##(include \"choice.h\")
                    ##(include :<> \"choice.h\" :refer [SYSTEM_VALUE])
                    (defn main: int []
-                     (if (clo/infix \"&&\" (< LOCAL_VALUE 2) (> SYSTEM_VALUE 2)) 0 1))")
+                     (if (clo/infix \"&&\" (clo/infix \"<\" LOCAL_VALUE 2) (clo/infix \">\" SYSTEM_VALUE 2)) 0 1))")
           code (compiler/emit :c forms {:include-paths {"choice.h" "local.h"}})]
       (spit (fs/file dir "local.h") "#define LOCAL_VALUE 1\n")
       (spit (fs/file dir "choice.h") "#error shadowed system header\n")
@@ -761,14 +761,14 @@ static int argument(void) { ++arguments; return 16; }")
   (set! count 1)
   (host-hooks->update count)
   (call handlers 0 count)
-  (+ (shadow 3) count))
+  (clo/infix \"+\" (shadow 3) count))
 (defn run-test: int []
   (decl [distance: float = (sqrtf 9f)])
   (decl [first: int = (next-value)])
-  (when (clo/infix \"&&\" (active) (= first 1)) (update-camera (+ first OFFSET)))
+  (when (clo/infix \"&&\" (active) (clo/infix \"==\" first 1)) (update-camera (clo/infix \"+\" first OFFSET)))
   (increment (cast distance : int))
   (set! results 0 (get-in sample-table [0 1]))
-  (+ (current) (get results 0)))
+  (clo/infix \"+\" (current) (get results 0)))
 (defn callbacks: int [options: (struct options), cam: (> callbacks struct *)]
   (options.complete 1)
   (cam->update 2)
@@ -777,7 +777,7 @@ static int argument(void) { ++arguments; return 16; }")
   (call-in (fetch) [(next-index) .update] (argument))
   (call (fetch) ->update 32)
   (decl [before: int = (options.hooks->read-count)])
-  (+ before (call-in items [0 .read-count]) (call (fetch) ->read-count)))")
+  (clo/infix \"+\" before (call-in items [0 .read-count]) (call (fetch) ->read-count)))")
     (run {} "bb" "--config" (str (file "bb.edn")) "compile" (str source) dir)
     (assert (= 1 (count (re-seq #"#include <math\.h>" (slurp (fs/file dir "calls.h"))))))
     (spit client "#include \"calls.h\"
@@ -820,8 +820,8 @@ int main(void) {
                      (decl [sum = 0])
                      (doseq [row: (& (const Row)), rows
                              value: int, (row.items)]
-                       (when (= value 0) (continue))
-                       (set! sum (+ sum value)))
+                       (when (clo/infix \"==\" value 0) (continue))
+                       (set! sum (clo/infix \"+\" sum value)))
                      sum)
                    (defn result: int []
                      (decl [state: Status])
@@ -859,9 +859,9 @@ struct Row {
                    (defn probe: int [offset: int]
                      (run-now
                        (fn: void []
-                         (when (< offset 0) (return))
+                         (when (clo/infix \"<\" offset 0) (return))
                          (set! total
-                           (transform (fn: int [n: int] (+ n offset))))))
+                           (transform (fn: int [n: int] (clo/infix \"+\" n offset))))))
                      total)")
           code (compiler/emit :m forms {})]
       (spit client (str "static void run_now(void (^action)(void)) { action(); }
@@ -874,7 +874,7 @@ int main(void) { return probe(4) != 7 || probe(-1) != 7; }
         (run {} exe)))
     (let [forms (read-forms
                   "(defn snapshot: auto [x: int&]
-                     (decl [diff: auto = (fnc: int [&x, saved = x] [] (- x saved))])
+                     (decl [diff: auto = (fnc: int [&x, saved = x] [] (clo/infix \"-\" x saved))])
                      diff)" :cpp)
           code (compiler/emit :cpp forms {})]
       (assert (str/includes? code "  auto diff = [&x, saved = x]() -> int {\n    return (x - saved);\n  };"))
@@ -883,12 +883,12 @@ int main(void) { return probe(4) != 7 || probe(-1) != 7; }
       (run {} "clang++" "-x" "c++" "-std=c++17" "-Wall" "-Werror" (str client) "-o" exe)
       (run {} exe))
     (let [forms (read-forms
-                  "(defn make-point: Point [x: int] (when (= x 0) (return [])) [x 2])
-                   (defn total: int [p: Point] (+ p.x p.y))
+                  "(defn make-point: Point [x: int] (when (clo/infix \"==\" x 0) (return [])) [x 2])
+                   (defn total: int [p: Point] (clo/infix \"+\" p.x p.y))
                    (defn probe: int []
                      (decl [p: auto = (init [] : Point), values: [int 2] = []])
                      (set! p [3, 4])
-                     (+ (total [p.x p.y]) (total (make-point 5)) (get values 0)))" :cpp)]
+                     (clo/infix \"+\" (total [p.x p.y]) (total (make-point 5)) (get values 0)))" :cpp)]
       (spit client (str "struct Point { int x, y; };\n" (compiler/emit :cpp forms {})
                         "int main() { return probe() != 14; }"))
       (run {} "clang++" "-x" "c++" "-std=c++17" "-pedantic-errors" "-Wall" "-Werror" (str client) "-o" exe)
@@ -897,7 +897,7 @@ int main(void) { return probe(4) != 7 || probe(-1) != 7; }
                   "##(include :<> \"cmath\")
                    (cpp/namespace math
                      (using std::abs std::cos)
-                     (defn magnitude: double [x: double] (+ (abs x) (cos 0.0))))" :cpp)]
+                     (defn magnitude: double [x: double] (clo/infix \"+\" (abs x) (cos 0.0))))" :cpp)]
       (spit client (str (compiler/emit :cpp forms {})
                         "int main() { return math::magnitude(-0.5) != 1.5; }"))
       (run {} "clang++" "-x" "c++" "-std=c++17" "-pedantic-errors" "-Wall" "-Werror" (str client) "-o" exe)
@@ -911,7 +911,7 @@ int main(void) { return probe(4) != 7 || probe(-1) != 7; }
                    (defn await-ready: bool [required: int]
                      (decl [guard: Guard = (Guard mutex)])
                      (signalReady.wait_for guard (std::chrono::milliseconds 2)
-                       (fn: bool [] (= received required))))")
+                       (fn: bool [] (clo/infix \"==\" received required))))")
           code (compiler/emit :cpp forms {})]
       (spit (fs/file dir "worker.h")
             "#include <condition_variable>
@@ -974,7 +974,7 @@ static int checkSlot() {
                      (set! state.encoder encoder)
                      (dotimes [i: unsigned, count]
                        (set! bytes i (cast i : char))
-                       (set! state.serial (+ state.serial 1)))
+                       (set! state.serial (clo/infix \"+\" state.serial 1)))
                      (consume bytes))")
           code (compiler/emit :mm forms {})]
       (assert (str/includes? code "static thread_local __unsafe_unretained id writer;"))
@@ -1038,7 +1038,7 @@ int main(void) {
                      (set! window owner)
                      (decl [weak-owner: (objc/weak (* NSObject)) = window])
                      (save (fn: id []
-                             (when (not= window weak-owner) (return observed))
+                             (when (clo/infix \"!=\" window weak-owner) (return observed))
                              (cast weak-owner : id))))")
           code (compiler/emit :m forms {})]
       (spit client (str "#import <Foundation/Foundation.h>
@@ -1109,7 +1109,7 @@ int main(void) {
     (let [source "(ns startup.c {:outputs [:c]})
                   (decl [ready: int | static])
                   (defn start: void | (__attribute__ constructor) static [] (set! ready 1))
-                  (defn main: int [] (- 1 ready))"
+                  (defn main: int [] (clo/infix \"-\" 1 ready))"
           module (compiler/read-module source)]
       (spit client (:code (first (compiler/compile-module module "startup.c.clo" {:standalone true}))))
       (doseq [lang ["c" "c++"]]
@@ -1120,7 +1120,7 @@ int main(void) {
                   (decl [channel: int | _Thread_local])
                   (decl [ratio: (const float) | static = 1.25f])
                   (defstruct (typedef Pair) [a: int, b: int])
-                  (_Static_assert (= (offsetof Pair b) (sizeof int)) \"pair layout\")
+                  (_Static_assert (clo/infix \"==\" (offsetof Pair b) (sizeof int)) \"pair layout\")
                   (defn sample: float [] ratio)"
           module (compiler/read-module source)
           code (:code (first (compiler/compile-module module "sample.h.clo" {:standalone true})))
@@ -1134,9 +1134,9 @@ int main(void) {
       (run {} exe))
     (let [source "##(include \"cstring\")
                   (decl [label: (* (const char)) | static constexpr = \"VHF\"])
-                  (decl [bytes: int | static constexpr = (* 12 4)])
-                  (static_assert (= (sizeof float) 4))
-                  (static_assert (= bytes 48))
+                  (decl [bytes: int | static constexpr = (clo/infix \"*\" 12 4)])
+                  (static_assert (clo/infix \"==\" (sizeof float) 4))
+                  (static_assert (clo/infix \"==\" bytes 48))
                   (defn main: int [] (strcmp label \"VHF\"))"
           code (compiler/emit :c (read-forms source) {})]
       (spit client code)
@@ -1180,7 +1180,7 @@ int main(void) {
                     (defn read-x: int [p: (* (const Pair))] p->x)
                     (defn read-y: int [p: (> Pair struct *)] p->y)
                     (defn store: void [p: Pair*]
-                      (when (not p) (return))
+                      (when (clo/prefix \"!\" p) (return))
                       (set! *p (make-pair 3))
                       (set! saved *p))
                     (defn test: int []
@@ -1188,11 +1188,11 @@ int main(void) {
                       (decl [log: [char 4]])
                       (memcpy bytes \"a\\n\\t\" 4)
                       (memcpy log bytes 4)
-                      (when (not= (get log 1) 10) (return 0))
-                      (when (not= (get log 2) 9) (return 0))
+                      (when (clo/infix \"!=\" (get log 1) 10) (return 0))
+                      (when (clo/infix \"!=\" (get log 2) 9) (return 0))
                       (decl [pair: Pair = (make-pair 1)])
                       (store &pair)
-                      (+ (read-x &pair) (read-y &saved)))")
+                      (clo/infix \"+\" (read-x &pair) (read-y &saved)))")
         source (fs/file dir "host.c")
         exe (str (fs/path dir "host"))]
     (let [code (emit "" "(decl [enabled: bool | static = true]) (defn disable: void [] (set! enabled false))")]
@@ -1204,7 +1204,7 @@ int main(void) {
       (assert (str/includes? (compiler/emit :glsl forms {}) "bool enabled(bool x)")))
     ;; A numeric literal selects the int overload even when Clo tracks it as bool.
     (let [calls (emit "" "(defn check-literals: int []
-                            (+ (pick true) (pick false) (pick 1) (pick 0)))")]
+                            (clo/infix \"+\" (pick true) (pick false) (pick 1) (pick 0)))")]
       (spit source (str "int pick(bool x) { return x ? 1 : 2; }
                          int pick(int x) { return x ? 4 : 8; }\n" calls
                         "int main() { return check_literals() != 15; }"))
@@ -1258,7 +1258,7 @@ int main(void) {
                           (defn present: int [p: int*] (if p 1 0))
                           (defn count-if: int [p: int*]
                             (decl [i = 0])
-                            (while (clo/infix \"&&\" p (not i)) (set! i 1))
+                            (while (clo/infix \"&&\" p (clo/prefix \"!\" i)) (set! i 1))
                             i)")]
       (spit source (str "typedef int Flags;\n#define MASK 1\n" flags
                         "int main(void) {
@@ -1282,7 +1282,7 @@ int main(void) {
                         "int main(void) { int x; fill(&x); return read_out() != x; }"))
       (run {} "cc" "-std=c99" source "-o" exe)
       (run {} exe))
-    (let [refs (emit "" "(defn sum: int [x: int&, y: (const int)] (+ x y))
+    (let [refs (emit "" "(defn sum: int [x: int&, y: (const int)] (clo/infix \"+\" x y))
                          (defn read-count: Count [x: (> Count const &)] x)
                          (defn check-sum: int [x: int&] (sum x 2))")
           cpp (fs/file dir "refs.cpp")]
@@ -1330,7 +1330,7 @@ int main(void) {
     (run {} "clang" "-std=c99" "-Wall" "-Werror" (str source) "-o" exe)
     (run {} exe)
     ;; Shared storage can have a single owner even when the owner exports no functions.
-    (let [forms "(decl [shared-count: int]) (defn count-up: void [] (set! shared-count (+ shared-count 1)))"
+    (let [forms "(decl [shared-count: int]) (defn count-up: void [] (set! shared-count (clo/infix \"+\" shared-count 1)))"
           owner (fs/file dir "owner.c")]
       (spit owner (str (emit "" forms) "void step(void) { count_up(); }"))
       (spit source (str (emit "" "(decl [shared-count: int | extern]) (decl step: void | extern [])")
@@ -1339,16 +1339,16 @@ int main(void) {
       (run {} exe))
     (let [flags "(defn choose: unsigned [n: unsigned]
                    (decl [result: unsigned = n])
-                   ##(if (clo/infix \"&&\" ENABLE (not SKIP))
-                       (set! result (+ n 1))
-                       (set! result (- n (cast 1 : unsigned))))
-                   ##(when (clo/infix \"||\" EXTRA MORE) (set! result (* 2 n)))
+                   ##(if (clo/infix \"&&\" ENABLE (clo/prefix \"!\" SKIP))
+                       (set! result (clo/infix \"+\" n 1))
+                       (set! result (clo/infix \"-\" n (cast 1 : unsigned))))
+                   ##(when (clo/infix \"||\" EXTRA MORE) (set! result (clo/infix \"*\" 2 n)))
                    (decl [copy: Count])
                    (set! copy (cast result : Count))
                    (cast copy : unsigned))
-                 (defn negate: Pair [v: Pair] (- v))
+                 (defn negate: Pair [v: Pair] (clo/prefix \"-\" v))
                  (defn phase: unsigned [n: unsigned]
-                   (+ (/ n (cast 60 : unsigned)) (% n 60)))"]
+                   (clo/infix \"+\" (clo/infix \"/\" n (cast 60 : unsigned)) (clo/infix \"%\" n 60)))"]
       (spit source (str "typedef unsigned Count; typedef float Pair __attribute__((ext_vector_type(2)));\n" (emit "" flags)
                         "int main(void) { return negate((Pair){1,2})[1] != -2 || choose(5) != EXPECT || phase(90) != 31; }"))
       (doseq [[expect defs] [[4 []] [4 ["-DENABLE=0"]] [6 ["-DENABLE"]] [4 ["-DENABLE" "-DSKIP"]] [10 ["-DMORE"]]]]
@@ -1427,7 +1427,7 @@ int main(void) {
         (run {} "clang" "-x" lang (str "-std=" std) "-Wall" "-Werror" (str source) "-o" exe)
         (run {} exe)))
     (let [pointers (emit "" "(defn bump: int [x: int**]
-                                (set! **x (+ **x 1))
+                                (set! **x (clo/infix \"+\" **x 1))
                                 **x)")]
       (spit source (str pointers "
 int main(void) {
@@ -1552,6 +1552,81 @@ int main(void) {
         code (compiler/compile-source dialect ";; shader\n\n##(version 300 es)\n(decl [uv: vec2])")]
     (assert (str/starts-with? ((:standalone dialect) code {}) "#version 300 es\n// Generated by Clo\n"))))
 
+(defn operator-substitution-tests []
+  (let [emit #(example-output (compiler/dialect %1) {:context "expression" :text %2})]
+    (doseq [kind [:c :cpp :h :m :mm :swift :glsl :metal :java :kt :cs :js :py :lua]]
+      (doseq [head '[+ - * / % = not= < <= > >= not == != === !==]]
+        (assert (not (get-in (compiler/dialect kind) [:expressions head])) [kind head]))
+      (assert (= "(-next())" (emit kind "(clo/prefix \"-\" (next))")) kind)
+      (assert (= "(-(-2))" (emit kind "(clo/prefix \"-\" -2)")) kind))
+    (assert (= "(not ready)" (emit :py "(clo/prefix \"not\" ready)")))
+    (assert (= "(+(++n))" (emit :cs "(clo/prefix \"+\" (cs/pre-inc n))")))
+    (assert (= "(-(a = b))" (emit :cs "(clo/prefix \"-\" (set! a b))")))
+    (doseq [bad ["(clo/prefix op x)" "(clo/prefix \"\" x)" "(clo/prefix \"!; f()\" x)"
+                 "(clo/prefix \"not in\" x)" "(clo/prefix \"!\")" "(clo/prefix \"!\" a b)"]]
+      (assert (fails? #(emit :js bad)) bad)))
+  ;; Exact arities win even when the variadic row appears first.
+  (let [header "#clo {:langs [:js]
+                       :subs {(f a b ...) [(many a b ...)]
+                              (f a) [(one a)]
+                              (f a b) [(two a b)]
+                              (one a) [(other a)]}}"
+        forms #(get-in (compiler/read-module (str header %)) [:forms :js])]
+    (assert (= '[(use f (one x) (two x y) (many x y z))]
+               (forms "(use f (f x) (f x y) (f x y z))")))
+    (assert (= '[(two (next) y)] (forms "(-> (next) (f y))")))
+    (assert (fails? #(forms "(f)"))))
+  (doseq [rows ["(f a) [(g a)] (f b) [(h b)]"
+                "(f a ...) [(g a ...)] (f a b ...) [(h a b ...)]"
+                "f [g] (f a) [(g a)]"]]
+    (assert (fails? #(compiler/read-module (str "#clo {:langs [:js] :subs {" rows "}} (use 1)"))) rows))
+  ;; Type constructors only receive symbol rows. Dimensions are expressions.
+  (let [source "#clo {:langs [:cpp]
+                       :subs {real [float] Pointer [*]
+                              (wrap a) [(value a)]
+                              (* a b ...) [(clo/infix \"*\" a b ...)]
+                              (> a b ...) [(clo/infix \">\" a b ...)]
+                              (+ a b) [(clo/infix \"+\" a b)]}}
+                (decl [p: (> real const *), callback: (* (fn: real [(* real)])),
+                       q: (Pointer real), boxed: (wrap real),
+                       array: [real (+ n 1)], threaded: (> real [(+ n 1)])])
+                (decl [generic: <Box (wrap real)>])
+                (use (* a b) (> a b) (wrap x))
+                (cpp/new (wrap real))"
+        forms (get-in (compiler/read-module source) [:forms :cpp])
+        bindings (first forms)]
+    (assert (= (first (read-forms
+                       "(decl [p: (> float const *),
+                               callback: (* (fn: float [(* float)])),
+                               q: (* float), boxed: (wrap float),
+                               array: [float (clo/infix \"+\" n 1)],
+                               threaded: (> float [(clo/infix \"+\" n 1)])])" :cpp))
+               bindings))
+    (assert (= '((wrap float)) (:args (nth (second (second forms)) 2))))
+    (assert (= '(use (clo/infix "*" a b) (clo/infix ">" a b) (value x)) (nth forms 2)))
+    (assert (= '(cpp/new (wrap float)) (nth forms 3))))
+  ;; The target opts type-bearing arguments in; Python's is remains a value operator.
+  (doseq [[kind test expected]
+          [[:swift "(is x (fn: real [real]))" '(is x (fn :clo/type Int [Int]))]
+           [:kt "(as x (fn [real] real))" '(as x (fn [Int] Int))]
+           [:py "(is x (fn [real] real))" '(is x (value [Int] Int))]]]
+    (let [source (str "#clo {:langs [" kind "] :subs {real [Int] (fn ...) [(value ...)]}} " test)]
+      (assert (= [expected] (get-in (compiler/read-module source) [:forms kind])) kind)))
+  (let [source "#clo {:langs [:swift] :subs {Key [String] Value [Int]}}
+                (decl [lookup: {Key Value}])"]
+    (assert (= '[(decl [lookup :clo/type {String Int}])]
+               (get-in (compiler/read-module source) [:forms :swift]))))
+  ;; A call row for equality never rewrites the declaration's bare = marker.
+  (let [source "#clo {:langs [:js]
+                       :subs {(= a b) [(clo/infix \"===\" a b)]
+                              (- a) [(clo/prefix \"-\" a)]
+                              (- a b ...) [(clo/infix \"-\" a b ...)]}}
+                (decl [x | let = (- (next))])
+                (use (= x 0) (- (left) (right) (last)))"
+        module (compiler/read-module source)]
+    (assert (= "let x = (-next());\nuse((x === 0), (left() - right() - last()));\n"
+               (:code (first (compiler/compile-module module "operators.clo" {})))))))
+
 (defn native-attribute-tests []
   (doseq [kind [:c :cpp :m :mm :h]]
     (let [emit #(compiler/compile-source (compiler/dialect kind) %)
@@ -1616,7 +1691,7 @@ int main(void) {
   (assert (= '[x :clo/type T] (read-forms "#?@(:c [x: T] :py [(get a #[x:])])" :c)))
   (assert (= "a[x:]\n" (compiler/compile-source (compiler/dialect :py)
                                     "#?(:c (decl [x: int]) :py (get a #[x:]))")))
-  (let [source "#?(:c (decl [x: int]) :py (get xs #[:, (+ i 1), :]))"]
+  (let [source "#?(:c (decl [x: int]) :py (get xs #[:, (clo/infix \"+\" i 1), :]))"]
     (assert (= "int x;\n" (compiler/compile-source (compiler/dialect :c) source)))
     (assert (= "xs[:, (i + 1), :]\n" (compiler/compile-source (compiler/dialect :py) source))))
   (doseq [kind [:c :cpp :m :mm :h]]
@@ -1722,7 +1797,8 @@ int main(void) {
 
 (defn float-tests []
   (let [forms (read-forms
-                "(defn sample: float [x: float]\n  (fminf 1 (/ (fabsf x) 0.5f)))")
+                "(defn sample: float [x: float]
+  (fminf 1 (clo/infix \"/\" (fabsf x) 0.5f)))")
         code (compiler/emit :c forms {})]
     (assert (str/includes? code "return fminf(1, (fabsf(x) / 0.5f));"))
     (let [[s name x y z after] (read-forms
@@ -1770,7 +1846,7 @@ int main(void) {
   (let [emit #(compiler/compile-module
                 (compiler/read-module
                   (str "(ns test.h {:outputs [:h]} " % ")\n"
-                       "(defn f: void [] (set! out (+ counter unlisted)))"))
+                       "(defn f: void [] (set! out (clo/infix \"+\" counter unlisted)))"))
                 "test.h.clo" {:standalone true})]
     (assert (= (emit "") (emit "(:globals [\"a.h\" :reads [counter]])")
                (emit "(:globals [\"b.c\" :writes [out]])")
@@ -1779,7 +1855,7 @@ int main(void) {
     (let [compile-header #(compiler/compile-module
                             (compiler/read-module
                               (str "#clo {:langs [:h] :globals " % "}\n"
-                                   "(defn f: void [] (set! out (+ counter unlisted)))"))
+                                   "(defn f: void [] (set! out (clo/infix \"+\" counter unlisted)))"))
                             "test.h.clo" {:standalone true})]
       (assert (= (emit "") (compile-header "[[\"a.h\" :reads [counter]] [\"b.c\" :writes [out]]]")))
       (doseq [bad ["nil" "[]" "{}" "[[\"a.h\" :reads [host/x]]]" "[[\"a.h\" :writes x]]"]]
@@ -1799,7 +1875,7 @@ int main(void) {
     (assert (= bare (emit " :refer [lookup unused]"))))
   (doseq [form ["##(include :system \"old.h\")" "##(include :<>)" "##(include :<> \"../other.h\")"
                 "##(include :<> \"bad.h\" :unknown [])" "##(include :other \"host.h\")"
-                "##(define FOO 1 2)" "##(define FOO (+ 1 2))" "#[include \"host.h\"]" "##(include \"host.h\" :refer [1])"]]
+                "##(define FOO 1 2)" "##(define FOO (clo/infix \"+\" 1 2))" "#[include \"host.h\"]" "##(include \"host.h\" :refer [1])"]]
     (assert (try (compiler/emit :c (read-forms (str "\n  " form " (defn f: int [] 0)")) {}) false
                  (catch clojure.lang.ExceptionInfo e
                    (= {:row 2 :col 3} (select-keys (merge (meta (:form (ex-data e))) (ex-data e)) [:row :col])))) form))
@@ -1813,7 +1889,7 @@ int main(void) {
 
 (defn negative-tests []
   (doseq [[target body] [[:c "(decl [x = (sin 1.0)]) x"]
-                         [:c "(decl [x = (+ 1.0 2.0)]) x"]
+                         [:c "(decl [x = (clo/infix \"+\" 1.0 2.0)]) x"]
                          [:c "(decl [x | const = 1.0]) (decl [y | const = x]) y"]
                          [:glsl "(decl [x | const = (sin 1.0)]) x"]]]
     (let [forms (read-forms (str "(defn f: double [] " body ")"))]
@@ -1916,7 +1992,7 @@ int main(void) {
                "(defn f: void [] (case 1 2, 3 (return) 3 (return)))"
                "(defn f: void [] (case 1 2, 3))"
                "(defn f: void [] (case 1 2,, 3 (return)))"
-               "(defn f: void [] (case 1 (+ 1 2) (return)))"
+               "(defn f: void [] (case 1 (clo/infix \"+\" 1 2) (return)))"
                "(decl [x = 2147483648])"
                "(defn f: void [] (dotimes [i -1] (break)))"
                "(defn f: void [] (dotimes [i 1 j] (break)))"
@@ -1935,7 +2011,7 @@ int main(void) {
                "(decl [a: int | extern 2])"
                "(defn f: int {:fn-prefix \"bad\"} [] 1)"
                "(defn f: int {:typo API} [] 1)"
-               "(defn f: int [] (decl [a: [int (+ 2 3)]]) 0)"
+               "(defn f: int [] (decl [a: [int (clo/infix \"+\" 2 3)]]) 0)"
                "(decl [x: int | static constexpr]) (defn f: int [] x)"
                "(static_assert) (defn f: int [] 1)"
                "(static_assert true false) (defn f: int [] 1)"
@@ -1975,13 +2051,13 @@ int main(void) {
       (assert (try (compiler/compile-module (compiler/read-module input) "test.h.clo" {:standalone true})
                    false
                    (catch clojure.lang.ExceptionInfo _ true)) bad)))
-  (doseq [body ["(if (< 1 2) (return 1)) 0"
+  (doseq [body ["(if (clo/infix \"<\" 1 2) (return 1)) 0"
                 "(decl [i: void]) 0" "(decl [i: (const int extra)]) 0"
                 "(decl [a: int | const = 1]) (decl [b: float | const =]) a"
                 "[^int i: int = 1] i" "(break) 0" "(continue) 0"
                 "(decl [i: int = 0]) (decl [i: int = 2]) i"
                 "(while 1) 0" "(if 1 2) 0"
-                "(decl [i: int = 0]) (when (< i 1) (break)) i"]]
+                "(decl [i: int = 0]) (when (clo/infix \"<\" i 1) (break)) i"]]
     (assert (try (compiler/emit :c (read-forms (str "(defn f: int [] " body ")")) {})
                  false
                  (catch clojure.lang.ExceptionInfo _ true)) body))
@@ -2118,7 +2194,7 @@ int main(void) {
                                        (decl [uv: \"in vec2\"])")
                            "precision mediump float;"))
     (assert (= "#if (__VERSION__ >= 130)\n#define textureCube texture\n#endif\nuniform float gain;\n"
-               (emit :glsl "##(when (>= __VERSION__ 130) ##(define textureCube texture))
+               (emit :glsl "##(when (clo/infix \">=\" __VERSION__ 130) ##(define textureCube texture))
                             (decl [gain: \"uniform float\"])")))
     (assert (fails? #(emit :glsl "(precision highp float) (decl [uv: \"in vec2\"])"))))
   (let [source "(ns shader {:outputs [:glsl :metal]})
@@ -2174,10 +2250,10 @@ int main(void) {
 
 (defn cond-tests []
   (let [emit #(compiler/emit :c (read-forms %) {})]
-    (assert (= (emit "(defn f: int [x: int] (cond (< x 0) -1 (> x 0) 1 :else 0))")
-               (emit "(defn f: int [x: int] (if (< x 0) -1 (if (> x 0) 1 0)))")))
-    (assert (= (emit "(defn f: void [x: int] (cond (< x 0) (a) (> x 0) (b)))")
-               (emit "(defn f: void [x: int] (if (< x 0) (a) (when (> x 0) (b))))")))
+    (assert (= (emit "(defn f: int [x: int] (cond (clo/infix \"<\" x 0) -1 (clo/infix \">\" x 0) 1 :else 0))")
+               (emit "(defn f: int [x: int] (if (clo/infix \"<\" x 0) -1 (if (clo/infix \">\" x 0) 1 0)))")))
+    (assert (= (emit "(defn f: void [x: int] (cond (clo/infix \"<\" x 0) (a) (clo/infix \">\" x 0) (b)))")
+               (emit "(defn f: void [x: int] (if (clo/infix \"<\" x 0) (a) (when (clo/infix \">\" x 0) (b))))")))
     (doseq [body ["(cond)" "(cond true 1)" "(cond :else 1 true 2)" "(cond true 1 :else)"]]
       (assert (try (emit (str "(defn f: int [] " body ")")) false
                    (catch clojure.lang.ExceptionInfo _ true))))))
@@ -2247,7 +2323,7 @@ int main(void) {
       (assert (fails? #(emit :c bad)) bad))
     (assert (= "[x, 1]\n" (emit :swift "[x 1]")))
     (assert (= "let x;\n" (emit :js "(decl [x | let])")))
-    (assert (= "[(a == b)]\n" (emit :swift "[(= a b)]")))
+    (assert (= "[(a == b)]\n" (emit :swift "[(clo/infix \"==\" a b)]")))
     (assert (= "if flag {\n  let x = 1\n} else {\n  let x = 2\n}\n"
                (emit :swift "(if flag (decl [x = 1]) (decl [x = 2]))")))
     (assert (str/includes?
@@ -2277,7 +2353,7 @@ int main(void) {
     (assert (str/includes?
               (emit :java "(defclass Counter (Counter | public [n: int | final] (print n)))")
               "public Counter(final int n)"))
-    (assert (= "bool flag = (a == b);\n" (emit :c "(decl [flag: bool = (= a b)])")))
+    (assert (= "bool flag = (a == b);\n" (emit :c "(decl [flag: bool = (clo/infix \"==\" a b)])")))
     (assert (= "static int width;\nstatic int height;\nint n = 0;\n"
                (emit :c "(decl [width height: int | static, n = 0])")))
     (let [source "(decl [x | #?(:js const :lua local) = 1])"]
@@ -2293,7 +2369,7 @@ int main(void) {
       (assert (= "x: dict[str, list[int]] = {}\ny = x\n" (emit :py source)))
       (assert (= "var x = 1\nlet y = x\n" (emit :swift source))))
     (doseq [kind [:c :cpp :m :mm :h :glsl :metal]]
-      (let [code (emit kind "(defn sum: int [] (decl [x: int = 2, y: int = 3]) (+ x y))")]
+      (let [code (emit kind "(defn sum: int [] (decl [x: int = 2, y: int = 3]) (clo/infix \"+\" x y))")]
         (assert (str/includes? code "int x = 2;\n  int y = 3;\n  return (x + y);") kind))))
   (let [source "#clo {:langs [:swift :java]
                          :subs {int [Int int]
@@ -2403,10 +2479,10 @@ int main(void) {
                (compiler/compile-forms (compiler/dialect :js) forms))))
   (let [source "#clo
                 {:langs [           :js         :py]
-                 :subs  {(= a b)   [(=== a b) (= a b)]
+                 :subs  {(= a b)   [(clo/infix \"===\" a b) (clo/infix \"==\" a b)]
                          nil       [null        None]
-                         (nil? x)  [(== x null) (is x None)]
-                         (some? x) [(!= x null) (py/is-not x None)]}}
+                         (nil? x)  [(clo/infix \"==\" x null) (is x None)]
+                         (some? x) [(clo/infix \"!=\" x null) (py/is-not x None)]}}
                 (use (= x nil) (nil? x) (some? (next-value)))"
         forms (:forms (compiler/read-module source))]
     (assert (= "use((x === null), (x == null), (next_value() != null));\n"
@@ -2417,7 +2493,7 @@ int main(void) {
   (let [header "#clo
                 {:langs [                        :js                     :lua]
                  :subs  {(count xs)             [(get xs .length)        (lua/len xs)]
-                         (str/includes? s part) [(call s .includes part) (not= (string.find s part 1 true) nil)]}}"
+                         (str/includes? s part) [(call s .includes part) (clo/infix \"~=\" (string.find s part 1 true) nil)]}}"
         body "(defn f [count, xs, s] (use count (count xs) (str/includes? s \".\")))"
         forms (:forms (compiler/read-module (str header "\n" body)))]
     (assert (= '(defn f [count xs s] (use count (get xs .length) (call s .includes ".")))
@@ -2427,7 +2503,7 @@ int main(void) {
     (assert (fails? #(compiler/read-module (str header " (count xs ys)")))))
   (let [header "#clo
                 {:langs [             :js                 :lua]
-                 :subs  {(add ...)   [(+ ...)             (+ ...)]
+                 :subs  {(add ...)   [(clo/infix \"+\" ...)             (clo/infix \"+\" ...)]
                          (max ...)   [(Math.max ...)      (math.max ...)]
                          (log k ...) [(write k (fmt ...)) (print k ...)]}}"
         read-body #(:forms (compiler/read-module (str header "\n" %)))
@@ -2435,11 +2511,11 @@ int main(void) {
         forms (read-body body)]
     (assert (= "use(max, Math.max(), Math.max(x), Math.max(next(), (a + b + c), d));\n"
                (compiler/compile-forms (compiler/dialect :js) (:js forms))))
-    (assert (= '[(use max (math.max x) (math.max (next) (+ a b c) e))]
+    (assert (= '[(use max (math.max x) (math.max (next) (clo/infix "+" a b c) e))]
                (:lua forms)))
     (let [logs (read-body "(log key) (log key k (add x y))")]
-      (assert (= '[(write key (fmt)) (write key (fmt k (+ x y)))] (:js logs)))
-      (assert (= '[(print key) (print key k (+ x y))] (:lua logs))))
+      (assert (= '[(write key (fmt)) (write key (fmt k (clo/infix "+" x y)))] (:js logs)))
+      (assert (= '[(print key) (print key k (clo/infix "+" x y))] (:lua logs))))
     (assert (fails? #(read-body "(log)")))
     (assert (fails? #(compiler/compile-forms (compiler/dialect :js) (:js (read-body "(add x)"))))))
   (let [source "#clo
@@ -2472,7 +2548,7 @@ int main(void) {
                 {:langs [             :swift  :java]
                  :subs  {bool        [Bool    boolean]
                          var         [var,    ]
-                         (str/= a b) [(= a b) (call a .equals b)]}
+                         (str/= a b) [(clo/infix \"==\" a b) (call a .equals b)]}
                  :opts  {:swift {:auto-arg-labels? false}}}"
         body "(defclass Sample [active: bool | var = false]
                 (same: bool [x y: String] (return (str/= x y))))"
@@ -2613,8 +2689,8 @@ int main(void) {
     (assert (failure #(compiler/emit :metal (read-forms "(using-namespace metal)" :metal) {})))
     (doseq [kind [:c :m]]
       (assert (failure #(compiler/emit kind (read-forms "(using Count: int)" kind) {}))))
-    (let [forms (read-forms "(defn twice: int [x: int] (+ x x))
-                             (defn twice: float [x: float] (+ x x))")]
+    (let [forms (read-forms "(defn twice: int [x: int] (clo/infix \"+\" x x))
+                             (defn twice: float [x: float] (clo/infix \"+\" x x))")]
       (assert (str/includes? (compiler/emit :metal forms {}) "float twice(float x)"))
       (doseq [kind [:c :cpp :glsl]]
         (assert (= "Duplicate function in twice" (ex-message (failure #(compiler/emit kind forms {})))))))
@@ -2686,7 +2762,7 @@ int main(void) {
                          [:c "(when true (break))"] [:c "(:simple)"]]]
       (assert (failure #(compile-one kind body))))
     ;; A test-only dialect change must affect C++ without changing the C backend.
-    (let [body "(decl [n | const = 2]) (decl [x = 0]) (dotimes [i n] (when (= i 1) (set! x i)))"
+    (let [body "(decl [n | const = 2]) (decl [x = 0]) (dotimes [i n] (when (clo/infix \"==\" i 1) (set! x i)))"
           expected (compile-one :c body)]
       (assert (= expected (compile-one :cpp body)))
       (with-redefs [compiler/dialects (update-in compiler/dialects [:cpp :statements] dissoc 'when)]
@@ -2738,7 +2814,7 @@ int main(void) {
     (doseq [kind [:c :cpp :h :m :mm :swift :glsl :metal :java :kt :cs :js :py :lua]]
       (doseq [head '[and or]]
         (assert (not (get-in (compiler/dialect kind) [:expressions head])) [kind head]))
-      (assert (= "(left() + right() + last())"
+      (assert (= (if (= :cs kind) "((left() + right()) + last())" "(left() + right() + last())")
                  (emit kind "(clo/infix \"+\" (left) (right) (last))")) kind))
     (assert (= "(a && b)" (emit :js "(clo/infix \"&&\" a b)")))
     (assert (= "(a and b)" (emit :kt "(clo/infix \"and\" a b)")))
@@ -2787,10 +2863,10 @@ int main(void) {
 
 (defn conversion-tests [dir]
   (let [emit #(example-output (compiler/dialect :c) {:context "expression" :text %})]
-    (assert (= "(-x)" (emit "(- x)")))
-    (assert (= "(a - b - c)" (emit "(- a b c)")))
-    (assert (= "(x ^ (y / z))" (emit "(^ x (/ y z))")))
-    (doseq [bad ["(-)" "(+ x)" "(~ x y)" "(/ x)" "(% x y z)"]]
+    (assert (= "(-x)" (emit "(clo/prefix \"-\" x)")))
+    (assert (= "(a - b - c)" (emit "(clo/infix \"-\" a b c)")))
+    (assert (= "(x ^ (y / z))" (emit "(^ x (clo/infix \"/\" y z))")))
+    (doseq [bad ["(clo/infix \"-\")" "(clo/infix \"+\" x)" "(~ x y)" "(clo/infix \"/\" x)"]]
       (assert (fails? #(emit bad)) bad)))
   (doseq [id [:c :cpp :m :mm :h]
           t '[int unsigned double float]]
@@ -2803,7 +2879,7 @@ int main(void) {
   (doseq [id [:glsl :metal]]
     (assert (= "float(x)" (example-output (compiler/dialect id) {:context "expression" :text "(float x)"}))))
   ;; A host may define these names itself. The compiler never chooses a vector helper.
-  (let [forms (read-forms "(defn f: vec2 [p: vec2, x: double] (mix (* p x) p x))")]
+  (let [forms (read-forms "(defn f: vec2 [p: vec2, x: double] (mix (clo/infix \"*\" p x) p x))")]
     (doseq [target [:c :glsl]]
       (assert (str/includes? (compiler/emit target forms {}) "mix((p * x), p, x)"))))
   (let [forms (read-forms "(defn f: double [x: double] (mix (sin x) 1.0 x))")]
@@ -2837,16 +2913,16 @@ int main(void) {
     (assert (seq (compiler/emit :m (read-forms body) {})) body))
   (let [emit #(compiler/emit :c (read-forms %) {})
         code (emit "(decl [initial: unsigned | static = 0])
-                    (defn next-count: unsigned [x: unsigned] (+ x 1))
+                    (defn next-count: unsigned [x: unsigned] (clo/infix \"+\" x 1))
                     (defn probe: double []
                       (decl [x: unsigned = 0])
                       (decl [a: [unsigned 2] = [0 1]])
                       (decl [step: float | const = 1])
                       (when initial (return 0))
                       (decl [i: unsigned = 0])
-                      (while (< i (next-count 1))
-                        (set! i (+ i (get a 1))))
-                      (+ x i step))")
+                      (while (clo/infix \"<\" i (next-count 1))
+                        (set! i (clo/infix \"+\" i (get a 1))))
+                      (clo/infix \"+\" x i step))")
         source (fs/file dir "conversions.c")
         exe (fs/file dir "conversions")]
     (doseq [line ["static unsigned initial = 0;" "unsigned x = 0;" "float step = 1;"
@@ -2907,9 +2983,9 @@ int main(void) {
                       (decl [count | static = 0])
                       (decl [step | const = 1])
                       (decl [x: int = n])
-                      (set! n (+ n step))
-                      (set! x (+ n count))
-                      (set! count (+ count 1))
+                      (set! n (clo/infix \"+\" n step))
+                      (set! x (clo/infix \"+\" n count))
+                      (set! count (clo/infix \"+\" count 1))
                       x)")]
     (assert (str/includes? (emit "(defn f: int [] (decl [x | API \"section\" MORE const = 1]) x)")
                            "API \"section\" MORE const int x = 1;"))
@@ -2917,7 +2993,7 @@ int main(void) {
                            "const int j = 1;"))
     (doseq [kind [:c :cpp :m :mm :h :metal :glsl]]
       (assert (fails? #(compiler/compile-source (compiler/dialect kind) "(defn f: int [] (let [x 1] x))")))
-      (let [text (compiler/emit kind (read-forms "(defn f: int [] (decl [a | const = 1]) (decl [b | const = 2]) (+ a b))" kind) {})]
+      (let [text (compiler/emit kind (read-forms "(defn f: int [] (decl [a | const = 1]) (decl [b | const = 2]) (clo/infix \"+\" a b))" kind) {})]
         (assert (str/includes? text "const int a = 1;") text)
         (assert (str/includes? text "const int b = 2;") text)))
     (assert (str/includes? (emit "(defn f: void [p: int*] (decl [q: (> int * const) = p]) (set! *q 1))")
@@ -2952,7 +3028,7 @@ int main(void) {
             bad ["(init : Point x y)" "(init x : Point)" "(init [x] Point)" "(init [x] : Point y)"]]
       (assert (fails? #(expression kind bad)) [kind bad]))
     (doseq [kind [:cpp :mm :h]]
-      (assert (fails? #(expression kind "(+ [1 2] 3)")))
+      (assert (fails? #(expression kind "(clo/infix \"+\" [1 2] 3)")))
       (assert (= "draw({{1, 2}, {3, 4}})" (expression kind "(draw [[1 2] [3, 4]])"))))
     (doseq [kind [:c :m]]
       (assert (fails? #(expression kind "(draw [1 2])"))))
@@ -3017,10 +3093,10 @@ int main(void) {
       (assert (= '[(< a b) (<= a b) (> a b) (>= a b) (-> x f)]
                  (read-forms "(< a b) (<= a b) (> a b) (>= a b) (-> x f)" kind)) kind))
     (assert (= "std::max<int>((a < b), (a > b))"
-               (expression :cpp "(<std::max int> (< a b) (> a b))")))
-    (let [[t & rest] (read-forms "<Box <Pair int>> (> x y) (>> x 1) p->x" :cpp)]
+               (expression :cpp "(<std::max int> (clo/infix \"<\" a b) (clo/infix \">\" a b))")))
+    (let [[t & rest] (read-forms "<Box <Pair int>> (clo/infix \">\" x y) (>> x 1) p->x" :cpp)]
       (assert (= 17 (:end-col (meta t))))
-      (assert (= rest (read-forms "(> x y) (>> x 1) p->x" :cpp))))))
+      (assert (= rest (read-forms "(clo/infix \">\" x y) (>> x 1) p->x" :cpp))))))
 
 (defn declaration-comma-tests []
   (let [emit #(compiler/compile-source (compiler/dialect %1) %2)]
@@ -3058,14 +3134,14 @@ int main(void) {
         equivalent (fn [kind grouped expanded]
                      (assert (= (emit kind grouped) (emit kind expanded)) [kind grouped]))]
     (doseq [kind [:c :cpp :h :m :mm :glsl :metal]]
-      (equivalent kind "(defn sum: float [a b c: float] (+ a b c))"
-                       "(defn sum : float [a : float, b: float, c: float] (+ a b c))")
-      (equivalent kind "(defn sum: float [x y: float, n: int] (+ x y n))"
-                       "(defn sum: float [x: float, y: float, n: int] (+ x y n))")
+      (equivalent kind "(defn sum: float [a b c: float] (clo/infix \"+\" a b c))"
+                       "(defn sum : float [a : float, b: float, c: float] (clo/infix \"+\" a b c))")
+      (equivalent kind "(defn sum: float [x y: float, n: int] (clo/infix \"+\" x y n))"
+                       "(defn sum: float [x: float, y: float, n: int] (clo/infix \"+\" x y n))")
       (equivalent kind "(defn f: void [] (decl [a b: int]))"
                        "(defn f: void [] (decl [a: int]) (decl [b: int]))"))
-    (equivalent :swift "(defn add: Int [x y: Int] (+ x y))"
-                       "(defn add: Int [x: Int, y: Int] (+ x y))")
+    (equivalent :swift "(defn add: Int [x y: Int] (clo/infix \"+\" x y))"
+                       "(defn add: Int [x: Int, y: Int] (clo/infix \"+\" x y))")
     (equivalent :cpp "(defn f: void [] (decl [x y: int | volatile]))"
                      "(defn f: void [] (decl [x: int | volatile]) (decl [y: int | volatile]))")
     (equivalent :h "(decl [a b: float* | extern])"
@@ -3076,8 +3152,8 @@ int main(void) {
                    "(objc/interface Pair: NSObject [a: int, b: int])")
     (equivalent :swift "(defstruct Pair [x y: Int | var, a b: Float])"
                        "(defstruct Pair [x: Int | var, y: Int | var, a: Float, b: Float])")
-    (equivalent :swift "(defn f: Int [x y: Int, :by z: Int] (+ x y z))"
-                       "(defn f: Int [x: Int, y: Int, :by z: Int] (+ x y z))")
+    (equivalent :swift "(defn f: Int [x y: Int, :by z: Int] (clo/infix \"+\" x y z))"
+                       "(defn f: Int [x: Int, y: Int, :by z: Int] (clo/infix \"+\" x y z))")
     (equivalent :swift "(defn f [] (decl [a b: Int | var]))"
                        "(defn f [] (decl [a: Int | var]) (decl [b: Int | var]))")
     (doseq [[kind source] [[:c "(defn f: void [a a: int] (return))"]
@@ -3098,7 +3174,7 @@ int main(void) {
                 (defn read-count: int | extern \"C\" API []
                   (decl [step | const = 1])
                   (decl [n | LOCAL volatile = 1])
-                  (set! n (+ n step))
+                  (set! n (clo/infix \"+\" n step))
                   n)
                 (defn plain: int [] 0)"
         module (compiler/read-module source)
@@ -3116,7 +3192,7 @@ int main(void) {
   (let [source "(ns shared {:outputs [:h :glsl]})
                 #?@(:h [##(include :<> \"math.h\") ##(include :<> \"stdbool.h\")])
                 (defn half: double | #?@(:h [static inline]) [x: double]
-                  (* x #?(:h 0.5 :glsl 0.25)))"
+                  (clo/infix \"*\" x #?(:h 0.5 :glsl 0.25)))"
         [header shader] (map :code (compiler/compile-module (compiler/read-module source) "shared.clo" {}))]
     (assert (str/includes? header "#include <math.h>\n#include <stdbool.h>") header)
     (assert (str/includes? header "static inline double half(double x)") header)
@@ -3193,19 +3269,20 @@ int main(void) {
             loop-form #(str "(" op " [" outer " " % "] (visit i j))")
             local (case kind :swift "a: Int i" (:lua :py :js) "a i" "a: int i")
             suffix (case kind (:swift :kt) ": Int" :js " | const" :lua " | local" :py "" ": int")
-            decl (str "[a" suffix " = i, b" suffix " = (+ a 1)]")
-            short (str "(" op " [" outer " :when ready " inner " :while (< j i)] (visit i j))")
+            decl (str "[a" suffix " = i, b" suffix " = (clo/infix \"+\" a 1)]")
+            short (str "(" op " [" outer " :when ready " inner " :while (clo/infix \"<\" j i)] (visit i j))")
+            negation (if (#{:lua :py} kind) "not" "!")
             nested (str "(" op " [" outer "] (when ready ("
-                        op " [" inner "] (when (not (< j i)) (break)) (visit i j))))")]
+                        op " [" inner "] (when (clo/prefix \"" negation "\" (clo/infix \"<\" j i)) (break)) (visit i j))))")]
         (assert (= (emit short) (emit nested)) [kind op])
         (when (= op 'dotimes)
-          (let [computed (emit "(dotimes [i (rows) j (+ i 1)] (visit i j))")]
+          (let [computed (emit "(dotimes [i (rows) j (clo/infix \"+\" i 1)] (visit i j))")]
             (assert (str/includes? computed "rows()") [kind computed])
-            (assert (= computed (emit "(dotimes [i (rows)] (dotimes [j (+ i 1)] (visit i j)))"))
+            (assert (= computed (emit "(dotimes [i (rows)] (dotimes [j (clo/infix \"+\" i 1)] (visit i j)))"))
                     [kind computed])))
-        (assert (= (emit (loop-form (str ":when ready :decl " decl " " inner " :while (< j b)")))
+        (assert (= (emit (loop-form (str ":when ready :decl " decl " " inner " :while (clo/infix \"<\" j b)")))
                    (emit (str "(" op " [" outer "] (when ready (decl " decl ") ("
-                              op " [" inner "] (when (not (< j b)) (break)) (visit i j))))")))
+                              op " [" inner "] (when (clo/prefix \"" negation "\" (clo/infix \"<\" j b)) (break)) (visit i j))))")))
                 [kind op :decl])
         (doseq [bad [":when" ":while" ":decl" ":decl []" ":decl x" (str ":let [" local "]") ":unknown x"]]
           (assert (fails? #(emit (loop-form bad))) [kind op bad]))))))
@@ -3281,7 +3358,7 @@ int main(void) {
                  (decl [text = (?? (call (as obj string) ?.Substring (cs/pre-inc i)) \"ok\")])
                  (decl [rows = (cs/array-of [text])])
                  (decl [size = (?? (get-in rows [? i ?.Length]) 0)])
-                 (return (if (clo/infix \"&&\" (= i 0) (= size 2)) 0 1))))"))
+                 (return (if (clo/infix \"&&\" (clo/infix \"==\" i 0) (clo/infix \"==\" size 2)) 0 1))))"))
         (run {} "mcs" "-warnaserror" (str "-out:" exe) source)
         (run {} "mono" exe)))))
 
@@ -3387,7 +3464,7 @@ int main(void) {
                 (defclass Labels
                   [items: strings | var = (list/empty)]
                   (add [s: String]
-                    (when (= s \"yes\") (list/add items s))))
+                    (when (clo/infix \"==\" s \"yes\") (list/add items s))))
                 #?(:kt (defclass Relay :constructor [report: (fn: Unit [String]) | private val]
                          :extends (Thread)
                          [line: String | @Volatile private lateinit var]
@@ -3400,12 +3477,12 @@ int main(void) {
                 #?(:kt (defn main []
                         (decl [labels = (Labels),
                                word: String? = \" yes \",
-                               relay = (Relay (fn [text] (check (= text \"ready\")))),
+                               relay = (Relay (fn [text] (check (clo/infix \"==\" text \"ready\")))),
                                job = (object Runnable (run | override [] (relay.run)))])
                         (job.run)
-                        (check (= 0u 0U))
-                        (check (= 0xFFFF_FFFF_FFFF_FFFFuL 18446744073709551615UL))
-                        (check (= 0b1010u 10u))
+                        (check (clo/infix \"==\" 0u 0U))
+                        (check (clo/infix \"==\" 0xFFFF_FFFF_FFFF_FFFFuL 18446744073709551615UL))
+                        (check (clo/infix \"==\" 0b1010u 10u))
                         (dotimes [i 4]
                           (case i
                             0, 2 (labels.add (?: (call word ?.trim) \"\"))
@@ -3429,7 +3506,7 @@ int main(void) {
              #?(:java (defclass A [n: int | @Deprecated])
                 :kt (defclass A :constructor [n: Int | private val]
                       [ready | @Volatile var = false]
-                      (init (set! ready (> n 0)))
+                      (init (set! ready (clo/infix \">\" n 0)))
                       (read: Int | @Synchronized @(Suppress \"unused\") [] (return n))))"
         [java kt] (compiler/compile-module (compiler/read-module src) "A.clo" {:standalone true})]
     (assert (str/includes? (:code java) "@Deprecated"))
@@ -3463,18 +3540,18 @@ int main(void) {
         wrap #(str "(defclass Query (Main: int | static [] " % "))")
         code (emit (str "(using System.Linq)"
                      (wrap "(decl [xs = (cs/array-of [1 2 3])])
-                            (decl [query = (for [n xs :when (> n 1)
-                                             m xs :when (< m n)
-                                             :decl [sum = (+ n m),
+                            (decl [query = (for [n xs :when (clo/infix \">\" n 1)
+                                             m xs :when (clo/infix \"<\" m n)
+                                             :decl [sum = (clo/infix \"+\" n m),
                                                     total = sum]]
                                          total)])
                             (set! (get xs 0) 0)
                             (decl [actual = (call query .ToArray)])
                             (decl [expected = (cs/array-of [2 3 5])])
-                            (decl [squares = (-> (for [x: int, xs :when (> x 0)] (* x x))
+                            (decl [squares = (-> (for [x: int, xs :when (clo/infix \">\" x 0)] (clo/infix \"*\" x x))
                                              (call .ToList))])
                             (return (if (clo/infix \"&&\" (actual.SequenceEqual expected)
-                                             (= (squares.Sum) 13)) 0 1))")))]
+                                             (clo/infix \"==\" (squares.Sum) 13)) 0 1))")))]
     (assert (str/includes? code "var query = (from n in xs where (n > 1) from m in xs where (m < n) let sum = (n + m) let total = sum select total);"))
     (assert (str/includes? code "(from int x in xs where (x > 0) select (x * x)).ToList()"))
     (assert (str/includes? (emit (wrap "(return (call (for [x xs] x) .Count))"))
@@ -3512,7 +3589,7 @@ int main(void) {
     (assert (fails? #(emit "(defclass X (F: void [] (let [x 1] (Visit x))))")))
     (assert (str/includes? text "yield break;"))
     (let [code (emit "(defclass X [flag: bool = false, n: int = limit]
-                        (Run: bool [size: int = 4] (return (= size n))))")]
+                        (Run: bool [size: int = 4] (return (clo/infix \"==\" size n))))")]
       (doseq [fragment ["bool flag = false;" "int n = limit;" "bool Run(int size = 4)" "return (size == n);"]]
         (assert (str/includes? code fragment) fragment)))
     (doseq [bad ["(defclass X [a: int :init 1])" "(defclass X (Run: void [a: int | default 1]))"
@@ -3534,8 +3611,8 @@ int main(void) {
                            "const int n = 3;"))
     (assert (= (emit "(defclass X (F: void [] (dotimes [y: long, rows x data.Length] (Visit x y))))")
                (emit "(defclass X (F: void []
-                        (cs/for [(decl [y: long = 0]) (< y rows) (cs/inc y)]
-                          (cs/for [(decl [x: int = 0]) (< x data.Length) (cs/inc x)]
+                        (cs/for [(decl [y: long = 0]) (clo/infix \"<\" y rows) (cs/inc y)]
+                          (cs/for [(decl [x: int = 0]) (clo/infix \"<\" x data.Length) (cs/inc x)]
                             (Visit x y)))))")))
     (assert (= (emit "(defclass X | #[A] [])") (emit mixed)))
     (assert (= '((objc/send obj :draw)) (read-forms mixed :m)))
@@ -3687,6 +3764,7 @@ int main(void) {
       (assert (fails? #(emit bad)) bad))))
 
 (defn check! [dir]
+  (operator-substitution-tests)
   (infix-form-tests)
   (native-operator-tests)
   (native-attribute-tests)

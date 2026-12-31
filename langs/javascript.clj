@@ -138,11 +138,9 @@
     (apply s/assignment target args)))
 
 (def expressions
-  (merge (dissoc s/expressions '= 'not=)
-    (select-keys common/expressions '[and or not if & | << >>])
+  (merge s/expressions
+    (select-keys common/expressions '[if & | << >>])
     {(symbol "^") (common/binary "^")
-     '=== (common/binary "===") '!== (common/binary "!==")
-     '== (common/binary "==") '!= (common/binary "!=")
      'fn arrow
      'set! (fn [& args] (str "(" (apply assignment args) ")"))
      'new (fn [x & args] (str "new " (s/path x) (s/args args)))

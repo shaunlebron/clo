@@ -15,7 +15,7 @@ Pass a dialect ID or a `.clj` path to print a translation to standard output.
 Try the same function in C and Swift.
 
 ```sh
-printf '%s\n' '(defn square: int [x: int] (* x x))' > square.clo
+printf '%s\n' '(defn square: int [x: int] (clo/infix "*" x x))' > square.clo
 bb compile c square.clo
 bb compile langs/swift.clj square.clo
 ```
@@ -102,8 +102,8 @@ even for a single target. For example, use `nil [null]` in Kotlin and
 
 (defn parse-switch [text]
   (cond
-    (= text "on") true
-    (= text "off") false
+    (clo/infix "==" text "on") true
+    (clo/infix "==" text "off") false
     :else nil))
 ```
 
@@ -118,8 +118,8 @@ test for absence or presence.
 ```clojure
 #clo
 {:langs [               :js                      :py]
- :subs  {(nil? x)      [(== x null)              (is x None)]
-         (some? x)     [(!= x null)              (py/is-not x None)]
+ :subs  {(nil? x)      [(clo/infix "==" x null)  (is x None)]
+         (some? x)     [(clo/infix "!=" x null)  (py/is-not x None)]
          (and a b ...) [(clo/infix "&&" a b ...) (clo/infix "and" a b ...)]}}
 
 (defn just-set [previous, current]
@@ -143,11 +143,11 @@ In `:subs`, collect the replacements for each key into a vector in
 
 ```clojure
 #clo
-{:langs [            :js              :lua         :py]
- :subs  {nil        [null             nil          None]
-         FIRST      [0                1            0]
-         (= a b)    [(=== a b)        (= a b)      (= a b)]
-         (count xs) [(get xs .length) (lua/len xs) (len xs)]}}
+{:langs [            :js                   :lua                 :py]
+ :subs  {nil        [null                  nil                  None]
+         FIRST      [0                     1                    0]
+         (= a b)    [(clo/infix "===" a b) (clo/infix "==" a b) (clo/infix "==" a b)]
+         (count xs) [(get xs .length)      (lua/len xs)         (len xs)]}}
 
 (defn first-or-nil [xs]
   (if (= (count xs) 0) nil (get xs FIRST)))
@@ -168,18 +168,45 @@ Use it once as an argument in each replacement to splice them in place.
 
 ```clojure
 #clo
-{:langs [           :js            :lua]
- :subs  {(add ...) [(+ ...)        (+ ...)]
-         (min ...) [(Math.min ...) (math.min ...)]}}
+{:langs [           :js                 :lua]
+ :subs  {(add ...) [(clo/infix "+" ...) (clo/infix "+" ...)]
+         (min ...) [(Math.min ...)      (math.min ...)]}}
 
 (defn capped-sum [limit, a, b, c]
   (min limit (add a b c)))
 ```
 
-`(add ...)` forwards every argument. The replacement `+` still needs at
+`(add ...)` forwards every argument. The replacement `clo/infix` still needs at
 least two operands. To enforce that minimum in the pattern itself, write
-`(add a b ...)` and use `(+ a b ...)` in each column. A pattern without
+`(add a b ...)` and use `(clo/infix "+" a b ...)` in each column. A pattern without
 `...` requires exactly the listed arguments.
+
+Call patterns may overload one name by arity. Exact arities win before a
+variadic row, regardless of row order. Reject duplicate exact arities,
+multiple variadic rows for one name, and mixing a symbol row with call rows
+for that name. A call with no matching arity is an error.
+
+```clojure
+#clo
+{:langs [             :c]
+ :subs  {(- a)       [(clo/prefix "-" a)]
+         (- a b ...) [(clo/infix "-" a b ...)]}}
+```
+
+Only plain-symbol substitutions apply within the type DSL, including
+constructors, callback signatures and generic arguments. For example,
+`real [float]` changes `(* real)` to `(* float)`, while a `(* a b ...)`
+call row leaves that pointer type alone. Array dimensions are value
+expressions, so `(+ n 1)` in `[real (+ n 1)]` can use an operator row.
+Language-specific type arguments, such as the type in `is` or `cpp/new`,
+follow the same boundary.
+Dialect maps opt these positions in with `:type-arguments`: sets contain
+zero-based argument offsets, keyed by a call head or `[head arity]` for
+an arity-specific rule.
+
+Keep equality aliases as call rows. `(= a b)` never matches the bare
+initializer marker in `[x = value]`; a symbol row for `=` would.
+Assignment forms such as `set!` keep their dedicated handlers.
 
 Symbols can stand for names, compound types or values. A zero-argument
 call can expand to a literal or a constructor.
@@ -190,7 +217,7 @@ The symbol `nil` occupies a column. Only an empty column omits a form.
 
 A call pattern binds distinct names and uses each argument once in
 order. Calls with arguments cannot be omitted.
-For example, `(str/= a b)` can map to `[(= a b) (call a .equals b)]`.
+For example, `(str/= a b)` can map to `[(clo/infix "==" a b) (call a .equals b)]`.
 Qualify keyword keys. Symbol keys and call heads may be bare or qualified.
 Replacements do not trigger further substitutions. Write the final
 spelling in each column, even if another row already supplies it.
@@ -205,7 +232,7 @@ Save this as `scale.clo`. Only the header gets the two modifiers.
 ```clojure
 (ns scale {:outputs [:h :glsl]})
 (defn twice: float | #?@(:h [static inline]) [x: float]
-  (+ x x))
+  (clo/infix "+" x x))
 ```
 
 ```sh
@@ -270,7 +297,7 @@ Document external storage by defining file in the optional `:globals` clause.
            ["meter.c" :reads [total] :writes [total]]]}
 
 (defn tick: void | static inline []
-  (set! total (+ total elapsed)))
+  (set! total (clo/infix "+" total elapsed)))
 ```
 
 Use unqualified names. Count writes through fields, pointers and macros.
@@ -365,10 +392,10 @@ The last one supplies the result of the function.
 ;; input
 (defn choose: int [x: int]
   (decl [y: int])
-  (if (> x 0)
-    (set! y (* x x))
+  (if (clo/infix ">" x 0)
+    (set! y (clo/infix "*" x x))
     (set! y x))
-  (if (< y 0) (- y) y))
+  (if (clo/infix "<" y 0) (clo/prefix "-" y) y))
 ```
 
 Here is the C output. The [checks](src/clo/check.clj) compare it with the source above.
@@ -428,7 +455,8 @@ uses brackets for an attribute. Both can use the same bracket reader because
 the active language supplies the interpretation. Within a reader conditional,
 use the language of that branch. A plain vector retains its usual meaning.
 
-**Keep standalone operators unambiguous.** When a language already accepts
+**Keep standalone operators unambiguous.** The examples below assume the
+suggested arithmetic rows are present in the module. When a language already accepts
 a prefix inside a symbol, use that shorthand whenever possible. Reserve
 `#` dispatch for operands that cannot use the shorthand. Register the
 dispatch prefix in the dialect’s `:prefixes` map. In C,

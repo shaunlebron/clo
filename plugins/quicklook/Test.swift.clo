@@ -4,17 +4,17 @@
 (decl [preview | let = (PreviewViewController),
        url | let = (URL :fileURLWithPath "test/Meter.java.clo"),
        source | let = (try! (String :contentsOf url :encoding .utf8))])
-(preview.preparePreviewOfFile :at url :completionHandler (fn [error] (precondition (= error nil))))
-(precondition (= preview.editor.string source))
+(preview.preparePreviewOfFile :at url :completionHandler (fn [error] (precondition (clo/infix "==" error nil))))
+(precondition (clo/infix "==" preview.editor.string source))
 (precondition (preview.titleLabel.stringValue.contains "Java"))
-(precondition (clo/infix "&&" preview.editor.isSelectable (not preview.editor.isEditable)))
+(precondition (clo/infix "&&" preview.editor.isSelectable (clo/prefix "!" preview.editor.isEditable)))
 
 (decl [words | let = (vocabulary (try! (String :contentsOfFile "plugins/words.txt" :encoding .utf8)))])
 (defn check [_ sample: String, _ token: String, _ color: NSColor]
   (decl [result | let = (highlight sample words),
          range | let = (call (NSString :string sample) .range :of token),
          actual | let = (result.attribute .foregroundColor :at range.location :effectiveRange nil)])
-  (precondition (= (as? actual NSColor) (?? (get palette color) color)) sample))
+  (precondition (clo/infix "==" (as? actual NSColor) (?? (get palette color) color)) sample))
 
 (check ";; 🐦\n(defclass A)" "defclass" .systemPurple)
 (check "(foo->bar)" "bar" .systemBlue)

@@ -15,10 +15,24 @@ and floats (`f`). The same rules apply to local and global declarations.
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:glsl` as needed.
 
-Logical `and` and `or` are supplied by explicit call rows:
+Arithmetic, comparisons and logical operations use explicit call rows.
+Copy the rows the module needs; fragments use the primitives directly.
 
 ```clojure
-{(and a b ...) (clo/infix "&&" a b ...)
+{(not a)       (clo/prefix "!" a)
+ (+ a b ...)   (clo/infix "+" a b ...)
+ (- a)         (clo/prefix "-" a)
+ (- a b ...)   (clo/infix "-" a b ...)
+ (* a b ...)   (clo/infix "*" a b ...)
+ (/ a b ...)   (clo/infix "/" a b ...)
+ (% a b)       (clo/infix "%" a b)
+ (= a b)       (clo/infix "==" a b)
+ (not= a b)    (clo/infix "!=" a b)
+ (< a b)       (clo/infix "<" a b)
+ (<= a b)      (clo/infix "<=" a b)
+ (> a b)       (clo/infix ">" a b)
+ (>= a b)      (clo/infix ">=" a b)
+ (and a b ...) (clo/infix "&&" a b ...)
  (or a b ...)  (clo/infix "||" a b ...)}
 ```
 
@@ -33,13 +47,13 @@ Use these numeric predicates on scalars. `first` indexes a
 nonempty array. GLSL has no null value.
 
 ```clojure
-{(inc x)    (+ x 1)
- (dec x)    (- x 1)
+{(inc x)    (clo/infix "+" x 1)
+ (dec x)    (clo/infix "-" x 1)
  (min a b)  (min a b)
  (max a b)  (max a b)
- (zero? x)  (= x 0)
- (pos? x)   (> x 0)
- (neg? x)   (< x 0)
+ (zero? x)  (clo/infix "==" x 0)
+ (pos? x)   (clo/infix ">" x 0)
+ (neg? x)   (clo/infix "<" x 0)
  (first xs) (get xs 0)}
 ```
 
@@ -73,7 +87,7 @@ Discard ends the current fragment.
 
 ```clojure input statement
 ;; input statement
-(when (< alpha cutoff) (discard))
+(when (clo/infix "<" alpha cutoff) (discard))
 ```
 
 ```glsl output

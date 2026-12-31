@@ -20,10 +20,24 @@ The return type follows the method name.
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:cs` as needed.
 
-Logical `and` and `or` are supplied by explicit call rows:
+Arithmetic, comparisons and logical operations use explicit call rows.
+Copy the rows the module needs; fragments use the primitives directly.
 
 ```clojure
-{(and a b ...) (clo/infix "&&" a b ...)
+{(not a)       (clo/prefix "!" a)
+ (+ a b ...)   (clo/infix "+" a b ...)
+ (- a)         (clo/prefix "-" a)
+ (- a b)       (clo/infix "-" a b)
+ (* a b)       (clo/infix "*" a b)
+ (/ a b)       (clo/infix "/" a b)
+ (% a b)       (clo/infix "%" a b)
+ (= a b)       (clo/infix "==" a b)
+ (not= a b)    (clo/infix "!=" a b)
+ (< a b)       (clo/infix "<" a b)
+ (<= a b)      (clo/infix "<=" a b)
+ (> a b)       (clo/infix ">" a b)
+ (>= a b)      (clo/infix ">=" a b)
+ (and a b ...) (clo/infix "&&" a b ...)
  (or a b ...)  (clo/infix "||" a b ...)}
 ```
 
@@ -39,15 +53,15 @@ Use `is null` to avoid overloaded equality. The collection rows below
 assume arrays. `first` requires a nonempty array.
 
 ```clojure
-{(inc x)    (+ x 1)
- (dec x)    (- x 1)
+{(inc x)    (clo/infix "+" x 1)
+ (dec x)    (clo/infix "-" x 1)
  (min a b)  (System.Math.Min a b)
  (max a b)  (System.Math.Max a b)
- (zero? x)  (= x 0)
- (pos? x)   (> x 0)
- (neg? x)   (< x 0)
+ (zero? x)  (clo/infix "==" x 0)
+ (pos? x)   (clo/infix ">" x 0)
+ (neg? x)   (clo/infix "<" x 0)
  (nil? x)   (is x null)
- (some? x)  (not (is x null))
+ (some? x)  (clo/prefix "!" (is x null))
  (count xs) (get xs .Length)
  (first xs) (get xs 0)}
 ```
@@ -121,9 +135,9 @@ infers the type and accepts no declaration modifiers.
 ```clojure input expression
 ;; input expression
 (for [x values
-      :decl [square = (* x x),
-             next = (+ square 1)]
-      :when (> next limit)]
+      :decl [square = (clo/infix "*" x x),
+             next = (clo/infix "+" square 1)]
+      :when (clo/infix ">" next limit)]
   square)
 ```
 ```csharp output
@@ -136,7 +150,7 @@ The parentheses around a query let the next call operate on the whole result.
 
 ```clojure input expression
 ;; input expression
-(-> (for [n: int, values :when (> n 0)] (* n n))
+(-> (for [n: int, values :when (clo/infix ">" n 0)] (clo/infix "*" n n))
     (call .ToArray))
 ```
 ```csharp output
@@ -176,7 +190,7 @@ string concatenation.
 
 ```clojure input expression
 ;; input expression
-(+ "frame " id " ready")
+(clo/infix "+" "frame " id " ready")
 ```
 ```csharp output
 // output
@@ -200,7 +214,7 @@ FlexPrepare(id, out frame)
 
 ```clojure input expression
 ;; input expression
-(str "Total: " (+ x y))
+(str "Total: " (clo/infix "+" x y))
 ```
 
 ```csharp output
@@ -213,7 +227,7 @@ equality operators. Wrap it in `not` to check for a value.
 
 ```clojure input expression
 ;; input expression
-(clo/infix "&&" (is previous null) (not (is current null)))
+(clo/infix "&&" (is previous null) (clo/prefix "!" (is current null)))
 ```
 ```csharp output
 // output

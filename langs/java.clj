@@ -297,6 +297,8 @@
          ";")))
 
 {:id :java
+ :type-arguments {'new #{0} 'new-proxy #{0} 'instanceof #{1}
+                 'java/array #{0} 'java/array-of #{0}}
  :typed? true
  :declaration (fn [_ {:keys [mods] :as b}]
              (str (local (concat mods (syntax/binding-items b)) " = ") ";"))

@@ -13,10 +13,10 @@
             :footHalf 1.875 :footLeftY 3.53125 :footRightY 2.21875 :footThick 1.06)]
 
   (at: Cross | static [height: CGFloat]
-    (decl [x | let = (min (max (/ (log (/ height 16)) (log (/ 96 16))) 0) 1),
-           t | let = (* x x (- 3 (* 2 x))),
+    (decl [x | let = (min (max (clo/infix "/" (log (clo/infix "/" height 16)) (log (clo/infix "/" 96 16))) 0) 1),
+           t | let = (clo/infix "*" x x (clo/infix "-" 3 (clo/infix "*" 2 x))),
            mix | let = (fn: CGFloat [a: CGFloat, b: CGFloat]
-                         (+ a (* (- b a) t))),
+                         (clo/infix "+" a (clo/infix "*" (clo/infix "-" b a) t))),
            s | let = small,
            l | let = large])
     (Cross :titleHalf (mix s.titleHalf l.titleHalf) :titleY (mix s.titleY l.titleY)
@@ -24,19 +24,19 @@
            :footHalf (mix s.footHalf l.footHalf) :footLeftY (mix s.footLeftY l.footLeftY)
            :footRightY (mix s.footRightY l.footRightY) :footThick (mix s.footThick l.footThick)))
 
-  (swift/prop width: CGFloat (* 2 beamHalf))
+  (swift/prop width: CGFloat (clo/infix "*" 2 beamHalf))
 
   (path: NSBezierPath []
     (decl [mid | let = beamHalf,
-           h | let = (/ footThick 2),
+           h | let = (clo/infix "/" footThick 2),
            path | let = (NSBezierPath)])
-    (path.appendRect (NSRect :x (- mid 0.5) :y 0 :width 1 :height Cross.height))
-    (path.appendRect (NSRect :x (- mid titleHalf) :y titleY :width (* 2 titleHalf) :height 1))
+    (path.appendRect (NSRect :x (clo/infix "-" mid 0.5) :y 0 :width 1 :height Cross.height))
+    (path.appendRect (NSRect :x (clo/infix "-" mid titleHalf) :y titleY :width (clo/infix "*" 2 titleHalf) :height 1))
     (path.appendRect (NSRect :x 0 :y beamY :width width :height 1))
-    (path.move :to (NSPoint :x (- mid footHalf) :y (- footLeftY h)))
-    (path.line :to (NSPoint :x (+ mid footHalf) :y (- footRightY h)))
-    (path.line :to (NSPoint :x (+ mid footHalf) :y (+ footRightY h)))
-    (path.line :to (NSPoint :x (- mid footHalf) :y (+ footLeftY h)))
+    (path.move :to (NSPoint :x (clo/infix "-" mid footHalf) :y (clo/infix "-" footLeftY h)))
+    (path.line :to (NSPoint :x (clo/infix "+" mid footHalf) :y (clo/infix "-" footRightY h)))
+    (path.line :to (NSPoint :x (clo/infix "+" mid footHalf) :y (clo/infix "+" footRightY h)))
+    (path.line :to (NSPoint :x (clo/infix "-" mid footHalf) :y (clo/infix "+" footLeftY h)))
     (path.close)
     path))
 
@@ -51,10 +51,10 @@
   (choosePrayer | @objc [_ sender: NSMenuItem] (print sender.title)))
 
 (decl [action = (selector StatusTarget/choosePrayer [_])])
-(precondition (= (NSStringFromSelector action) "choosePrayer:"))
-(precondition (= (get (Cross.at :height 16) .width) 7.5))
-(precondition (= (get (Cross.at :height 96) .width) 5))
-(decl [middle = (Cross.at :height (sqrt (* 16 96)))])
-(precondition (< (abs (- middle.width 6.25)) 1e-10))
+(precondition (clo/infix "==" (NSStringFromSelector action) "choosePrayer:"))
+(precondition (clo/infix "==" (get (Cross.at :height 16) .width) 7.5))
+(precondition (clo/infix "==" (get (Cross.at :height 96) .width) 5))
+(decl [middle = (Cross.at :height (sqrt (clo/infix "*" 16 96)))])
+(precondition (clo/infix "<" (abs (clo/infix "-" middle.width 6.25)) 1e-10))
 (decl [bounds = (get (middle.path) .bounds)])
-(precondition (clo/infix "&&" (= bounds.width middle.width) (= bounds.height Cross.height)))
+(precondition (clo/infix "&&" (clo/infix "==" bounds.width middle.width) (clo/infix "==" bounds.height Cross.height)))

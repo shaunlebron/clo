@@ -15,17 +15,17 @@
      (decl next: int | abstract [n: int]))
    (defclass Callbacks | public final :extends Base
      (Callbacks | private [] (super 1))
-     (next: int | @Override @(SuppressWarnings \"unused\") [n: int | final] (return (+ offset (abs n))))
+     (next: int | @Override @(SuppressWarnings \"unused\") [n: int | final] (return (clo/infix \"+\" offset (abs n))))
      (main: void | public static [args: [String]]
        (decl [n: int = 1])
-       (when (not (call (str (java/inc n) (java/inc n) \":\" n) .equals \"12:3\"))
+       (when (clo/prefix \"!\" (call (str (java/inc n) (java/inc n) \":\" n) .equals \"12:3\"))
          (throw (new AssertionError)))
        (decl [values: [int] = (java/array int 2)])
        (decl [base: Base =
-         (new-proxy Base [(+ 1 2)]
+         (new-proxy Base [(clo/infix \"+\" 1 2)]
            [step: int | private final = 2]
-           (next: int | @Override public [n: int] (return (+ offset step n))))])
-       (when (not= (base.next 4) 9) (throw (new AssertionError)))
+           (next: int | @Override public [n: int] (return (clo/infix \"+\" offset step n))))])
+       (when (clo/infix \"!=\" (base.next 4) 9) (throw (new AssertionError)))
        (decl [listener: Runnable =
          (new-proxy Runnable []
            (run: void | @Override public []
@@ -35,16 +35,16 @@
        (listener.run)
        (decl [table: [[int]] = (java/array [int] 1)])
        (set! table 0 values)
-       (when (not= (get-in table [0 1]) 2) (throw (new AssertionError)))
+       (when (clo/infix \"!=\" (get-in table [0 1]) 2) (throw (new AssertionError)))
        (decl [bits: long = 0x80L])
-       (do (>>= bits 1) :while (> bits 1))
+       (do (>>= bits 1) :while (clo/infix \">\" bits 1))
        (try
          (case (get values 1)
            2, 3 (do (+= bits 1) (break))
            (throw (new AssertionError)))
          (catch RuntimeException e (throw (new AssertionError e)))
          (finally (+= bits 1)))
-       (when (not= bits 3) (throw (new AssertionError)))))")
+       (when (clo/infix \"!=\" bits 3) (throw (new AssertionError)))))")
 
 (defn check! [dir]
   (let [java (compiler/dialect :java)

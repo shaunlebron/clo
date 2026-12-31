@@ -162,3 +162,44 @@ threading. Runtime checks verify short-circuiting, left-to-right operand
 evaluation, and single evaluation. Compiler-owned Swift/Java examples and
 Quick Look sources use direct infix forms and are checked separately for
 identical generated output.
+
+## Prefix emission and arithmetic rows
+
+`clo/prefix` emits one parenthesized operand with a literal native operator.
+Punctuation attaches directly; word operators such as Python/Lua `not` get
+a space. `clo/infix` still takes at least two operands. Both group bare
+assignment operands, and C# keeps its existing left-nested addition output.
+Target compilers determine operator legality and operand types.
+
+Arithmetic, equality, comparisons and value negation now use suggested
+call rows instead of implicit handlers. This includes JavaScript's `==`,
+`!=`, `===`, `!==` and Swift/Kotlin identity equality. Target-specific
+spellings remain in the replacement columns; JavaScript's existing `=`
+rows retain strict equality, while Lua's `not=` rows use `~=`.
+Bitwise, null-coalescing and type-aware operators retain their handlers
+for a later decision. Assignment and casts keep dedicated grammar.
+
+A name can have exact-arity rows and one variadic row. Exact matches win
+before variadic matches regardless of declaration order. Duplicate exact
+arities, multiple variadic rows and symbol/call mixtures are rejected.
+This permits unary `(- a)` and multi-operand `(- a b ...)`. Replacements
+remain final, and threading expands before arity matching.
+
+Only plain-symbol substitutions apply within the type DSL. Call rows
+cannot replace pointer constructors, type threads, callback signatures or
+generic arguments. Array dimensions remain expression positions. Targets
+explicitly identify additional type-bearing arguments such as `cpp/new`
+and Swift's `is`; Python's value `is` remains an expression. A call row
+for `(= a b)` leaves the initializer's bare `=` marker untouched.
+
+The project migration adds arithmetic rows and completes existing final
+replacement bodies. Flex FOV's `scale2` symbol alias previously resolved
+to `*` for shader targets; it is now a call row with final replacements.
+All 1,395 generated project outputs match their saved baselines byte for
+byte. Six compiler-owned Clo fixtures produce eight unchanged outputs.
+Comparison artifacts are under `/tmp/clo-builtin-audit-5`.
+
+Compiler checks cover overload precedence/rejection, type and value
+boundaries, initializer markers, grouping and malformed primitives.
+JS/Lua/Python execution checks verify both subtraction arities with
+single evaluation in source order, alongside logical short-circuiting.

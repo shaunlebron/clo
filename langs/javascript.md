@@ -18,10 +18,28 @@ the function name. The compiler adds no runtime imports.
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:js` as needed.
 
-Logical `and` and `or` are supplied by explicit call rows:
+Arithmetic, comparisons and logical operations use explicit call rows.
+Copy the rows the module needs; fragments use the primitives directly.
 
 ```clojure
-{(and a b ...) (clo/infix "&&" a b ...)
+{(not a)       (clo/prefix "!" a)
+ (+ a b ...)   (clo/infix "+" a b ...)
+ (- a)         (clo/prefix "-" a)
+ (- a b ...)   (clo/infix "-" a b ...)
+ (* a b ...)   (clo/infix "*" a b ...)
+ (/ a b ...)   (clo/infix "/" a b ...)
+ (% a b)       (clo/infix "%" a b)
+ (= a b)       (clo/infix "===" a b)
+ (not= a b)    (clo/infix "!==" a b)
+ (< a b)       (clo/infix "<" a b)
+ (<= a b)      (clo/infix "<=" a b)
+ (> a b)       (clo/infix ">" a b)
+ (>= a b)      (clo/infix ">=" a b)
+ (== a b)      (clo/infix "==" a b)
+ (!= a b)      (clo/infix "!=" a b)
+ (=== a b)     (clo/infix "===" a b)
+ (!== a b)     (clo/infix "!==" a b)
+ (and a b ...) (clo/infix "&&" a b ...)
  (or a b ...)  (clo/infix "||" a b ...)}
 ```
 
@@ -44,25 +62,25 @@ forms shown in the replacements directly. Replacement bodies also use
 these final spellings.
 
 ```clojure
-{(= a b)    (=== a b)
- (not= a b) (!== a b)
- (inc x)    (+ x 1)
- (dec x)    (- x 1)
+{(= a b)    (clo/infix "===" a b)
+ (not= a b) (clo/infix "!==" a b)
+ (inc x)    (clo/infix "+" x 1)
+ (dec x)    (clo/infix "-" x 1)
  (min ...)  (Math.min ...)
  (max ...)  (Math.max ...)
- (zero? x)  (== x 0)
- (pos? x)   (> x 0)
- (neg? x)   (< x 0)
- (nil? x)   (== x null)
- (some? x)  (!= x null)
+ (zero? x)  (clo/infix "==" x 0)
+ (pos? x)   (clo/infix ">" x 0)
+ (neg? x)   (clo/infix "<" x 0)
+ (nil? x)   (clo/infix "==" x null)
+ (some? x)  (clo/infix "!=" x null)
  (count xs) (get xs .length)
  (first xs) (get xs 0)}
 ```
 
-`===` and `!==` emit JavaScript's native strict equality operators.
+The `===` and `!==` rows use JavaScript's native strict equality operators.
 Use call rows for equality; a symbol row for `=` would also replace the
 initializer marker in declarations. The `zero?` row uses loose equality, preserving the former builtin
-behavior. Choose `(=== x 0)` if the module requires strict equality.
+behavior. Choose `(clo/infix "===" x 0)` if the module requires strict equality.
 
 These `str/` rows use JavaScript string methods.
 
@@ -181,7 +199,7 @@ property compares loosely equal to `null` because its value is `undefined`.
 
 ```clojure input expression
 ;; input expression
-(clo/infix "&&" (== previous null) (!= current null))
+(clo/infix "&&" (clo/infix "==" previous null) (clo/infix "!=" current null))
 ```
 ```javascript output
 // output
@@ -198,7 +216,7 @@ An assignment can supply a value, as in `(clo/infix "||" cache.item (set! cache.
 ;; input
 (defn pixels | export async [url]
   (decl [response | const = (await (fetch url))])
-  (when (not response.ok) (throw (new Error "capture failed")))
+  (when (clo/prefix "!" response.ok) (throw (new Error "capture failed")))
   (new Uint8Array (await (response.arrayBuffer))))
 ```
 ```javascript output
@@ -218,8 +236,8 @@ Give each declaration its own keyword. A parameter default uses `=`.
 ;; input
 (defn sum [xs, n = 0]
   (doseq [x xs]
-    (decl [y | const = (+ x 1)])
-    (set! n (+ n y)))
+    (decl [y | const = (clo/infix "+" x 1)])
+    (set! n (clo/infix "+" n y)))
   n)
 ```
 

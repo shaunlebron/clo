@@ -17,10 +17,26 @@ extension, such as `Example.clo`.
 
 Choose [`:subs`](../DESIGN.md#substitution-rows) entries for `:kt` as needed.
 
-Logical `and` and `or` are supplied by explicit call rows:
+Arithmetic, comparisons and logical operations use explicit call rows.
+Copy the rows the module needs; fragments use the primitives directly.
 
 ```clojure
-{(and a b ...) (clo/infix "&&" a b ...)
+{(not a)       (clo/prefix "!" a)
+ (+ a b ...)   (clo/infix "+" a b ...)
+ (- a)         (clo/prefix "-" a)
+ (- a b ...)   (clo/infix "-" a b ...)
+ (* a b ...)   (clo/infix "*" a b ...)
+ (/ a b ...)   (clo/infix "/" a b ...)
+ (% a b)       (clo/infix "%" a b)
+ (= a b)       (clo/infix "==" a b)
+ (not= a b)    (clo/infix "!=" a b)
+ (< a b)       (clo/infix "<" a b)
+ (<= a b)      (clo/infix "<=" a b)
+ (> a b)       (clo/infix ">" a b)
+ (>= a b)      (clo/infix ">=" a b)
+ (=== a b)     (clo/infix "===" a b)
+ (!== a b)     (clo/infix "!==" a b)
+ (and a b ...) (clo/infix "&&" a b ...)
  (or a b ...)  (clo/infix "||" a b ...)}
 ```
 
@@ -42,15 +58,15 @@ bitwise vocabulary. The suggested logical rows above emit `&&` and `||`;
 Use `%` directly for Kotlin's remainder operator.
 
 ```clojure
-{(inc x)    (+ x 1)
- (dec x)    (- x 1)
+{(inc x)    (clo/infix "+" x 1)
+ (dec x)    (clo/infix "-" x 1)
  (min ...)  (minOf ...)
  (max ...)  (maxOf ...)
- (zero? x)  (= x 0)
- (pos? x)   (> x 0)
- (neg? x)   (< x 0)
- (nil? x)   (= x null)
- (some? x)  (not= x null)
+ (zero? x)  (clo/infix "==" x 0)
+ (pos? x)   (clo/infix ">" x 0)
+ (neg? x)   (clo/infix "<" x 0)
+ (nil? x)   (clo/infix "==" x null)
+ (some? x)  (clo/infix "!=" x null)
  (count xs) (get xs .size)
  (first xs) (get xs 0)}
 ```
@@ -148,7 +164,7 @@ Use `str` to insert an expression into text.
 
 ```clojure input expression
 ;; input expression
-(str "Total: " (+ x y))
+(str "Total: " (clo/infix "+" x y))
 ```
 
 ```kotlin output
@@ -161,7 +177,7 @@ a stable binding in the branch.
 
 ```clojure input expression
 ;; input expression
-(clo/infix "&&" (= previous null) (not= current null))
+(clo/infix "&&" (clo/infix "==" previous null) (clo/infix "!=" current null))
 ```
 ```kotlin output
 // output
@@ -282,7 +298,7 @@ loop, omit Java's trailing `break`.
 ```clojure input statement
 ;; input statement
 (doseq [n values
-        :decl [r = (% n 4)]]
+        :decl [r = (clo/infix "%" n 4)]]
   (case r
     0, 2 (even n)
     (odd n)))

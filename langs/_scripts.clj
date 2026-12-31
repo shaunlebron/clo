@@ -55,7 +55,7 @@
   ((:selector *dialect* common/selector) owner step))
 
 (def expressions
-  (merge (select-keys common/expressions '[+ - * / % = not= < > <= >= -> cond clo/infix])
+  (merge (select-keys common/expressions '[-> cond clo/infix clo/prefix])
          {'get #(selector (receiver %1) %2)
           'get-in (fn [x steps]
                     (check (and (vector? steps) (seq steps)) "Expected a nonempty path" *form*)
