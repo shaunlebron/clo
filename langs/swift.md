@@ -466,7 +466,8 @@ enum Reply {
 }
 ```
 
-The field vector declares stored properties. Use `| var` after the type of a mutable field, as in `[x y: Int | var]`, and
+The field vector declares stored properties. Choose `| let` or `| var`
+explicitly, as in `[x y: Int | var]`, and
 `| static` on methods and computed properties. Swift supplies the memberwise
 initializer. The optional `:` header lists conformances. Put `=` before a
 stored property's initializer or an enum case's raw value. A name after
@@ -474,7 +475,7 @@ stored property's initializer or an enum case's raw value. A name after
 
 ```clojure input
 ;; input
-(defstruct Sizes [height: Int | static = 10, width: Int | var = 5])
+(defstruct Sizes [height: Int | static let = 10, width: Int | var = 5])
 (defenum Mode: String [:case auto = "Auto", :case manual = "Manual"])
 ```
 
@@ -494,7 +495,7 @@ enum Mode: String {
 
 ```clojure input
 ;; input
-(defstruct Cross: Equatable [beamHalf beamY: CGFloat]
+(defstruct Cross: Equatable [beamHalf beamY: CGFloat | let]
   (swift/prop width: CGFloat (* 2 beamHalf))
   (scaledWidth: CGFloat [:by factor: CGFloat] (* width factor))
   (at: Cross | static [height: CGFloat]
@@ -567,13 +568,14 @@ class Meter {
 
 ## Patterns and iteration
 
-Patterns bind names with `let`. A trailing dot marks an enum constructor.
+Pattern vectors put `| let` or `| var` after the pattern to choose how
+captured names bind. A trailing dot marks an enum constructor.
 In a `match` pattern, `~name` compares an existing value. A type after `:`
 tests the value at the start of a pattern or casts the preceding pattern.
 
 ```clojure input statement
 ;; input statement
-(doseq [:case (message. code text) replies :when (== code 200)]
+(doseq [:case [(message. code text) | let] replies :when (== code 200)]
   (print text))
 ```
 
@@ -589,7 +591,7 @@ same arm must bind the same names with matching types.
 
 ```clojure input statement
 ;; input statement
-(match point (~expected y), (~fallback y) (print y) (print "Other"))
+(match point [(~expected y) | let], [(~fallback y) | let] (print y) (print "Other"))
 ```
 
 ```swift output
@@ -604,10 +606,18 @@ default: print("Other")
 
 Guards use flat conditions up to `:else`. Other conditionals take one expression
 or a query vector. Each section preserves the visibility of earlier bindings.
+Use `:decl` for optional bindings and `:case` for pattern matching. Both use
+declaration vectors with native modifiers after `|` and a source after `=`.
+Separate optional bindings with commas. Only an optional binding may omit
+`=` to unwrap an existing name, as in `[window | let]`. In ordinary storage,
+omitting an initializer keeps the declaration uninitialized.
 
 ```clojure input statement
 ;; input statement
-(guard :let window [screen window.screen] :when screen.isVisible :else (return))
+(guard :decl [window | let,
+              screen | let = window.screen]
+  :when screen.isVisible
+  :else (return))
 ```
 
 ```swift output
@@ -621,7 +631,7 @@ guard let window, let screen = window.screen, screen.isVisible else {
 
 ```clojure input statement
 ;; input statement
-(when [:case text: String item :when (! text.isEmpty)]
+(when [:case [text: String | let = item] :when (! text.isEmpty)]
   (print text))
 ```
 

@@ -169,33 +169,6 @@
       (tuple binding-name items))
     (identifier x)))
 
-(defn bindings [pairs mode]
-  (require-form (and (vector? pairs) (seq pairs)) "Expected Swift bindings" pairs)
-  (loop [xs (seq pairs), lines []]
-    (if (empty? xs)
-      lines
-      (let [flag? (= :var (first xs))
-            [x & more] (if flag? (rest xs) xs)
-            variable? (or (= mode :var) flag? (:var (meta pairs)) (:var (meta x)))
-            typed? (= :clo/type (first more))
-            values (if typed? (drop 2 more) more)
-            value (first values)]
-        (require-form (not (and (= mode :let) variable?))
-                      "Use var for mutable locals" x)
-        (require-form (seq values) "Expected a binding initializer" x)
-        (require-form (not (and (seq? x) (= '_ value))) "Tuple binding requires a source" x)
-        (recur (next values)
-               (conj lines
-                     (str (when-not (= mode ::explicit) (if variable? "var " "let "))
-                          (binding-name x)
-                          (when typed? (str ": " (swift-type (second more))))
-                          (when-not (= '_ value) (str " = " (expr value))))))))))
-
-(defn single-binding [mode & items]
-  (let [lines (bindings (vec items) mode)]
-    (require-form (= 1 (count lines)) "Expected one binding" items)
-    (first lines)))
-
 (defn build-test [x]
   (cond
     (simple-symbol? x) (identifier x)
@@ -314,12 +287,12 @@
         (syntax/end-declaration params (if default? (nnext tail) tail))
         (recur groups
                (into args (for [local names
-                               :let [id (identifier local)
-                                     external (cond
-                                                (= context :closure) nil
-                                                (and (not *auto-arg-labels?*) (= prefix (str id " "))) nil
-                                                prefix prefix
-                                                (not *auto-arg-labels?*) "_ ")]]
+                                :let [id (identifier local)
+                                      external (cond
+                                                 (= context :closure) nil
+                                                 (and (not *auto-arg-labels?*) (= prefix (str id " "))) nil
+                                                 prefix prefix
+                                                 (not *auto-arg-labels?*) "_ ")]]
                             (str (syntax/modifier-prefix mods attribute) external id ": " (parameter-type t)
                                  (when default? (str " = " (expr (second tail))))))))))))
 
@@ -413,6 +386,11 @@
   (syntax/modifier-prefix
     (map #(if (seq? %) (str (first %) "(" (second %) ")") %) mods) attribute))
 
+(defn binding-text [{:keys [target type mods init? value]}]
+  (str (ordered-prefix mods) (binding-name target)
+       (when type (str ": " (swift-type type)))
+       (when init? (str " = " (expr value)))))
+
 (defn split-modifiers [items]
   (let [[mods tail] (syntax/split-modifiers items grouped-modifier?)
         flags (reduce (fn [flags x]
@@ -452,6 +430,7 @@
       (let [[names t more] (common/typed-group xs)
             [flags tail] (split-modifiers more)
             _ (require-form (not (and (:let flags) (:var flags))) "Conflicting field qualifiers" xs)
+            _ (require-form (or (:let flags) (:var flags)) "Use let or var on a stored field" xs)
             init? (= '= (first tail))]
         (when (or (:weak flags) (::setter flags))
           (require-form (:var flags) "Weak references and setter modifiers require var" xs))
@@ -466,8 +445,6 @@
                      (require-form (not (:static (meta x))) "Use | static after the field type" x)
                      (str (when (= x (first names)) (syntax/field-spacing fields xs x))
                           (modifiers nil id)
-                          (when-not (or (:var flags) (:let flags))
-                            (if (:var (meta id)) "var " "let "))
                           (identifier id) ": " (swift-type t)
                           (when init? (str " = " (expr (second tail))))))))))
       lines)))
@@ -586,7 +563,8 @@
 ;; Patterns and iteration
 ;;——————————————————————————————————————————————————————————————————————————————
 
-(declare take-pattern)
+(declare take-pattern pattern-binding)
+(def ^:dynamic *pattern-mode* nil)
 
 (defn pattern-elements [items existing?]
   (loop [[x & more :as xs] (seq items), out []]
@@ -597,21 +575,44 @@
         (recur tail (conj out (str (when label? (str (label x) ": ")) part)))))))
 
 (defn pattern [x existing?]
-  (require-form (not (:var (meta x))) "Pattern captures are immutable" x)
+  (require-form (not (:var (meta x))) "Put pattern modifiers after |" x)
   (cond
     (constructor? x) (str (constructor (first x)) (pattern-elements (rest x) existing?))
     (and (seq? x) (not= 'swift* (first x))) (pattern-elements (tuple-items x) existing?)
     (= x '_) "_"
     (and existing? (symbol? x) (str/starts-with? (str x) "~")) (identifier (symbol (subs (str x) 1)))
-    (and (symbol? x) (not (str/includes? (str x) "."))) (str "let " (identifier x))
+    (and (symbol? x) (not (str/includes? (str x) ".")))
+    (do (require-form *pattern-mode* "Use a pattern vector with | let or | var" x)
+        (str (name *pattern-mode*) " " (identifier x)))
     :else (expr x)))
 
 (defn take-pattern [[x & more :as xs] existing?]
   (require-form (seq xs) "Expected a pattern" xs)
   (cond
+    (vector? x)
+    (let [{:keys [pattern init?]} (pattern-binding x existing?)]
+      (require-form (not init?) "A match or loop pattern has no initializer" x)
+      [pattern more])
     (= x :clo/type) [(str "is " (swift-type (first more))) (next more)]
     (= :clo/type (first more)) [(str (pattern x existing?) " as " (swift-type (second more))) (nnext more)]
     :else [(pattern x existing?) more]))
+
+(defn pattern-binding [items existing?]
+  (require-form (and (vector? items) (seq items)) "Expected a pattern vector" items)
+  (if (= :clo/type (first items))
+    (let [[_ t & tail] items
+          init? (= '= (first tail))]
+      (require-form t "Expected a pattern type" items)
+      (syntax/end-declaration items (if init? (nnext tail) tail))
+      (when init? (require-form (next tail) "Expected a pattern source" items))
+      {:pattern (str "is " (swift-type t)) :init? init? :value (second tail)})
+    (let [groups (vec (syntax/bindings items *dialect*))
+          _ (require-form (= 1 (count groups)) "Expected one pattern per vector" items)
+          {:keys [target type mods] :as b} (first groups)
+          _ (require-form (#{[] [:let] [:var]} mods) "Expected a pattern binding modifier" items)]
+      (assoc b :pattern
+        (binding [*pattern-mode* (first mods)]
+          (str (pattern target existing?) (when type (str " as " (swift-type type)))))))))
 
 (defn iteration [query & forms]
   (require-form (and (vector? query) (seq query)) "Expected doseq bindings" *form*)
@@ -646,22 +647,23 @@
 ;; Conditional queries
 ;;——————————————————————————————————————————————————————————————————————————————
 
-(def directives #{:let :var :case :when})
+(def directives #{:decl :case :when})
+
+(defn optional-bindings [items]
+  (require-form (and (vector? items) (seq items)) "Expected an optional binding vector" items)
+  (for [{:keys [mods] :as b} (syntax/bindings items *dialect*)]
+    (do (require-form (#{[:let] [:var]} mods) "Use let or var on an optional binding" items)
+        (binding-text b))))
 
 (defn section [mode items]
   (require-form (seq items) "Expected a nonempty query section" mode)
   (case mode
     :when (map expr items)
-    :case (let [[p tail] (take-pattern items false)]
-            (require-form (= 1 (count tail)) "Expected one source after the pattern" items)
-            [(str "case " p " = " (expr (first tail)))])
-    (:let :var)
-    (mapcat (fn [x]
-              (if (vector? x)
-                (bindings x mode)
-                (do (require-form (simple-symbol? x) "Expected a binding name or vector" x)
-                    (bindings [x '_] mode))))
-            items)))
+    :case (map (fn [x]
+                 (let [{:keys [pattern init? value]} (pattern-binding x false)]
+                   (require-form init? "Use = before a conditional pattern source" x)
+                   (str "case " pattern " = " (expr value)))) items)
+    :decl (mapcat optional-bindings items)))
 
 (defn conditions [test]
   (if-not (vector? test)
@@ -672,6 +674,7 @@
             (str/join ", " parts)
             (let [mode (or (directives x) :when)
                   [items tail] (split-with (complement directives) (if (directives x) more xs))]
+              (require-form (not-any? #{:let :var} items) "Use :decl with binding vectors" test)
               (recur tail (into parts (section mode items)))))))))
 
 (defn guard [& items]
@@ -724,9 +727,7 @@
      (require-form (and (or type init?) (empty? more) (#{:let :var} mode))
                    "Expected a let or var binding" *form*)
      (str (modifiers *form* target)
-          (ordered-prefix mods)
-          (apply single-binding ::explicit
-                 (cond-> (syntax/binding-items b) (not init?) (conj '_))))))
+          (binding-text b))))
  :identifier variable
  :literal literal
  :generic-type swift-type

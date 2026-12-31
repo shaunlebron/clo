@@ -308,6 +308,14 @@ Choose binding keywords explicitly in each `decl` group: Swift `let` or
 ordinary unqualified storage, such as C and Java, need no invented
 mutability modifier. Type inference remains separate from this choice.
 
+Swift stored fields also require explicit `let` or `var`. In Swift
+conditions, use `:decl [name | let = source]` for optional bindings and
+`:case [pattern | let = source]` for pattern matching. A conditional
+`:decl` may omit `=` to unwrap the existing name. Pattern vectors in
+`match` and `doseq :case` carry their binding modifier after `|`; ordinary
+`doseq` bindings keep `[name sequence]` because a sequence is not an
+initializer.
+
 Keep field and parameter vectors. Write `[a b c: float]` or
 `[a b c: float | private]`. The same order applies to methods and
 functions, as in `(render: void | public override [x: int] ...)`

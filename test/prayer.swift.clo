@@ -4,11 +4,11 @@
 (defstruct Cross
   [titleHalf titleY beamHalf beamY
    footHalf footLeftY footRightY footThick: CGFloat | var,
-   height: CGFloat | static = 10,
-   large: Cross | static =
+   height: CGFloat | static let = 10,
+   large: Cross | static let =
      (Cross :titleHalf 1.5 :titleY 8 :beamHalf 2.5 :beamY 6
             :footHalf 1.5 :footLeftY 3 :footRightY 1.5 :footThick 1),
-   small: Cross | static =
+   small: Cross | static let =
      (Cross :titleHalf 1.875 :titleY 7.9375 :beamHalf 3.75 :beamY 5.75
             :footHalf 1.875 :footLeftY 3.53125 :footRightY 2.21875 :footThick 1.06)]
 
@@ -44,7 +44,7 @@
   [drawContent: (fn: Void [CGContext]) | var = (fn [_] (return))]
 
   (draw | @objc override [_ dirtyRect: NSRect]
-    (guard :let [ctx NSGraphicsContext.current?.cgContext] :else (return))
+    (guard :decl [ctx | let = NSGraphicsContext.current?.cgContext] :else (return))
     (drawContent ctx)))
 
 (defclass StatusTarget | @MainActor : NSObject []

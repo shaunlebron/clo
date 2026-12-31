@@ -38,7 +38,7 @@
      (decl [(a, b) | let = (get-in table [key ! .self])])
      (clo/infix \"+\" a b))
    (defn optional: Int [_ maybe: \"(Int, Int)?\"]
-     (if [:let [(tuple a b) maybe]] (clo/infix \"+\" a b) 0))
+     (if [:decl [(tuple a b) | let = maybe]] (clo/infix \"+\" a b) 0))
    (defn length: Int [_ text: String?]
      (decl [upper | let = (call text ?.uppercased)])
      (?? (get upper ?.count) 0))
@@ -58,7 +58,7 @@
      (describe: String []))
    (defclass Base []
      (describe: String [] \"base\"))
-   (defclass Child: Base Named [name: String]
+   (defclass Child: Base Named [name: String | let]
      (init [name: String] (set! self.name name))
      (describe: String | override [] self.name))
    (extension Cross (doubledWidth: CGFloat [] (clo/infix \"*\" width 2)))
@@ -75,18 +75,18 @@
 
 (def queries
   "(defn extract: String [_ item: Any]
-     (when [:case text: String item :when (clo/prefix \"!\" text.isEmpty)] (return text))
+     (when [:case [text: String | let = item] :when (clo/prefix \"!\" text.isEmpty)] (return text))
      \"missing\")
    (defn parse: Int [_ maybe: String?]
-     (guard :let maybe [n (Int maybe)] :when (clo/infix \">\" n 0) :else (return 0))
+     (guard :decl [maybe | let, n | let = (Int maybe)] :when (clo/infix \">\" n 0) :else (return 0))
      n)
    (defn countOK: Int [_ replies: [Reply]]
      (decl [total | var = 0])
-     (doseq [:case (message. :code c :text text) replies :when (clo/infix \"==\" c 200)]
+     (doseq [:case [(message. :code c :text text) | let] replies :when (clo/infix \"==\" c 200)]
        (set! total (clo/infix \"+\" total text.count)))
      total)
    (defn code: Int [_ r: Reply]
-     (match r (message. c _) (return c) .empty, .missing (return 0)))
+     (match r [(message. c _) | let] (return c) .empty, .missing (return 0)))
    (defn classify: String [_ n: Int]
      (case n 0 (return \"zero\") 1, 2 (return \"small\") (return \"other\")))
    (defn countdown: Int [_ n: Int]
@@ -97,9 +97,21 @@
      (decl [handlers: \"[String: (Int) -> Int]\" | let = {\"increment\" addOne}])
      (?? (call-in handlers [key ?] 4) -1))
    (defn firstValue: Int [_ values: [Int]]
-     (cond [:let [x values.first] :when (clo/infix \">\" x 1)] (return x)
+     (cond [:decl [x | let = values.first] :when (clo/infix \">\" x 1)] (return x)
            values.isEmpty (return 0)
-           :else (return 1)))")
+           :else (return 1)))
+   (defn mutableOptional: Int [_ maybe: Int?]
+     (guard :decl [x | var = maybe] :else (return 0))
+     (+= x 1)
+     x)
+   (defn mutablePattern: Int [_ r: Reply]
+     (match r [(message. c _) | var] (do (+= c 1) (return c)) (return 0)))
+   (defn mutableLoop: Int [_ replies: [Reply]]
+     (decl [total | var = 0])
+     (doseq [:case [(message. c _) | var] replies]
+       (+= c 1)
+       (+= total c))
+     total)")
 
 (defn compile-and-run! [dir id code]
   (let [source (fs/file dir (str id ".swift"))
@@ -147,7 +159,7 @@
       (assert (str/includes? (emit "(defstruct X [n: Int | @State private var = 0])")
                              "@State private var n: Int = 0"))
       (assert (= "struct Settings {\n  static let n: Int = limit\n  var enabled: Bool = false\n}\n"
-                 (emit "(defstruct Settings [n: Int | static = limit, enabled: Bool | var = false])")))
+                 (emit "(defstruct Settings [n: Int | static let = limit, enabled: Bool | var = false])")))
       (assert (= "let f = { () -> Bool in return (1 == 1) }\n"
                  (emit "(decl [f | let = (fn: Bool [] (clo/infix \"==\" 1 1))])")))
       (assert (= (emit "(decl [f | let = (fn [] 1)])") (emit "(decl [f | let = (fnc [] [] 1)])")))
@@ -161,8 +173,13 @@
       (assert (= "let point = (x: f(a, b), y: g())\n"
                  (emit "(decl [point | let = (:x (f a, b), :y (g))])")))
       (assert (= "switch r {\ncase .a(let x), .b(let x): print(x)\ndefault: break\n}\n"
-                 (emit "#?(:swift (match r (a. x), (b. x) (print x) (break)) :py (f, x))")))
-      (assert (str/includes? (emit "(defstruct X [a: [Int]] (swift/prop x: Int (get (get a 0))))")
+                 (emit "#?(:swift (match r [(a. x) | let], [(b. x) | let] (print x) (break)) :py (f, x))")))
+      (assert (= "if case is String = item {\n  print(item)\n}\n"
+                 (emit "(when [:case [: String = item]] (print item))")))
+      (assert (= "guard let x = value, var y else {\n  return\n}\n"
+                 (emit "#?(:swift (guard :decl [x | let = value, y | var] :else (return))
+                           :kt (missing form))")))
+      (assert (str/includes? (emit "(defstruct X [a: [Int] | let] (swift/prop x: Int (get (get a 0))))")
                              "return a[0]"))
       (doseq [level ["private" "fileprivate" "internal" "package" "public"]]
         (let [declaration (str "(defclass X [n: Int | (" level " set) var])")]
@@ -170,11 +187,11 @@
           (assert (= (emit declaration) (emit (str/replace declaration ":(" ": ("))))))
       (assert (str/includes? (emit "(defclass X [n: Int | @State (private set) var = 0])")
                              "@State private(set) var n: Int = 0"))
-      (assert (str/includes? (emit "(defclass X [owner: X | (unowned unsafe)])")
+      (assert (str/includes? (emit "(defclass X [owner: X | (unowned unsafe) let])")
                              "unowned(unsafe) let owner: X"))
       (assert (str/includes? (emit "(defclass X [n: Int | (nonisolated unsafe) var])")
                              "nonisolated(unsafe) var n: Int"))
-      (assert (str/includes? (emit "(defclass X [handler:(fn: Void [Int]), point: (Int, Int)])")
+      (assert (str/includes? (emit "(defclass X [handler:(fn: Void [Int]) | let, point: (Int, Int) | let])")
                              "let handler: (Int) -> Void\n  let point: (Int, Int)"))
       (assert (= "let result = draw((x, y), color)\n"
                  (emit "(decl [result | let = (draw (x, y), color)])")))
@@ -203,6 +220,19 @@
                       "#?(:c (draw) :swift ##(include \"a.h\"))" "#?(:swift (print 1) :c :=)"]]
         (assert (try (read-as source :swift) false (catch clojure.lang.ExceptionInfo _ true)) source)))
     (doseq [invalid ["(defn f [x: Int =])" "(defn f [x y: Int = 1])"
+                     "(defclass X [x: Int])" "(defclass X [x: Int | let, y: Int])"
+                     "(guard :let x :else (return))" "(when [:var [x value]] (print x))"
+                     "(guard :decl x :else (return))" "(guard :decl [] :else (return))"
+                     "(guard :decl [x = value] :else (return))"
+                     "(guard :decl [x | let = value, y = other] :else (return))"
+                     "(guard :decl [x | let var = value] :else (return))"
+                     "(guard :decl [x | private let = value] :else (return))"
+                     "(when [:case [x | let]] (print x))"
+                     "(when [:case [x = value]] (print x))"
+                     "(when [:case [(some. x) | let = value, y | let = other]] (print x))"
+                     "(match value [(some. x)] (print x))"
+                     "(match value [(some. x) | let = other] (print x))"
+                     "(doseq [:case [(some. x) | let = other] values] (print x))"
                      "(decl [p | let = (1,)])" "(decl [p | let = (:x 1,)])" "(decl [p | let = (x,, y)])"
                      "(case n 1, 2)" "(match n .a,, .b (run))"
                      "(defstruct X [n: Int 1])" "(defstruct X [n: Int =])"
@@ -281,7 +311,7 @@
       (module-code
         "#clo {:langs [:swift] :opts {:swift {:auto-arg-labels? false}}}
          (defprotocol Scaler (scale: Int [x: Int, :by factor: Int]))
-         (defclass Offset: Scaler [base: Int]
+         (defclass Offset: Scaler [base: Int | let]
            (init [value: Int = 1] (set! self.base value))
            (scale: Int [x: Int, :by factor: Int] (clo/infix \"*\" (clo/infix \"+\" base x) factor)))
          (defn sum: Int [x y: Int, _ z: Int, :extra extra: Int] (clo/infix \"+\" (clo/infix \"+\" x y) (clo/infix \"+\" z extra)))
@@ -366,6 +396,9 @@
                 precondition(optional((2, 3)) == 5 && optional(nil) == 0)
                 precondition(extract(\"ok\") == \"ok\" && extract(1) == \"missing\")
                 precondition(parse(\"3\") == 3 && parse(nil) == 0 && parse(\"-1\") == 0)
+                precondition(mutableOptional(2) == 3 && mutableOptional(nil) == 0)
+                precondition(mutablePattern(reply) == 201 && mutablePattern(.empty) == 0)
+                precondition(mutableLoop([reply, .empty, reply]) == 402)
                 precondition(countOK([reply, .empty, reply]) == 4)
                 precondition(code(reply) == 200 && code(.empty) == 0 && code(.missing) == 0)
                 precondition(classify(1) == \"small\" && classify(2) == \"small\")

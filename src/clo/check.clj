@@ -1147,7 +1147,7 @@ int main(void) {
       (run {} exe)
       (spit client (str/replace code "== 48" "== 49"))
       (let [{:keys [exit err]} (p/shell {:continue true :err :string :shutdown p/destroy}
-                                         "clang++" "-x" "c++" "-std=c++17" "-fsyntax-only" (str client))]
+                                        "clang++" "-x" "c++" "-std=c++17" "-fsyntax-only" (str client))]
         (assert (and (pos? exit) (str/includes? err "static assertion failed")) err)))
     ;; math.h owns the signatures of direct native calls.
     (doseq [bad ["(fabsf 1f 2f)" "(fminf 1f)" "(atan2 1f)" "(call handlers 0 1 2)"]]
@@ -2831,7 +2831,7 @@ int main(void) {
                          (m/absent)  [nil,    null]}}
                 (defclass Sample [n: int | m/public m/mutable = 0,
                                   next: int | m/mutable = 1,
-                                  end: int = 2]
+                                  end: int | #?(:swift let) = 2]
                   (run: void [] (m/trace) (use nothing (m/absent))))"
         [swift java] (map :code (compiler/compile-module (compiler/read-module source) "Sample.clo" {}))]
     (assert (str/includes? swift "var n: Int = 0"))
@@ -2859,10 +2859,10 @@ int main(void) {
                         (list/empty) [[] (new <ArrayList>)]
                         (list/new) [(<Array String>) (new <ArrayList>)]
                         (time/start) [1700000000000 1700000000000L]}}
-                (defclass Sample [xs: strings = (list/empty),
-                                  ys: strings = (list/new),
-                                  zs: groups = (list/empty),
-                                  t: #?(:swift Int :java long) = (time/start)])"
+                (defclass Sample [xs: strings | #?(:swift let) = (list/empty),
+                                  ys: strings | #?(:swift let) = (list/new),
+                                  zs: groups | #?(:swift let) = (list/empty),
+                                  t: #?(:swift Int :java long) | #?(:swift let) = (time/start)])"
         [swift java] (map :code (compiler/compile-module (compiler/read-module source) "Sample.clo" {}))]
     (doseq [fragment ["let xs: [String] = []" "let ys: [String] = Array<String>()"
                       "let zs: [[String]] = []" "let t: Int = 1700000000000"]]
@@ -3360,7 +3360,9 @@ int main(void) {
       (assert (fails? #(emit kind "(defclass C [x: int y: int])")) kind)
       (assert (fails? #(emit kind "(defclass C [x: int = 1 y: int = 2])")) kind)
       (assert (fails? #(emit kind "(defclass C [x y: int = 0])")) kind)
-      (assert (emit kind "(defclass C [x y: int, z: int = 0])") kind))
+      (assert (emit kind (if (= kind :swift)
+                           "(defclass C [x y: int | let, z: int | let = 0])"
+                           "(defclass C [x y: int, z: int = 0])")) kind))
     (doseq [kind [:js :lua :py]]
       (assert (emit kind "(defn f [x, y] x)") kind)
       (doseq [params ["x y" "x,, y" "x," ",x"]]
@@ -3403,8 +3405,8 @@ int main(void) {
                    "(decl [a: int | static]) (decl [b: int | static])")
     (equivalent :m "(objc/interface Pair: NSObject [a b: int])"
                    "(objc/interface Pair: NSObject [a: int, b: int])")
-    (equivalent :swift "(defstruct Pair [x y: Int | var, a b: Float])"
-                       "(defstruct Pair [x: Int | var, y: Int | var, a: Float, b: Float])")
+    (equivalent :swift "(defstruct Pair [x y: Int | var, a b: Float | let])"
+                       "(defstruct Pair [x: Int | var, y: Int | var, a: Float | let, b: Float | let])")
     (equivalent :swift "(defn f: Int [x y: Int, :by z: Int] (clo/infix \"+\" x y z))"
                        "(defn f: Int [x: Int, y: Int, :by z: Int] (clo/infix \"+\" x y z))")
     (equivalent :swift "(defn f [] (decl [a b: Int | var]))"
@@ -3515,7 +3517,7 @@ int main(void) {
                        (str "(defn run: void [] " code ")"))))
             [outer inner] (cond
                             (= op 'dotimes) ["i 3" "j 4"]
-                            (= kind :swift) ["i rows" ":case j cols"]
+                            (= kind :swift) ["i rows" ":case [j | let] cols"]
                             (#{:lua :py :js} kind) ["i rows" "j cols"]
                             (#{:java :cs :kt} kind) ["i rows" "j: int cols"]
                             :else ["i: int rows" "j: int cols"])
@@ -3692,13 +3694,13 @@ int main(void) {
     (assert (= expected (compiler/compile-source (compiler/dialect kind) form)) kind))
   ;; Even modifiers unknown to Clo and conflicting access levels reach the host.
   (doseq [[kind form expected] [[:java "(defclass X (f: void | custom private public []))"
-                                "custom private public void f()"]
-                               [:cs "(defclass X (F: void | custom private public []))"
-                                "custom private public void F()"]
-                               [:kt "(defclass X (f | custom private public []))"
-                                "custom private public fun f()"]
-                               [:swift "(defclass X [] (f | custom private public []))"
-                                "custom private public func f()"]]]
+                                 "custom private public void f()"]
+                                [:cs "(defclass X (F: void | custom private public []))"
+                                 "custom private public void F()"]
+                                [:kt "(defclass X (f | custom private public []))"
+                                 "custom private public fun f()"]
+                                [:swift "(defclass X [] (f | custom private public []))"
+                                 "custom private public func f()"]]]
     (let [emit #(compiler/compile-source (compiler/dialect kind) %)]
       (assert (str/includes? (emit form) expected) kind)
       (assert (fails? #(emit (str/replace form "custom" "custom |"))) kind)))

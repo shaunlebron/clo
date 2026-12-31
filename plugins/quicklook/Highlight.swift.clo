@@ -9,8 +9,8 @@
         (?? (color.blended :withFraction 0.32 :of .black) color)))))
 
 (decl [colors: {String NSColor} | let =
-  {"Declaration" .systemPurple, "Control" .systemPurple, "Builtin" .systemBlue
-   "Type" .systemTeal, "Constant" .systemIndigo, "Modifier" .systemPurple}])
+       {"Declaration" .systemPurple, "Control" .systemPurple, "Builtin" .systemBlue
+        "Type" .systemTeal, "Constant" .systemIndigo, "Modifier" .systemPurple}])
 
 (defn vocabulary: {String NSColor} [_ words: String]
   (decl [result: {String NSColor} | var = {}])
@@ -23,16 +23,16 @@
 ;; Scan uncompiled text, including unfinished strings. Keep ranges in UTF-16
 ;; throughout so emoji and combining marks don't shift subsequent highlights.
 (decl [tokens | let =
-  (try! (NSRegularExpression :pattern
-    (clo/infix "+" ";[^\\r\\n]*|[@L]?\"(?:[^\"\\\\]++|\\\\[\\s\\S])*+\"?"
-        "|##\\(\\w*|#\\??@?\\(|#\\[|@\\([\\w.]+|@[\\w.]+|\\^"
-        "|clo/->|:<>|->\\w*|[<>]=?|[()\\[\\]{}]"
-        "|[A-Za-z_][\\w?!-]*(?=:(?:\\s|$))"
-        "|[+-]?[0-9][0-9_]*(?:\\.[0-9_]+)?(?:[eE][+-]?[0-9]+)?\\b"
-        "|[?!]?\\.\\w*|(?:[^\\s,;\"()\\[\\]{}<>.?!-]++|[?!](?!\\.)|-(?!>))++")))])
+       (try! (NSRegularExpression :pattern
+              (clo/infix "+" ";[^\\r\\n]*|[@L]?\"(?:[^\"\\\\]++|\\\\[\\s\\S])*+\"?"
+                  "|##\\(\\w*|#\\??@?\\(|#\\[|@\\([\\w.]+|@[\\w.]+|\\^"
+                  "|clo/->|:<>|->\\w*|[<>]=?|[()\\[\\]{}]"
+                  "|[A-Za-z_][\\w?!-]*(?=:(?:\\s|$))"
+                  "|[+-]?[0-9][0-9_]*(?:\\.[0-9_]+)?(?:[eE][+-]?[0-9]+)?\\b"
+                  "|[?!]?\\.\\w*|(?:[^\\s,;\"()\\[\\]{}<>.?!-]++|[?!](?!\\.)|-(?!>))++")))])
 
 (defn ink: NSColor [_ token: String, _ words: {String NSColor}, _ head: Bool]
-  (when [:let [color (get words token)]] (return color))
+  (when [:decl [color | let = (get words token)]] (return color))
   (cond
     (token.hasPrefix ";") .secondaryLabelColor
     (clo/infix "||" (token.hasPrefix "\"") (token.hasPrefix "@\"") (token.hasPrefix "L\"")) .systemRed
@@ -47,9 +47,9 @@
     :else .labelColor))
 
 (decl [palette: {NSColor NSColor} | let =
-  {NSColor.systemBlue (accent .systemBlue), NSColor.systemPurple (accent .systemPurple)
-   NSColor.systemPink (accent .systemPink), NSColor.systemTeal (accent .systemTeal)
-   NSColor.systemIndigo (accent .systemIndigo), NSColor.systemRed (accent .systemRed)}])
+       {NSColor.systemBlue (accent .systemBlue), NSColor.systemPurple (accent .systemPurple)
+        NSColor.systemPink (accent .systemPink), NSColor.systemTeal (accent .systemTeal)
+        NSColor.systemIndigo (accent .systemIndigo), NSColor.systemRed (accent .systemRed)}])
 
 (defn highlight: NSAttributedString [_ source: String, _ words: {String NSColor}]
   (decl [text | let = (NSString :string source),

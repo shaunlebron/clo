@@ -2,13 +2,13 @@
 (import QuickLookUI)
 
 (decl [languages | let =
-  {"c" "C", "h" "Header", "cpp" "C++", "cs" "C#", "m" "Objective-C", "mm" "Objective-C++"
-   "java" "Java", "js" "JavaScript", "lua" "Lua", "py" "Python", "swift" "Swift"
-   "metal" "Metal", "glsl" "GLSL"}])
+       {"c" "C", "h" "Header", "cpp" "C++", "cs" "C#", "m" "Objective-C", "mm" "Objective-C++"
+        "java" "Java", "js" "JavaScript", "lua" "Lua", "py" "Python", "swift" "Swift"
+        "metal" "Metal", "glsl" "GLSL"}])
 
 (defclass PreviewViewController | @(objc PreviewViewController) final : NSViewController QLPreviewingController
-  [titleLabel: NSTextField = (NSTextField :labelWithString ""),
-   editor: NSTextView = (NSTextView)]
+  [titleLabel: NSTextField | let = (NSTextField :labelWithString ""),
+   editor: NSTextView | let = (NSTextView)]
 
   (loadView | override []
     (set! view (NSView :frame (NSRect :x 0 :y 0 :width 880 :height 640)))
@@ -40,21 +40,22 @@
 
   (preparePreviewOfFile [:at url: URL, :completionHandler handler: @escaping (fn: Void [Error?])]
     (set! _ view)
-    (guard :let [file (try? (FileHandle :forReadingFrom url))]
-           :else (handler (CocoaError .fileReadUnknown)) (return))
+    (guard :decl [file | let = (try? (FileHandle :forReadingFrom url))]
+      :else (handler (CocoaError .fileReadUnknown)) (return))
     (defer (set! _ (try? (file.close))))
     (decl [limit | let = 262144])
-    (guard :let [data (try? (?? (file.read :upToCount (clo/infix "+" limit 1)) (Data)))]
-           :else (handler (CocoaError .fileReadUnknown)) (return))
+    (guard :decl [data | let =
+                  (try? (?? (file.read :upToCount (clo/infix "+" limit 1)) (Data)))]
+      :else (handler (CocoaError .fileReadUnknown)) (return))
     (decl [source | let = (String :decoding (data.prefix limit) :as UTF8.self),
            ext | let = (get (url.deletingPathExtension) .pathExtension),
            language | let = (?? (get languages ext) ext),
            suffix | let = (if language.isEmpty "" (clo/infix "+" " / " language)),
            note | let = (if (clo/infix ">" data.count limit) "    ·    First 256 KiB" "")])
     (set! titleLabel.stringValue (clo/infix "+" "Clo" suffix "    ·    " url.lastPathComponent note))
-    (guard :let [path (Bundle.main.url :forResource "words" :withExtension "txt")]
-           [words (try? (String :contentsOf path :encoding .utf8))]
-           :else (handler (CocoaError .fileNoSuchFile)) (return))
+    (guard :decl [path | let = (Bundle.main.url :forResource "words" :withExtension "txt"),
+                  words | let = (try? (String :contentsOf path :encoding .utf8))]
+      :else (handler (CocoaError .fileNoSuchFile)) (return))
     (editor.textStorage?.setAttributedString (highlight source (vocabulary words)))
     (editor.scrollRangeToVisible (NSRange :location 0 :length 0))
     (handler nil)))
