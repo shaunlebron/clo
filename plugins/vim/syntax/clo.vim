@@ -2,7 +2,9 @@ if exists('b:current_syntax')
   finish
 endif
 syntax case match
-syntax iskeyword @,48-57,_,45,33,63,47,58,42
+" Keep not= separate from native not; portable aliases need explicit :subs.
+syntax iskeyword @,48-57,_,45,33,63,47,58,42,61
+" Words combine supported dialects; a color does not imply portability.
 for s:line in readfile(fnamemodify(resolve(expand('<sfile>:p')), ':h:h:h') . '/words.txt')
   let s:words = split(s:line)
   let s:group = remove(s:words, 0)
@@ -12,15 +14,15 @@ unlet s:line s:words s:group
 
 syntax match cloDelimiter /[()[\]{}]/
 syntax match cloCall /(\@<=[a-zA-Z_]\%([[:alnum:]_*]\|[!?]\.\@!\|->\@!\)*/
-syntax match cloOperator /[-+*/<>=!&|?]\+/
+syntax match cloOperator /[-+*/%<>=!&|?^~]\+/
+syntax match cloOperator /\<__\ze\%([!+]\|--\)/
 syntax match cloControl /(\@<=clo\/->\ze\%([[:space:],(]\|$\)/
 syntax match cloMember /\%([?!]\?\.\|->\)\h\w*/
 syntax match cloMember /\w\@<=\.\ze\%([[:space:],)]\|$\)/
 syntax match cloMarker /\%([[:space:],[]\)\@<=[?!]\ze[[:space:],\]]/
 syntax match cloType /\<\u\w*\**\>/
 syntax match cloConstant /\<[A-Z][A-Z0-9_]*_[A-Z0-9_]*\>/
-syntax match cloBuiltin /\<not=/
-syntax match cloKeyword /:\h[[:alnum:]_-]*/
+syntax match cloKeyword /:\h[[:alnum:]_-]*[?]\?/
 syntax match cloMember /\w\@<=::\?\h[[:alnum:]_?!-]*/
 syntax match cloMarker /:<>/
 syntax match cloMarker /:\ze(/
@@ -29,11 +31,12 @@ syntax match cloMarker /\%([[:space:],[]\)\@<=\%(:\|=\||\|->\)\ze[[:space:],\]]/
 syntax match cloModifier /\%(|\s\+\%(\h[[:alnum:]_\/-]*\s\+\)*\)\@<=\h[[:alnum:]_\/-]*/
 syntax match cloAnnotation /@\h[[:alnum:]_.]*/
 syntax match cloAnnotation /@(\h[[:alnum:]_.]*/
-syntax match cloReader /#\%([#?]\|?@\)\?(\|#\[\|#\*\*\?\|#&\|\^/
+syntax match cloReader /#\%([#?]\|?@\)\?(\|#\[\|#\*\*\?\|#&/
+syntax match cloReader /#clo\ze\%([[:space:]]\|$\)/
 syntax match cloDirective /##(\h\w*/
 syntax match cloNumber /\%(\k\)\@<![+-]\?\%(0[xX][a-fA-F0-9_]\+\|0[bB][01_]\+\|\%(\d[0-9_]*\%(\.[0-9_]*\)\?\|\.\d\+\)\%([eE][+-]\?\d\+\)\?\)[uUlLfFdD]*\>/
 syntax match cloEscape /\\./ contained
-syntax region cloString start=/[@L]\?"/ skip=/\\\\\|\\"/ end=/"/ contains=cloEscape
+syntax region cloString start=/[@L#]\?"/ skip=/\\\\\|\\"/ end=/"/ contains=cloEscape
 syntax match cloComment /;.*/ contains=@Spell
 
 " Keep the pointer arrow inside a generic name. Parentheses restore ordinary

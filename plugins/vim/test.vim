@@ -62,6 +62,32 @@ call Check('@Override', 'Override', 'Annotation')
 call Check('"; hello" ;; hello', '; hello', 'String')
 call Check('"; hello" ;; hello', ';;', 'Comment')
 call Check('(set! x nil)', 'set!', 'Builtin')
+" Native operators and explicit emission forms replace implicit portable aliases.
+for token in ['clo/infix', 'clo/prefix', 'clo/postfix', 'lua/len', 'py/bind', 'cs/array-of']
+  call Check('(' . token . ' x)', token, 'Builtin')
+endfor
+for token in ['rem', 'not=', 'bit-and', 'bit-or', 'bit-not', 'bit-xor', 'bit-shift-left', 'bit-shift-right', 'unsigned-bit-shift-right', 'cpp/delete', 'sizeof', 'alignof', 'defined', 'prop', 'deftype', 'switch']
+  call Check('(' . token . ' x)', token, 'Call')
+endfor
+for token in ['%', '^', '^=', '^^', '~', '!=', '===', '//', '**', '__++', '__--', '__!']
+  call Check('(' . token . ' x)', token, 'Operator')
+endfor
+for token in ['objc/interface', 'objc/implementation', 'objc/deftype', 'cpp/namespace', 'cs/namespace', 'using-namespace']
+  call Check('(' . token . ' X)', token, 'Declaration')
+endfor
+for token in ['discard', 'raise', 'py/with', 'objc/autoreleasepool', 'objc/synchronized']
+  call Check('(' . token . ' x)', token, 'Control')
+endfor
+call Check('#clo {:langs [:swift :java]}', '#clo', 'Reader')
+call Check('#?(:swift (clo/infix "==" x y) :java (java/ref x run))', 'clo/infix', 'Builtin')
+call Check('#?(:swift (clo/infix "==" x y) :java (java/ref x run))', 'java/ref', 'Builtin')
+call Check('#"a;b"', '#"', 'String')
+call Check('#"a;b"', ';', 'String')
+call Check('{:auto-arg-labels? false}', ':auto-arg-labels?', 'Keyword')
+call Check('{:auto-arg-labels? false}', '?', 'Keyword')
+call Check('[:private :var]', ':private', 'Keyword')
+call Check('[x: int | const = 1]', 'const', 'Modifier')
+call Check('[x | val = null]', 'val', 'Modifier')
 enew!
 setlocal filetype=clo
 call setline(1, ['  (clo/-> (source)', '(call .first "(") ;; )', ' (call .second))', '  (foo->bar', '    x)'])
