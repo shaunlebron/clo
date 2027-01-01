@@ -1,0 +1,26 @@
+{
+  "name": "clo",
+  "displayName": "clo",
+  "description": "Clo syntax highlighting without native type or literal vocabularies.",
+  "version": "0.1.0",
+  "publisher": "shaunlebron",
+  "private": true,
+  "engines": { "vscode": "^1.75.0" },
+  "categories": ["Programming Languages"],
+  "contributes": {
+    "languages": [
+      { "id": "clo", "aliases": ["Clo", "clo"], "extensions": [".clo"], "configuration": "./language-configuration.json" }
+    ],
+    "grammars": [
+      { "language": "clo", "scopeName": "source.clo", "path": "./syntaxes/clo.tmLanguage.json" }
+    ]
+  },
+  "scripts": {
+    "generate": "bb generate.clj",
+    "test": "bb generate.clj --check && node test.mjs"
+  },
+  "devDependencies": {
+    "vscode-oniguruma": "2.0.1",
+    "vscode-textmate": "9.4.1"
+  }
+}

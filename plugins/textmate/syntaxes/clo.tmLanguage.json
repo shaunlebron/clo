@@ -1,0 +1,330 @@
+{
+  "name" : "Clo",
+  "scopeName" : "source.clo",
+  "fileTypes" : [ "clo" ],
+  "repository" : {
+    "modifiers" : {
+      "begin" : "(?<!\\S)\\|(?=\\s|$)",
+      "beginCaptures" : {
+        "0" : {
+          "name" : "punctuation.separator.clo"
+        }
+      },
+      "end" : "(?=[=,:\\[\\]{}()])",
+      "applyEndPatternLast" : true,
+      "patterns" : [ {
+        "include" : "#comment"
+      }, {
+        "include" : "#annotation"
+      }, {
+        "begin" : "(\\()(private|fileprivate|internal|package|public|unowned|nonisolated|__attribute__|__declspec|__asm__)(?=\\s|\\))",
+        "end" : "\\)",
+        "beginCaptures" : {
+          "1" : {
+            "name" : "punctuation.section.clo"
+          },
+          "2" : {
+            "name" : "keyword.declaration.modifier.clo"
+          }
+        },
+        "endCaptures" : {
+          "0" : {
+            "name" : "punctuation.section.clo"
+          }
+        },
+        "patterns" : [ {
+          "name" : "keyword.declaration.modifier.clo",
+          "match" : "[A-Za-z_][\\w/-]*"
+        }, {
+          "include" : "$self"
+        } ]
+      }, {
+        "name" : "keyword.declaration.modifier.clo",
+        "match" : "[A-Za-z_][\\w/-]*"
+      } ]
+    },
+    "comment" : {
+      "name" : "comment.line.semicolon.clo",
+      "begin" : ";",
+      "end" : "$"
+    },
+    "annotation" : {
+      "patterns" : [ {
+        "begin" : "@\\([A-Za-z_][\\w.]*",
+        "end" : "\\)",
+        "beginCaptures" : {
+          "0" : {
+            "name" : "storage.type.annotation.clo"
+          }
+        },
+        "endCaptures" : {
+          "0" : {
+            "name" : "punctuation.section.clo"
+          }
+        },
+        "patterns" : [ {
+          "include" : "#modifiers"
+        }, {
+          "include" : "$self"
+        } ]
+      }, {
+        "name" : "storage.type.annotation.clo",
+        "match" : "@[A-Za-z_][\\w.]*"
+      } ]
+    }
+  },
+  "patterns" : [ {
+    "include" : "#comment"
+  }, {
+    "name" : "string.quoted.double.clo",
+    "begin" : "[@L#]?\"",
+    "end" : "\"",
+    "patterns" : [ {
+      "name" : "constant.character.escape.clo",
+      "match" : "\\\\."
+    } ]
+  }, {
+    "name" : "keyword.control.module.clo",
+    "match" : "#clo(?=\\s|$)"
+  }, {
+    "begin" : "(##\\()([A-Za-z_][\\w-]*)?",
+    "end" : "\\)",
+    "beginCaptures" : {
+      "0" : {
+        "name" : "keyword.control.directive.clo"
+      }
+    },
+    "endCaptures" : {
+      "0" : {
+        "name" : "punctuation.section.clo"
+      }
+    },
+    "patterns" : [ {
+      "include" : "$self"
+    } ]
+  }, {
+    "begin" : "#\\?@?\\(|#\\(",
+    "end" : "\\)",
+    "beginCaptures" : {
+      "0" : {
+        "name" : "keyword.control.reader.clo"
+      }
+    },
+    "endCaptures" : {
+      "0" : {
+        "name" : "punctuation.section.clo"
+      }
+    },
+    "patterns" : [ {
+      "include" : "#modifiers"
+    }, {
+      "include" : "$self"
+    } ]
+  }, {
+    "begin" : "#\\[",
+    "end" : "\\]",
+    "beginCaptures" : {
+      "0" : {
+        "name" : "keyword.control.reader.clo"
+      }
+    },
+    "endCaptures" : {
+      "0" : {
+        "name" : "punctuation.section.clo"
+      }
+    },
+    "patterns" : [ {
+      "include" : "#modifiers"
+    }, {
+      "include" : "$self"
+    } ]
+  }, {
+    "name" : "keyword.operator.reader.clo",
+    "match" : "#\\*\\*?|#&|'"
+  }, {
+    "include" : "#annotation"
+  }, {
+    "begin" : "(\\()[ \\t,]*(_Static_assert|__asm__|and|as|as!|as\\?|call|call-in|cast|clo/infix|clo/postfix|clo/prefix|cpp/new|cs/array|cs/array-of|delete|get|get-in|glsl/precision|in|inout|instanceof|is|is-not|java/array|java/array-of|java/ref|lua/len|new|not|not-in|objc/block|objc/bridge|objc/strong|objc/unsafe-unretained|objc/weak|or|out|py/bind|py/bytes|py/gen|py/list|py/slice|quote|ref|selector|set!|set-in!|shl|shr|static_assert|str|swift\\*|try!|try\\?|tuple|typeof|ushr|xor)(?=[:\\s,()\\[\\]{};]|$)",
+    "end" : "\\)",
+    "beginCaptures" : {
+      "1" : {
+        "name" : "punctuation.section.clo"
+      },
+      "2" : {
+        "name" : "keyword.other.clo"
+      }
+    },
+    "endCaptures" : {
+      "0" : {
+        "name" : "punctuation.section.clo"
+      }
+    },
+    "patterns" : [ {
+      "include" : "#modifiers"
+    }, {
+      "include" : "$self"
+    } ]
+  }, {
+    "begin" : "(\\()[ \\t,]*(await|break|case|catch|clo/->|cond|continue|cs/for|defer|discard|do|doseq|dotimes|finally|for|guard|if|java/for|match|objc/autoreleasepool|objc/synchronized|py/with|raise|repeat|return|synchronized|throw|try|when|while|with-open|yield)(?=[:\\s,()\\[\\]{};]|$)",
+    "end" : "\\)",
+    "beginCaptures" : {
+      "1" : {
+        "name" : "punctuation.section.clo"
+      },
+      "2" : {
+        "name" : "keyword.control.clo"
+      }
+    },
+    "endCaptures" : {
+      "0" : {
+        "name" : "punctuation.section.clo"
+      }
+    },
+    "patterns" : [ {
+      "include" : "#modifiers"
+    }, {
+      "include" : "$self"
+    } ]
+  }, {
+    "begin" : "(\\()[ \\t,]*(cpp/namespace|cs/namespace|decl|defactor|defclass|defenum|definterface|defn|defobject|defprotocol|defstruct|deftypealias|deinit|extension|fn|fnc|import|init|init!|init\\?|new-proxy|ns|objc/deftype|objc/implementation|objc/interface|package|swift/prop|typedef|using|using-namespace)(?=[:\\s,()\\[\\]{};]|$)",
+    "end" : "\\)",
+    "beginCaptures" : {
+      "1" : {
+        "name" : "punctuation.section.clo"
+      },
+      "2" : {
+        "name" : "keyword.declaration.clo"
+      }
+    },
+    "endCaptures" : {
+      "0" : {
+        "name" : "punctuation.section.clo"
+      }
+    },
+    "patterns" : [ {
+      "include" : "#modifiers"
+    }, {
+      "include" : "$self"
+    } ]
+  }, {
+    "name" : "variable.other.member.clo",
+    "match" : "(?:[?!]?\\.|->)[A-Za-z_]\\w*"
+  }, {
+    "name" : "variable.other.member.clo",
+    "match" : "(?<=\\w)::?[A-Za-z_][\\w?!-]*"
+  }, {
+    "name" : "variable.other.member.clo",
+    "match" : "(?<=\\w)\\.(?=[\\s,)]|$)"
+  }, {
+    "begin" : "(\\()[ \\t,]*((?:__)?[-+*/%<>=!&|?^~]+)(?=[\\s,()\\[\\]{};]|$)",
+    "end" : "\\)",
+    "beginCaptures" : {
+      "1" : {
+        "name" : "punctuation.section.clo"
+      },
+      "2" : {
+        "name" : "keyword.operator.clo"
+      }
+    },
+    "endCaptures" : {
+      "0" : {
+        "name" : "punctuation.section.clo"
+      }
+    },
+    "patterns" : [ {
+      "include" : "$self"
+    } ]
+  }, {
+    "begin" : "\\(",
+    "end" : "\\)",
+    "beginCaptures" : {
+      "0" : {
+        "name" : "punctuation.section.clo"
+      }
+    },
+    "endCaptures" : {
+      "0" : {
+        "name" : "punctuation.section.clo"
+      }
+    },
+    "patterns" : [ {
+      "name" : "entity.name.function.clo",
+      "match" : "(?<=\\()[A-Za-z_][\\w!?*/=-]*(?=[:\\s,()\\[\\]{};]|$)"
+    }, {
+      "include" : "#modifiers"
+    }, {
+      "include" : "$self"
+    } ]
+  }, {
+    "begin" : "\\[",
+    "end" : "\\]",
+    "beginCaptures" : {
+      "0" : {
+        "name" : "punctuation.section.clo"
+      }
+    },
+    "endCaptures" : {
+      "0" : {
+        "name" : "punctuation.section.clo"
+      }
+    },
+    "patterns" : [ {
+      "include" : "#modifiers"
+    }, {
+      "include" : "$self"
+    } ]
+  }, {
+    "begin" : "\\{",
+    "end" : "\\}",
+    "beginCaptures" : {
+      "0" : {
+        "name" : "punctuation.section.clo"
+      }
+    },
+    "endCaptures" : {
+      "0" : {
+        "name" : "punctuation.section.clo"
+      }
+    },
+    "patterns" : [ {
+      "include" : "#modifiers"
+    }, {
+      "include" : "$self"
+    } ]
+  }, {
+    "begin" : "<(?=[A-Za-z_])",
+    "end" : ">",
+    "beginCaptures" : {
+      "0" : {
+        "name" : "punctuation.definition.generic.clo"
+      }
+    },
+    "endCaptures" : {
+      "0" : {
+        "name" : "punctuation.definition.generic.clo"
+      }
+    },
+    "patterns" : [ {
+      "include" : "#modifiers"
+    }, {
+      "include" : "$self"
+    } ]
+  }, {
+    "name" : "constant.other.keyword.clo",
+    "match" : "(?<![\\w?!:]):[A-Za-z_][\\w/-]*\\??|:<>"
+  }, {
+    "name" : "keyword.declaration.type.clo",
+    "match" : "(?<!:):(?!:)(?=\\s|[<(\\[{\"]|$)"
+  }, {
+    "name" : "punctuation.separator.clo",
+    "match" : ":|,"
+  }, {
+    "name" : "constant.numeric.clo",
+    "match" : "(?<![\\w?!*/-])[+-]?(?:0[xX][a-fA-F0-9_]+|0[bB][01_]+|(?:[0-9][0-9_]*(?:\\.[0-9_]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?)[uUlLfFdD]*(?![\\w?!*/-])"
+  }, {
+    "name" : "keyword.operator.clo",
+    "match" : "(?:__)?[-+*/%<>=!&|?^~]+(?=[\\s,()\\[\\]{};]|$)"
+  }, {
+    "match" : "(?:(?![?!]?\\.|->)[^\\s,;\"()\\[\\]{}<>^#:@'])+"
+  } ]
+}
