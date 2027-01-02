@@ -222,6 +222,83 @@
                    (catch clojure.lang.ExceptionInfo _ true))
               pattern))))
 
+(defn javascript-access-tests [dir]
+  (let [dialect (compiler/dialect :js)
+        emit #(compiler/compile-source dialect %)]
+    (assert (= '[(... items) (... (more))]
+               (compiler/read-forms "...items (... (more))" :js)))
+    (assert (= "consume(...items, ...more());\n"
+               (emit "(consume ...items (... (more)))")))
+    (assert (= "use(...items);\n"
+               (emit "(use #?(:js ...items :py *items :c items))")))
+    (assert (= "use(*items)\n"
+               (compiler/compile-source (compiler/dialect :py)
+                 "(use #?(:js ...items :py *items))")))
+    (assert (= "use(obj?.foo, obj?.foo, obj?.foo, obj?.foo(x), obj?.foo(x), obj?.foo(x));\n"
+               (emit "(use obj?.foo (get obj ?.foo) (get-in obj [?.foo])
+                       (obj?.foo x) (call obj ?.foo x) (call-in obj [?.foo] x))")))
+    (assert (= "use(rows?.[i], f?.(x), obj.foo?.(x), obj?.foo?.(x));\n"
+               (emit "(use (get-in rows [? i]) (call f ? x)
+                       (call-in obj [.foo ?] x) (call-in obj [?.foo ?] x))")))
+    (assert (= "use(fetch()?.rows[i]?.foo(x).value);\n"
+               (emit "(use (get (call-in (fetch) [?.rows i ?.foo] x) .value))")))
+    (assert (= "obj[key?.name] = value;\n"
+               (emit "(set! obj key?.name value)")))
+    (doseq [bad ["(get obj ?)" "(get-in obj [])" "(get-in obj [i ?])"
+                "(get-in obj [? ?.foo])" "(call-in obj [? ?])"
+                "(set! obj?.foo 1)" "(set! obj ?.foo 1)" "(set! obj .foo?.bar 1)"
+                "(set! (get-in obj [? i]) 1)" "(set-in! obj [?.foo] 1)"
+                "(set! (get (call obj ?.foo) .bar) 1)"
+                "(f (...))" "(f (... x y))"]]
+      (assert (try (emit bad) false (catch clojure.lang.ExceptionInfo _ true)) bad))
+    (let [file (fs/file dir "javascript-access.js")]
+      (spit file
+        (emit
+          "(defn equal [actual, expected]
+             (when (!== actual expected) (throw (new Error \"access or spread result\"))))
+           (defn read [x] (+ this.value x))
+           (decl [effects | let = 0,
+                  absent | const = null,
+                  obj | const = {:value 7 :read read}])
+           (defn effect [] (++ effects))
+           (defn source [] (effect) obj)
+           (equal (call (source) ?.read 2) 9)
+           (equal effects 1)
+           (equal (call-in obj [.read ?] 3) 10)
+           (equal (call-in obj [?.read ?] 4) 11)
+           (equal (call-in absent [?.read ?] (effect)) undefined)
+           (equal (call-in obj [?.missing ?] (effect)) undefined)
+           (equal (call absent ? (effect)) undefined)
+           (equal (get-in absent [? (effect) .value]) undefined)
+           (equal (get (call absent ?.read (effect)) .value) undefined)
+           (equal effects 1)
+           (equal (get-in obj [? :value]) 7)
+           (equal (get-in false [? .value]) undefined)
+           (equal (get-in 0 [? .value]) undefined)
+           (equal (get-in \"\" [? .length]) 0)
+           (set-in! obj [.value] 8)
+           (set! obj .value 9)
+           (equal obj.value 9)
+           (defn items [] (effect) [2 3])
+           (defn fields [] (effect) {:value 4})
+           (decl [xs | const = [1 (... (items))],
+                  copy | const = {...obj (... (fields))},
+                  rest | const = [2 3]])
+           (equal xs.length 3)
+           (equal (get xs 2) 3)
+           (equal copy.value 4)
+           (equal (Math.max ...rest (... (items))) 3)
+           (equal effects 4)
+           (defn ordered [] [(effect)])
+           (decl [order | const = [(... (ordered)) (... (ordered))]])
+           (equal (get order 0) 5)
+           (equal (get order 1) 6)
+           (equal effects 6)
+           (defn collect [(... args)] args)
+           (equal (get (collect ...rest) 1) 3)
+           (console.log \"ok\")"))
+      (execute :js file "ok\n"))))
+
 (defn python-tests []
   (let [emit #(compiler/compile-source (compiler/dialect :py) %)
         branches "#?(:c *p :py [*p **opts])"]
@@ -366,6 +443,7 @@
     (execute :py (fs/path dest "chains.py") "")))
 
 (defn check! [dir]
+  (javascript-access-tests dir)
   (exponent-tests dir)
   (comparison-chain-tests dir)
   (infix-tests dir)

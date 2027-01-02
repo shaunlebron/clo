@@ -11,6 +11,7 @@ the function name. The compiler adds no runtime imports.
 - [Substitutions](#substitutions)
 - [Modules and callbacks](#modules-and-callbacks)
 - [Objects and destructuring](#objects-and-destructuring)
+- [Spread and optional access](#spread-and-optional-access)
 - [Regular expressions](#regular-expressions)
 - [Browser interop](#browser-interop)
 - [Loops and statements](#loops-and-statements)
@@ -301,6 +302,56 @@ function unpack({ x, y }, data, key) {
   return { x, y, left, a, b, c: d, items: [head, ...tail], id, ...others, [key]: value };
 }
 ```
+
+## Spread and optional access
+
+`...items` is reader shorthand for `(... items)`. Use the full form to
+spread a computed expression in a call, array or object. Both spellings
+also emit rest bindings in patterns and parameter lists.
+
+```clojure input
+;; input
+(consume ...items (... (more)))
+(decl [copy | const = {...base (... (fields)) :items [0 ...items (... (more))]}])
+```
+```javascript output
+// output
+consume(...items, ...more());
+const copy = { ...base, ...fields(), items: [0, ...items, ...more()] };
+```
+
+`get`, `get-in`, `call` and `call-in` share access steps. Write `.name`
+for a property, `?.name` for an optional property, and an expression for
+an index. A separate `?` makes the next step optional. At the end of a
+call path, it makes the invocation optional. Thus `(call handler ? x)`
+emits `handler?.(x)`.
+
+```clojure input expression
+;; input expression
+(call-in obj [?.service .run ?] value)
+```
+```javascript output
+// output
+obj?.service.run?.(value)
+```
+
+---
+
+```clojure input expression
+;; input expression
+(get-in (fetch) [?.rows ? (index) .name])
+```
+```javascript output
+// output
+fetch()?.rows?.[index()].name
+```
+
+Dotted names also accept `?.`, as in `obj?.service.run`. Access and call
+forms compose without adding parentheses that would end a native optional
+chain. A nullish receiver skips the rest of that chain, including computed
+keys and call arguments. Method calls retain their receiver as `this`.
+`set!` and `set-in!` use the same access forms for ordinary writes, but
+reject optional chains as targets because JavaScript cannot assign to them.
 
 ## Regular expressions
 

@@ -33,21 +33,22 @@
       (recur (next xs) true (cond-> out after-separator? (conj ::hole)))
       :else (recur (next xs) false (conj out (first xs))))))
 
+(defn spread? [x]
+  (and (seq? x) (= '... (first x))))
+
+(defn read-symbol [_ x loc]
+  (if (and (simple-symbol? x) (not= x '...) (str/starts-with? (name x) "..."))
+    (with-meta (list '... (with-meta (symbol (subs (name x) 3)) loc)) loc)
+    (with-meta x loc)))
+
 (defn read-object [_ items loc]
   (loop [[x & more :as xs] items, fields []]
     (cond
       (empty? xs) {::fields fields}
       (= x '=) (reader/fail loc "Destructuring defaults are unsupported")
-      (symbol? x) (recur more (conj fields [x]))
+      (or (symbol? x) (spread? x)) (recur more (conj fields [x]))
       (empty? more) (reader/fail loc "Expected a property value")
       :else (recur (next more) (conj fields [x (first more)])))))
-
-(defn element [x]
-  (if (and (simple-symbol? x) (str/starts-with? (name x) "..."))
-    (let [target (subs (name x) 3)]
-      (check (seq target) "Expected a name after ..." *form*)
-      (str "..." (s/path (symbol target))))
-    (expr x)))
 
 (defn property-key [x]
   (cond
@@ -64,7 +65,7 @@
                 (for [[x & value] fields]
                   (if value
                     (str (property-key x) ": " (expr (first value)))
-                    (element x)))) " }")))
+                    (expr x)))) " }")))
 
 ;; Computed keys are expressions. Only the field targets are patterns.
 (defn check-pattern [x]
@@ -76,7 +77,7 @@
 
 (defn binding-name [x]
   (check-pattern x)
-  (if (or (vector? x) (::fields x)) (expr x) (s/id x)))
+  (if (or (vector? x) (::fields x) (spread? x)) (expr x) (s/id x)))
 
 (defn read-regex [_ text loc]
   (let [[prefix flags] (re-find #"^\(\?([A-Za-z-]+)\)" text)
@@ -97,7 +98,7 @@
 
 (defn literal [x]
   (cond
-    (vector? x) (str "[" (s/comma (map #(if (= ::hole %) "" (element %)) x))
+    (vector? x) (str "[" (s/comma (map #(if (= ::hole %) "" (expr %)) x))
                      (when (= ::hole (peek x)) ",") "]")
     (::regex x) (regex-text (::regex x) (::flags x))
     (::fields x) (object-text (::fields x))
@@ -114,7 +115,7 @@
         (do (check (empty? mods) "Unexpected parameter qualifier" *form*)
             (str (binding-name target) (when init? (str " = " (expr value)))))))
     (do (check-pattern params)
-        (s/comma (map element (syntax/untyped-parameters params))))))
+        (s/comma (map expr (syntax/untyped-parameters params))))))
 
 (defn function-text [n & items]
   (let [[mods [params & forms]] (flags #{:export :async :generator} items)]
@@ -131,16 +132,66 @@
 ;; Browser interop
 ;;——————————————————————————————————————————————————————————————————————————————
 
+(defn variable [x]
+  (check (simple-symbol? x) "Expected a JavaScript name" x)
+  (str/join "?."
+    (for [part (str/split (name x) #"\?\." -1)]
+      (str/join "." (map #(s/id (with-meta (symbol %) (meta x)))
+                         (str/split part #"\." -1))))))
+
+;; One path keeps native short-circuiting and method receivers intact.
+(defn path [root steps invoke?]
+  (check (and (vector? steps) (seq steps)) "Expected a nonempty path" *form*)
+  (loop [text (s/receiver root), [step & more :as xs] (seq steps), optional? false]
+    (cond
+      (empty? xs) text
+      (= '? step)
+      (do (check (and (not optional?) (or (seq more) invoke?)) "Misplaced optional marker" *form*)
+          (recur (str text "?.") more true))
+      (and (symbol? step) (str/starts-with? (str step) "?."))
+      (do (check (not optional?) "Repeated optional marker" *form*)
+          (recur (str text "?." (variable (with-meta (symbol (subs (str step) 2)) (meta step)))) more false))
+      (and (symbol? step) (str/starts-with? (str step) "."))
+      (recur (str text (when-not optional? ".") (variable (with-meta (symbol (subs (str step) 1)) (meta step)))) more false)
+      :else (recur (str text "[" (expr step) "]") more false))))
+
+(defn assignment-target [x]
+  (check (or (symbol? x) (and (seq? x) (#{'get 'get-in} (first x))))
+         "Expected an assignment target" *form*)
+  (let [code (expr x)]
+    ;; Inspect only the access spine: optional chains inside keys are valid.
+    (letfn [(optional? [target]
+              (cond
+                (symbol? target) (str/includes? (str target) "?.")
+                (and (seq? target) (#{'get 'get-in 'call 'call-in} (first target)))
+                (let [[op root steps] target
+                      steps (if (#{'get 'call} op) [steps] steps)]
+                  (or (optional? root)
+                      (some #(and (symbol? %)
+                                  (or (= '? %)
+                                      (and (re-find #"^\??\." (str %))
+                                           (str/includes? (str %) "?.")))) steps)))))]
+      (check (not (optional? x)) "Optional chains cannot be assignment targets" *form*))
+    code))
+
 (defn assignment [target & args]
   (if (or (vector? target) (::fields target))
     (do (check (= 1 (count args)) "Expected one assignment value" *form*)
         (str (binding-name target) " = " (expr (first args))))
-    (apply s/assignment target args)))
+    (case (count args)
+      1 (str (assignment-target target) " = " (expr (first args)))
+      2 (assignment (list 'get target (first args)) (second args))
+      (check false "Expected an assignment value" *form*))))
 
 (def expressions
   (merge s/expressions
     (select-keys common/expressions '[if])
     {'fn arrow
+     '... #(str "..." (expr %))
+     'get #(path %1 [%2] false)
+     'get-in #(path %1 %2 false)
+     'call (fn [x step & args] (str (path x [step] true) (s/args args)))
+     'call-in (fn [x steps & args] (str (path x steps true) (s/args args)))
      'set! (fn [& args] (str "(" (apply assignment args) ")"))
      'new (fn [x & args] (str "new " (s/path x) (s/args args)))
      'await #(str "(await " (expr %) ")")
@@ -168,6 +219,9 @@
 (merge s/script
   {:id :js
    :end ";"
+   :identifier variable
+   :call (fn [op args]
+           (str (if (symbol? op) (variable op) (str "(" (expr op) ")")) (s/args args)))
    :operator-statement common/operator-statement
    :binding binding-name
    :declaration
@@ -181,13 +235,14 @@
        (str (when export? "export ") (name kind) " " (binding-name target)
             (when init? (str " = " (expr value))) ";")))
    :readers {"#\"" read-regex "(" common/read-do "{" read-object
-             "[" read-vector :group-commas {"[" ::reader/comma}}
+             "[" read-vector :symbol read-symbol :group-commas {"[" ::reader/comma}}
    :literal literal
    :expressions expressions
    :module {'import import-module 'defn function-text}
    :statements
    (merge s/statements
-     {'set! (fn [target & args]
+     {'set-in! #(str (assignment (list 'get-in %1 %2) %3) ";")
+      'set! (fn [target & args]
               (let [code (apply assignment target args)]
                 (str (if (::fields target) (str "(" code ")") code) ";")))
       'defn function-text
