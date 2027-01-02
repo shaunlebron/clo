@@ -299,6 +299,34 @@
            (console.log \"ok\")"))
       (execute :js file "ok\n"))))
 
+(defn javascript-regex-tests [dir]
+  (let [emit #(compiler/compile-source (compiler/dialect :js) %)]
+    (doseq [flags ["d" "g" "i" "m" "s" "u" "v" "y" "ygimsd" "dgimsuy" "dgimsvy"
+                  "gg" "uv" "G" "x"]]
+      (assert (= (str "use(/a/" flags ");\n")
+                 (emit (str "(use #\"(?" flags ")a\")"))) flags))
+    (assert (= "use(/a/g);\n"
+               (emit "(use #?(:js #\"(?g)a\" :lua #\"a\"))")))
+    (assert (= "use(/(?i-m)a/);\n" (emit "(use #\"(?i-m)a\")")))
+    (let [file (fs/file dir "javascript-regex.js")]
+      (spit file
+        (emit
+          "(defn equal [actual, expected]
+             (when (!== actual expected) (throw (new Error \"regex modifier result\"))))
+           (equal (call \"aBa\" .replace #\"(?gi)a\" \"x\") \"xBx\")
+           (equal (get-in (call #\"(?d)a\" .exec \"ba\") [.indices 0 0]) 1)
+           (equal (call #\"(?m)^a\" .test \"b\\na\") true)
+           (equal (call #\"(?s)a.b\" .test \"a\\nb\") true)
+           (equal (call #\"(?u)^.$\" .test \"😀\") true)
+           (equal (call #\"(?v)[\\p{ASCII}&&\\p{Letter}]\" .test \"A\") true)
+           (equal (call #\"(?v)[\\p{ASCII}&&\\p{Letter}]\" .test \"1\") false)
+           (decl [sticky | const = #\"(?y)a\"])
+           (equal (call sticky .test \"ba\") false)
+           (set! sticky.lastIndex 1)
+           (equal (call sticky .test \"ba\") true)
+           (console.log \"ok\")"))
+      (execute :js file "ok\n"))))
+
 (defn python-tests []
   (let [emit #(compiler/compile-source (compiler/dialect :py) %)
         branches "#?(:c *p :py [*p **opts])"]
@@ -444,6 +472,7 @@
 
 (defn check! [dir]
   (javascript-access-tests dir)
+  (javascript-regex-tests dir)
   (exponent-tests dir)
   (comparison-chain-tests dir)
   (infix-tests dir)
@@ -489,7 +518,7 @@
         (execute kind (fs/path dest (str "scripts" suffix)))
         (spit file (compiler/compile-source (compiler/dialect kind) code))
         (execute kind file)))
-    (doseq [source ["#\"open" "#\"a\nb\"" "#\"(?ii)x\"" "#\"(?x)x\"" "#\"*x\""]]
+    (doseq [source ["#\"open" "#\"a\nb\"" "#\"*x\""]]
       (assert (try (compiler/read-forms source :js) false
                    (catch clojure.lang.ExceptionInfo _ true)) source))
     (doseq [pattern ["a|b" "(?m)^a" "(ab)" "a{2}" "\\b" "\\1" "a*?" "?x"

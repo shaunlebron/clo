@@ -80,10 +80,8 @@
   (if (or (vector? x) (::fields x) (spread? x)) (expr x) (s/id x)))
 
 (defn read-regex [_ text loc]
-  (let [[prefix flags] (re-find #"^\(\?([A-Za-z-]+)\)" text)
+  (let [[prefix flags] (re-find #"^\(\?([A-Za-z]+)\)" text)
         pattern (subs text (count prefix))]
-    (when (and flags (not (and (re-matches #"[ims]+" flags) (apply distinct? flags))))
-      (reader/fail loc "Use each of i, m and s at most once in a leading regex modifier"))
     (when (re-find #"[\r\n\u2028\u2029]" pattern)
       (reader/fail loc "Escape line breaks in a JavaScript regex literal"))
     (when (str/starts-with? pattern "*")

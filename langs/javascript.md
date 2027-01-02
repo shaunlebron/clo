@@ -359,20 +359,25 @@ Write `#"..."` for a JavaScript regex. Backslashes pass through to the
 pattern, so `\d` matches a digit. Clo escapes bare slashes for the
 JavaScript delimiter. Use `\"` for a quote inside the pattern.
 
-Put any combination of `i`, `m` and `s` in one leading modifier group.
-JavaScript checks the rest of the pattern. Use `new RegExp` for dynamic
-patterns or other JavaScript flags.
+Put native flags in one leading modifier group, as in `#"(?gi)item"`.
+Clo passes alphabetic flags through unchanged, preserving their order.
+JavaScript validates the flags and pattern, including duplicate flags and
+invalid combinations. Use `new RegExp` for dynamic patterns or flags.
 
 ```clojure input
 ;; input
 (decl [heading | const = #"(?m)^# "])
 (decl [path | const = #"(?im)^item/\d+$"])
+(decl [matches | const = #"(?gi)item"])
+(decl [letters | const = #"(?v)[\p{ASCII}&&\p{Letter}]"])
 (decl [empty | const = #""])
 ```
 ```javascript output
 // output
 const heading = /^# /m;
 const path = /^item\/\d+$/im;
+const matches = /item/gi;
+const letters = /[\p{ASCII}&&\p{Letter}]/v;
 const empty = /(?:)/;
 ```
 
